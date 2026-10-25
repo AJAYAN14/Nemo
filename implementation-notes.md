@@ -25,11 +25,25 @@
    - 在 `HistoricalStatisticsUiState` 增加 `settingIconStyle` 字段，并在 `init` 中监听 `settingsRepository.settingIconStyleFlow`。
 5. [`feature/statistics/.../components/LevelBreakdownDialog.kt`](file:///C:/Users/AJIAN14/.gemini/antigravity/worktrees/Nemo/add_plump_duo_icon_style/feature/statistics/src/main/java/com/jian/nemo/feature/statistics/components/LevelBreakdownDialog.kt)
    - 在 `isPlumpDuo = true` 时，N5~N1 级别颜色统一切换为标准等亮度阶梯（`EmeraldGreen`, `LakesideCyan`, `SkyIndigo`, `WarmAmber`, `RoseRuby`）；关闭按钮保持灰色中性控件。
+6. [`feature/learning/.../AIReadingHistoryScreen.kt`](file:///C:/Users/AJIAN14/.gemini/antigravity/worktrees/Nemo/add_plump_duo_icon_style/feature/learning/src/main/java/com/jian/nemo/feature/learning/presentation/ai/AIReadingHistoryScreen.kt)
+   - 注入 `LocalSettingIconStyle provides uiState.settingIconStyle`。
+   - `HistoryItemCard`：在 `isPlumpDuo = true` 时，将原本 46dp `primaryContainer` 圆形色块替换为居中透明 Box，内部渲染 28dp `PlumpDuoIcon(PlumpIcon.BookOpen, color = SkyIndigo)`；全对得分标签切换为 `EmeraldGreen`，错题切换为 `CoralFlame`，进行中切换为 `WarmAmber`（底色透明度 `0.08f`）；删除按钮严格保持中性灰。
+   - `EmptyState`：在 `isPlumpDuo = true` 时，去除原本 100dp 圆角色块，使用居中透明 Box 承载 56dp `PlumpDuoIcon(PlumpIcon.History, color = SkyIndigo)`；底部「开始阅读」按钮背景切换为 `SkyIndigo`。
+7. [`feature/learning/.../AIHistoryViewModel.kt`](file:///C:/Users/AJIAN14/.gemini/antigravity/worktrees/Nemo/add_plump_duo_icon_style/feature/learning/src/main/java/com/jian/nemo/feature/learning/presentation/ai/AIHistoryViewModel.kt)
+   - 注入 `SettingsRepository`，将 `settingIconStyleFlow` 暴露为 `StateFlow<SettingIconStyle>` 供练习历史界面采集。
+8. [`feature/learning/.../AIHistoryScreen.kt`](file:///C:/Users/AJIAN14/.gemini/antigravity/worktrees/Nemo/add_plump_duo_icon_style/feature/learning/src/main/java/com/jian/nemo/feature/learning/presentation/ai/AIHistoryScreen.kt)
+   - 注入 `LocalSettingIconStyle provides settingIconStyle`。
+   - `EmptyHistoryView`：在 `isPlumpDuo = true` 时，去除原本 100dp 圆角底块，换用居中透明 Box 承载 56dp `PlumpDuoIcon(PlumpIcon.History, color = SkyIndigo)`，标题色调整为 `onSurface`。
+   - `HistoryItemCard`：在 `isPlumpDuo = true` 时，题目类型标签（中翻日/日翻中）切换为 `SkyIndigo`（底色透明度 `0.08f`）；得分圆圈颜色动态映射：>=80 为 `EmeraldGreen`，>=60 为 `WarmAmber`，<60 为 `CoralFlame`（底色透明度 `0.08f`）；右侧箭头保持中性灰色 `NemoNeutrals.Gray400`。
+9. [`feature/learning/.../AIExerciseDetailScreen.kt`](file:///C:/Users/AJIAN14/.gemini/antigravity/worktrees/Nemo/add_plump_duo_icon_style/feature/learning/src/main/java/com/jian/nemo/feature/learning/presentation/ai/AIExerciseDetailScreen.kt)
+   - `ScoreCard`：在 `isPlumpDuo = true` 时，综合得分分数与副文本颜色映射到等亮度调色板（`EmeraldGreen`/`WarmAmber`/`CoralFlame`）。
+   - `DetailSectionCard`：支持 `plumpIcon` 与 `plumpColor`；在 `isPlumpDuo = true` 时彻底去除 32dp 圆形彩色背景底块，使用居中透明容器渲染 24dp `PlumpDuoIcon`（中文/日文题目：`PlumpIcon.CircleQuestion` + `SkyIndigo`；你的答案：`PlumpIcon.Languages` + `EmeraldGreen`；参考答案：`PlumpIcon.BadgeCheck` + `SkyIndigo`；AI 评价与解析：`PlumpIcon.AiBot` + `LilacViolet`）；发音喇叭按钮联动对应等亮度主色；返回等操作保持中性设计。
 
 ## 偏差说明 (Deviations)
 - 无偏差。完全按规范与提示词约束执行。
 
 ## 发现与处理的边界情况 (Discovered Edge Cases)
-1. **中性色箭头防污染**：`StatisticsListCard` 中「展开查看更多 / 收起」在 MD3 模式下原为主题主色，但在 Plump Duo 模式下，根据指南铁律（禁止滥用彩色），箭头图标严格切换为中性色 `MaterialTheme.colorScheme.onSurfaceVariant`，文字使用等亮度色 `SkyIndigo`。
-2. **纯色背景块消除**：今日统计顶部卡片原有 38dp 圆形色块，空状态原有 64dp 圆角方块；根据设计规范第 2 条，Plump Duo 模式下将其彻底置为无背景透明对齐容器，由双色线面自身的微光填充呈现通透立体层次。
-3. **工作区环境变量与配置**：git worktree 初始未包含 `.gitignore` 排除的 `gradle.properties`，从主分支目录补全后，通过 `.\gradlew :feature:statistics:compileDebugKotlin` 与 `.\gradlew :app:compileDebugKotlin` 双重验证，全模块 100% 编译通过。
+1. **中性色箭头防污染**：`StatisticsListCard` 与 `AIHistoryScreen` 中指示箭头严格保持中性灰（`onSurfaceVariant` 或 `Gray400`），禁止滥用彩色。
+2. **纯色背景块消除**：阅读历史与练习历史列表及详情页原有多个圆形/圆角底色块（如 `primaryContainer` 或 `iconColor.copy(0.1f)` 圆形），在 Plump Duo 模式下将其彻底置为无背景透明对齐容器，由双色线面自身的微光填充呈现通透立体层次。
+3. **PlumpDuoIcon 参数命名**：`PlumpDuoIcon` 组件的主色参数为 `color` 而非 `primaryColor`，已核验统一。
+4. **工作区环境与多 AI 并行隔离**：在专有分支 worktree 中开展独立改造，不改动其他功能模块代码，通过 `.\gradlew :feature:learning:compileDebugKotlin` 与 `.\gradlew :app:compileDebugKotlin` 验证无误，全模块 100% 编译通过。
