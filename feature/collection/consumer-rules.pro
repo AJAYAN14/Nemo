@@ -1,0 +1,1 @@
+# feature:collection consumer rules

@@ -1,9 +1,9 @@
-# Nemo KMP / CMP 跨平台改造工程交接文档（阶段六完结 → 阶段七接力）
+# Nemo KMP / CMP 跨平台改造工程交接文档（阶段七完结 → 阶段八接力）
 
 > **文档性质**：跨会话 / 跨 Agent 自动化接力权威交接文档  
 > **更新时间**：2026-11-14  
-> **当前工程状态**：阶段六（`:feature:statistics` 业务模块 CMP 改造与展示模型下沉）已完全验收闭环，并打上本地安全存档点 `checkpoint/kmp-phase-6`。  
-> **接棒目标**：**正式启动【阶段七：`:feature:collection` 业务模块 CMP 改造与下沉】**。
+> **当前工程状态**：阶段七（`:feature:collection` 业务模块 CMP 改造与状态契约模型下沉）已完全验收闭环，并打上本地安全存档点 `checkpoint/kmp-phase-7`。  
+> **接棒目标**：**正式启动【阶段八：`:feature:user` 业务模块 CMP 改造与下沉】**。
 
 ---
 
@@ -12,7 +12,7 @@
 接棒 Agent 进入后，**必须严格无条件遵守以下行为红线与工程铁律**：
 
 1. **语言规则（最高优先级）**：
-   - 必须全程使用 **简体中文** 交互、思考、输出日志和编写文档。严禁英文或中英混合汇报。
+   - 必须全程使用 **简体中文** 交互、思考、输出日志和编写文档。严禁英文或中英混合表达。
 2. **目标平台与技术路线**：
    - **目标平台**：仅限 **安卓手机（Android Phone）** 与 **苹果手机（iPhone / iOS）**；明确排除平板（Android Pad / iPad）、桌面端（Desktop）与网页端（Web）。
    - **技术路线**：**方案 A（Compose Multiplatform / CMP 纯 Kotlin 全栈共享）**；严禁在 iOS 端使用 SwiftUI 另起炉灶重写 UI。
@@ -24,12 +24,13 @@
    - 严禁擅自推送代码到远程仓库（**未得用户明确指令前，绝对严禁 `git push`**）；
    - 严禁使用黑盒临时脚本批处理修改源码（杜绝大括号错位等不可逆破坏）；
    - 严禁在源码中留下口水套话或元说明注释（如“按照原项目设计”、“根据用户要求”等）。
-5. **执行前确认规则（执行前必须停步请示）**：
-   - 若用户在线且未明确 `/goal` 授权，在对项目文件执行任何实质性改动前必须向用户汇报；若用户已通过 `/goal` 预授权自主闭环推进，应严格按规范自测闭环。
+5. **独立审查与真实测试铁律**：
+   - 每个模块开发完成后，必须调用独立 Subagent（Role: "Independent Code Auditor"）独立审查代码，取得 Approved 裁决；
+   - 必须在 Pixel 6 Pro 模拟器（`emulator-5554`）上安装正式 Release APK，启动并多视角截图留存至 `docs/`。
 
 ---
 
-## 二、当前工程基线与前序成果（阶段 0 至阶段六总结）
+## 二、当前工程基线与前序成果（阶段 0 至阶段七总结）
 
 下一任 Agent 可基于如下已验证的坚固基线稳步前进：
 
@@ -43,35 +44,41 @@
 | **阶段四：`:core:ui`** | ✅ 已验收闭环 | 升级为 CMP 模块。`commonMain` 引入 `compose.*` 基础图元；首批 10 个纯 Compose 视觉与导航资产成功下沉；`androidMain` 显式保留 M3 Expressive API 支持；动画 CompositionLocal 单向提供给共享元素转场复用。 | 联合元数据编译成功；单测 61 个任务全绿；全工程 `assembleRelease` 构建成功；Pixel 6 Pro 覆盖安装验证零退化。 |
 | **阶段五：`:feature:settings`** | ✅ 已验收闭环 | 升级为 CMP 模块。首个业务模块引入多平台配置，Hilt 编译器通过 `add("kspAndroid", libs.hilt.compiler)` 作用域限定；下沉 `ArtisticNoise` 艺术点阵纯数学算法与 `AboutLogoCacheManager` 泛型协程内存缓存核心；解耦平台内存裁剪事件；`AboutScreen.kt` 与 `AboutLogoCache.kt` 零破坏复用。 | 跨平台元数据编译通过；单测 90 个任务全绿；`assembleRelease` 构建成功；Pixel 6 Pro 安装验证设置列表与关于界面渲染正常。 |
 | **阶段六：`:feature:statistics`** | ✅ 已验收闭环 | 升级为 CMP 模块。Vico 第三方图表库严格隔离在 `androidMain`；展示模型 `StatisticDisplayItem` 与 `StatisticSource` 恒定下沉至 `commonMain`；Hilt 编译器 `kspAndroid` 限定。 | `:feature:statistics:compileCommonMainKotlinMetadata` 与联合编译成功；单测重跑通过；`assembleRelease` 构建通过；Pixel 6 Pro 安装验证统计看板与年度热力图正常。 |
-| **本地存档点** | 🔒 已建立快照 | **Commit ID**：`checkpoint/kmp-phase-6` 对应提交<br>**Local Tag**：`checkpoint/kmp-phase-6`<br>**工作区**：`working tree clean`，未推送到云端。 | 可随时一键还原：`git checkout checkpoint/kmp-phase-6`。 |
+| **阶段七：`:feature:collection`** | ✅ 已验收闭环 | 升级为 CMP 模块。标准化源集目录，补齐最简清单；下沉收藏夹 UI 状态契约（`FavoritesUiState`）与错题本 UI 状态契约（`MistakesUiState`）至 `commonMain`；Android 侧 ViewModel 与 Screen 零感复用。 | `:feature:collection:compileCommonMainKotlinMetadata` 与全工程 7 模块联合元数据编译通过；单测 87 任务全绿；`assembleRelease` 构建通过（612 任务全绿）；Pixel 6 Pro 安装验证生词收藏与错题本流畅运行。 |
+| **本地存档点** | 🔒 已建立快照 | **Commit ID**：`checkpoint/kmp-phase-7` 对应提交<br>**Local Tag**：`checkpoint/kmp-phase-7`<br>**工作区**：`working tree clean`，未推送到云端。 | 可随时一键还原：`git checkout checkpoint/kmp-phase-7`。 |
 
 ---
 
-## 三、接棒任务：【阶段七：`:feature:collection` 业务模块 CMP 改造】实施指南
+## 三、接棒任务：【阶段八：`:feature:user` 业务模块 CMP 改造】实施指南
 
-阶段七的目标是改造收藏与词单业务模块 `:feature:collection`：
-1. **模块职责**：生词本、收藏列表、词单选择、批处理管理。
+阶段八的目标是改造用户账户与登录鉴权业务模块 `:feature:user`：
+1. **模块职责**：用户登录、注册、个人资料展示、认证状态管理、登出及用户信息修改。
 2. **实施步骤**：
-   - 升级 `feature/collection/build.gradle.kts` 为 CMP 模块，配置 `androidTarget` 与 `ios*` 目标；
-   - 依赖注入采用 `add("kspAndroid", libs.hilt.compiler)`；
-   - 迁移目录为 `androidMain` 与 `androidUnitTest`，创建 `commonMain` 与 `iosMain`；
-   - 审查下沉纯展示卡片与状态模型；
-   - 执行元数据编译、单测、`assembleRelease` 并进行 Pixel 6 Pro 覆盖安装核验。
+   - 检查代码：扫描 `feature/user` 源码结构与现有实现（ViewModel、UiState、Navigation、Components）；
+   - 制定方案：创建 `phase8_cmp_feature_user_plan.md`，明确纯数据模型与 UI 状态契约下沉范围；
+   - 目录标准化：平移原有代码至 `androidMain` 与 `androidUnitTest`，创建 `commonMain` 与 `iosMain`；配置 `consumer-rules.pro` 与 `proguard-rules.pro`；
+   - 升级 `feature/user/build.gradle.kts` 为 CMP 模块，配置 `androidTarget` 与 `ios*` 目标，配置 `kspAndroid` 与 `debugImplementation`；
+   - 下沉用户纯数据模型或 UI 状态契约（如 `LoginUiState` / `UserUiState` 等）；
+   - 执行跨平台元数据编译、无缓存单测、`assembleRelease`；
+   - 派生独立审查 Subagent 审查并获取 Approved；
+   - Pixel 6 Pro 模拟器（`emulator-5554`）覆盖安装正式 Release APK，冷启动验证并截图存档；
+   - 编写第 38 条避坑指南、交付报告 Artifact、更新 walkthrough，提交本地 Git 并打 Tag：`checkpoint/kmp-phase-8`。
 
 ---
 
 ## 四、关键命令速查手册
 
 ```bash
-# 1. 验证所有跨平台模块公共元数据编译
-.\gradlew.bat :core:backdrop:compileCommonMainKotlinMetadata :core:designsystem:compileCommonMainKotlinMetadata :core:ui:compileCommonMainKotlinMetadata :feature:settings:compileCommonMainKotlinMetadata :feature:statistics:compileCommonMainKotlinMetadata
+# 1. 验证所有跨平台模块公共元数据联合编译
+.\gradlew.bat :core:backdrop:compileCommonMainKotlinMetadata :core:designsystem:compileCommonMainKotlinMetadata :core:ui:compileCommonMainKotlinMetadata :feature:settings:compileCommonMainKotlinMetadata :feature:statistics:compileCommonMainKotlinMetadata :feature:collection:compileCommonMainKotlinMetadata
 
 # 2. 编译正式 Release APK
 .\gradlew.bat assembleRelease
 
-# 3. 安装正式 Release APK（严禁卸载）
-adb install -r app\build\outputs\apk\release\app-release.apk
+# 3. 安装正式 Release APK 到模拟器（严禁卸载）
+adb -s emulator-5554 install -r app\build\outputs\apk\release\app-release.apk
 
 # 4. 启动应用并截屏核验
-adb shell am start -n com.jian.nemo/.MainActivity
+adb -s emulator-5554 shell am start -n com.jian.nemo/.MainActivity
+adb -s emulator-5554 exec-out screencap -p > docs/screen_phase8_user.png
 ```
