@@ -16,7 +16,7 @@
 | **底层核心库拓扑**<br>(`:core:*`) | 6 个核心库全部升级为 KMP/CMP，配置了完整 iOS targets（`iosX64`, `iosArm64`, `iosSimulatorArm64`），算法与契约已下沉至 `commonMain`。 | ✅ **已满足** | 无，元数据联合编译 100% 通过。 |
 | **业务功能模块**<br>(`:feature:*`) | 6 个业务模块全部升级为 CMP，声明了 iOS targets，UiState 契约全部下沉。 | ⚠️ **部分满足** | 模型已下沉，但复杂 Composable 视图与依赖 Hilt 的 ViewModel 仍留在 `androidMain`，需渐进式上浮或解耦。 |
 | **iOS 统一导出 Framework** | 已建立独立的 `:shared` 模块，配置了完整的 iOS targets 与 `binaries.framework { baseName = "SharedApp"; isStatic = true }`，聚合导出 12 个底层与业务依赖。 | ✅ **已满足** | 无，Gradle `:shared:compileCommonMainKotlinMetadata` 与 `:shared:compileIosMainKotlinMetadata` 均已 100% 验证通过。 |
-| **iOS 宿主壳工程 (Xcode 项目)** | 根目录下目前仅有 Android 宿主工程（`:app`），缺少苹果标准的 `iosApp/` 目录。 | ❌ **不满足** | **阶段十四待办：搭建标准 `iosApp` 壳工程**（包含 `iosApp.xcodeproj`、`iOSApp.swift`、`ContentView.swift` 与 `Info.plist`）。 |
+| **iOS 宿主壳工程 (Xcode 项目)** | 已搭建苹果标准的完整 `iosApp/` 壳工程（包含 `iosApp.xcodeproj`、`iOSApp.swift`、`ContentView.swift`、`Info.plist`、`Assets.xcassets` 与共享构建方案），配置好 `embedAndSignAppleFrameworkForXcode` 自动嵌入签名脚本。 | ✅ **已满足** | 无，在 Mac 上使用 Xcode 可直接双击打开项目进行真机调试与 Archive 归档打包。 |
 | **iOS UI 呈现入口** | 已在 `shared/src/iosMain` 中声明并通过编译：`fun MainViewController(): UIViewController = ComposeUIViewController { SharedAppEntry() }`。 | ✅ **已满足** | 无，跨平台 Compose UI 挂载入口已就绪。 |
 | **真实打包环境** | 当前工作区为 Windows 操作系统。 | ❌ **物理限制** | 本地代码配置好后，实际执行 Xcode Archive 输出 `.ipa` 必须在 macOS 机器或 GitHub Actions 云端 macOS Runner 上执行。 |
 
@@ -78,17 +78,19 @@
    - `./gradlew compileCommonMainKotlinMetadata` 全工程元数据联合编译 100% 通过；
    - `./gradlew :app:assembleRelease` Android 端发布包打包完全正常通过。
 
-### 阶段十四：创建 `iosApp` 宿主壳工程与 Xcode 项目文件【🚀 下一阶段攻坚重点】
+### 阶段十四：创建 `iosApp` 宿主壳工程与 Xcode 项目文件【✅ 已完成 - Tag: `checkpoint/kmp-phase-14`】
 1. **生成标准的 iOS 宿主结构**：
-   - 创建 `iosApp/` 目录结构：
-     - `iosApp/iosApp.xcodeproj`（工程配置文件，配置好 Framework 搜索路径与 Embed Framework 脚本）；
-     - `iosApp/iosApp/iOSApp.swift`（SwiftUI 应用入口，`@main`）；
-     - `iosApp/iosApp/ContentView.swift`（通过 `UIViewControllerRepresentable` 桥接展示 `MainViewController`）；
-     - `iosApp/iosApp/Info.plist`（Bundle ID、显示名称、方向控制等基础配置）。
+   - 创建 `iosApp/` 完整目录结构：
+     - `iosApp/iosApp.xcodeproj`（包含 `project.pbxproj` 与 `xcshareddata/xcschemes/iosApp.xcscheme` 共享方案）；
+     - `iosApp/Configuration/Config.xcconfig`（解耦 TeamID 与 BundleID 配置）；
+     - `iosApp/iosApp/iOSApp.swift`（SwiftUI 应用 `@main` 入口）；
+     - `iosApp/iosApp/ContentView.swift`（通过 `UIViewControllerRepresentable` 桥接展示 `MainViewController`，配置 `.ignoresSafeArea()`）；
+     - `iosApp/iosApp/Info.plist`（应用名称、Bundle ID、方向与渲染特性）；
+     - `iosApp/iosApp/Assets.xcassets`（包含 1024x1024 官方 Nemo 应用图标与 AccentColor）。
 2. **打通 Gradle 与 Xcode 的自动化集成**：
-   - 配置 Xcode Build Phases 脚本：`embedAndSignAppleFrameworkForXcode`，使 iOS 编译时自动调用 Gradle 编译最新的 Kotlin 框架。
+   - 配置 Xcode Build Phases 脚本：`embedAndSignAppleFrameworkForXcode`，使 iOS 编译时优先且自动调用 Gradle 编译最新的 Kotlin Native 框架。
 
-### 阶段十五：跨平台界面与导航能力对齐
+### 阶段十五：跨平台界面与导航能力对齐 / 串联共享主界面【🚀 正在攻坚】
 1. **业务 Composable 视图向 `commonMain` 迁移**：
    - 梳理目前留在 `androidMain` 中的各业务界面，将纯 UI 组件逐步移至 `commonMain`；
    - 针对依赖 Android ViewModel/Hilt 的业务逻辑，使用跨平台架构或抽象工厂提供解耦。
@@ -114,4 +116,5 @@
 - **阶段十 Tag**：`checkpoint/kmp-phase-10`（`:feature:library`）
 - **阶段十一 Tag**：`checkpoint/kmp-phase-11`（`:feature:learning`）
 - **阶段十三 Tag**：`checkpoint/kmp-phase-13`（`:shared` 统一聚合、iOS Framework 导出配置与 MainViewController 入口）
-- **当前 Git 状态**：`working tree clean`，所有 12 个底层库+1 个聚合导出库已改造完毕，随时可还原与比对。
+- **阶段十四 Tag**：`checkpoint/kmp-phase-14`（`iosApp` 标准 Xcode 宿主工程搭建与自动签名嵌入脚本）
+- **当前 Git 状态**：`working tree clean`，所有 12 个底层库+1 个聚合导出库+1 个 iOS 宿主工程已全部就绪。
