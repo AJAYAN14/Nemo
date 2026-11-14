@@ -46,6 +46,7 @@
 | 35 | [业务Feature模块CMP改造与业务缓存算法下沉避坑指南](file:///e:/Android/Nemo/docs/experience/35-业务Feature模块CMP改造与业务缓存算法下沉避坑指南.md) | `:feature:settings`, `build.gradle.kts`, `ArtisticNoise.kt`, `AboutLogoCacheManager.kt` / 业务CMP改造, kspAndroid作用域限定, 内存裁剪事件中立解耦, 纯算法优先下沉 | **注解处理器平台专一性与平台事件中立映射公理**：宿主专属DI通过target精确限定，生命周期事件退化为中立常量与策略接口，业务纯算法与泛型内存缓存优先下沉。 | 活跃 |
 | 36 | [统计业务模块CMP改造与展示模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/36-统计业务模块CMP改造与展示模型下沉避坑指南.md) | `:feature:statistics`, `build.gradle.kts`, `StatisticDisplayItem.kt` / 统计业务CMP改造, 第三方图表隔离, 展示模型下沉, 契约路径恒定 | **专用库平台下沉隔离与契约路径恒定原则**：未成熟跨平台第三方库收敛至androidMain，展示模型路径恒定下沉保证下游调用无感知。 | 活跃 |
 | 37 | [收藏与错题业务模块CMP改造与状态模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/37-收藏与错题业务模块CMP改造与状态模型下沉避坑指南.md) | `:feature:collection`, `build.gradle.kts`, `FavoritesUiState.kt`, `MistakesUiState.kt` / 收藏与错题CMP改造, 清单文件标准化, 状态契约模型下沉, Hilt与Tooling隔离 | **清单文件标准化公理与契约路径恒定原则**：全平台工程明确合规Manifest基础，UI状态契约路径原子恒定下沉至commonMain，平台专有工具链严格绑定特定目标作用域。 | 活跃 |
+| 38 | [用户与鉴权业务模块CMP改造与认证状态模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/38-用户与鉴权业务模块CMP改造与认证状态模型下沉避坑指南.md) | `:feature:user`, `build.gradle.kts`, `AuthUiState.kt` / 用户与鉴权CMP改造, 平台第三方认证SDK隔离, 认证状态契约模型下沉, Hilt与Tooling隔离 | **鉴权引擎平台解耦公理与契约路径恒定原则**：第三方身份生态坚决隔离于宿主源集，跨平台层仅保留中立状态契约与验证算法，原子恒定下沉确保宿主调用无感知。 | 活跃 |
 
 ---
 

@@ -1,9 +1,109 @@
 plugins {
+    alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.jetbrains.compose)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+}
+
+kotlin {
+    androidTarget {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+            freeCompilerArgs.add("-Xexpect-actual-classes")
+        }
+    }
+
+    listOf(
+        iosX64(),
+        iosArm64(),
+        iosSimulatorArm64()
+    )
+
+    applyDefaultHierarchyTemplate()
+
+    sourceSets {
+        all {
+            languageSettings.optIn("kotlin.experimental.ExperimentalObjCName")
+        }
+
+        val commonMain = getByName("commonMain") {
+            dependencies {
+                implementation(project(":core:domain"))
+                implementation(project(":core:designsystem"))
+                implementation(project(":core:ui"))
+
+                implementation(libs.compose.foundation)
+                implementation(libs.compose.ui)
+                implementation(libs.compose.ui.graphics)
+                implementation(compose.material3)
+                implementation(compose.animation)
+                implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+
+        val commonTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+
+        getByName("androidMain") {
+            dependencies {
+                implementation(project(":core:data"))
+                implementation(project(":core:backdrop"))
+
+                // Android Core & Lifecycle
+                implementation(libs.androidx.core.ktx)
+                implementation(libs.androidx.lifecycle.runtime.ktx)
+                implementation(libs.androidx.lifecycle.runtime.compose)
+                implementation(libs.androidx.lifecycle.viewmodel.compose)
+                implementation(libs.androidx.activity.compose)
+
+                // Android Compose / M3
+                implementation(libs.androidx.compose.ui.tooling.preview)
+                implementation(libs.androidx.compose.material3)
+                implementation(libs.androidx.compose.material.icons.extended)
+
+                // Navigation
+                implementation(libs.androidx.navigation.compose)
+
+                // Hilt
+                implementation(libs.hilt.android)
+                implementation(libs.hilt.navigation.compose)
+
+                // Third-party & Auth
+                implementation(libs.coil.compose)
+                implementation(libs.supabase.compose.auth)
+                implementation(libs.androidx.credentials)
+                implementation(libs.androidx.credentials.play.services.auth)
+                implementation(libs.googleid)
+                implementation("com.google.android.gms:play-services-auth:21.1.1")
+            }
+        }
+
+        getByName("androidUnitTest") {
+            dependencies {
+                implementation(libs.junit)
+            }
+        }
+
+        val skikoMain = create("skikoMain") {
+            dependsOn(commonMain)
+        }
+
+        getByName("iosMain") {
+            dependsOn(skikoMain)
+        }
+    }
+}
+
+dependencies {
+    add("kspAndroid", libs.hilt.compiler)
+    add("androidMainImplementation", platform(libs.androidx.compose.bom))
+    add("debugImplementation", libs.androidx.compose.ui.tooling)
+    add("debugImplementation", libs.androidx.compose.ui.test.manifest)
 }
 
 android {
@@ -30,10 +130,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
         buildConfig = true
@@ -44,42 +140,4 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
-}
-
-dependencies {
-
-    implementation(project(":core:designsystem"))
-    implementation(project(":core:ui"))
-    implementation(project(":core:domain"))
-    // implementation(project(":core:data")) // Domain should be enough if using UseCases, but if feature implements logic directly or needs types, check. Actually feature usually depends on domain.
-    // Repo implementation is in data, feature uses domain interfaces.
-
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation(libs.androidx.activity.compose)
-
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-    implementation(libs.androidx.navigation.compose)
-
-    implementation(libs.hilt.android)
-    implementation(libs.hilt.navigation.compose)
-    ksp(libs.hilt.compiler)
-
-    implementation(libs.coil.compose)
-    implementation(libs.supabase.compose.auth)
-    implementation(libs.androidx.credentials)
-    implementation(libs.androidx.credentials.play.services.auth)
-    implementation(libs.googleid)
-    implementation("com.google.android.gms:play-services-auth:21.1.1")
-
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
 }
