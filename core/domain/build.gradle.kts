@@ -1,35 +1,76 @@
 plugins {
-    id("java-library")
-    kotlin("jvm")
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.library)
     alias(libs.plugins.kotlin.serialization)
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
-
 kotlin {
-    jvmToolchain(17)
+    androidTarget {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+            freeCompilerArgs.add("-Xexpect-actual-classes")
+        }
+    }
+
+    listOf(
+        iosX64(),
+        iosArm64(),
+        iosSimulatorArm64()
+    )
+
+    applyDefaultHierarchyTemplate()
+
+    sourceSets {
+        all {
+            languageSettings.optIn("kotlin.experimental.ExperimentalObjCName")
+        }
+
+        getByName("commonMain") {
+            dependencies {
+                api(project(":core:common"))
+                api(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.datetime)
+            }
+        }
+
+        val commonTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+
+        getByName("androidMain") {
+            dependencies {
+                api(libs.javax.inject)
+            }
+        }
+
+        getByName("androidUnitTest") {
+            dependencies {
+                implementation(libs.junit)
+                implementation(libs.mockk)
+                implementation(libs.kotlinx.coroutines.test)
+                implementation(libs.turbine)
+            }
+        }
+
+        getByName("iosMain") {
+        }
+    }
 }
 
-dependencies {
-    // Core Modules
-    api(project(":core:common"))
-    
-    // Serialization
-    api(libs.kotlinx.serialization.json)
-    
-    // Kotlin
-    implementation(libs.kotlinx.coroutines.core)
-    
-    // Dependency Injection
-    implementation(libs.javax.inject)
+android {
+    namespace = "com.jian.nemo.core.domain"
+    compileSdk = 35
 
-    
-    // Testing
-    testImplementation(libs.junit)
-    testImplementation(libs.mockk)
-    testImplementation(libs.kotlinx.coroutines.test)
-    testImplementation(libs.turbine)
+    defaultConfig {
+        minSdk = 24
+        consumerProguardFiles("consumer-rules.pro")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
 }

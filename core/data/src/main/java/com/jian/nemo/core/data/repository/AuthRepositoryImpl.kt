@@ -210,11 +210,10 @@ class AuthRepositoryImpl @Inject constructor(
         supabase.auth.currentUserOrNull()?.toDomainModel()
     }
 
-    override suspend fun updateAvatar(file: File): Result<String> = withContext(Dispatchers.IO) {
+    override suspend fun updateAvatar(filePath: String, bytes: ByteArray): Result<String> = withContext(Dispatchers.IO) {
         try {
             val userInfo = supabase.auth.currentUserOrNull() ?: throw IllegalStateException("User not logged in")
             val path = "${userInfo.id}.jpg"
-            val bytes = file.readBytes()
             supabase.storage.from(AVATARS_BUCKET).upload(path, bytes) { upsert = true }
             val url = supabase.storage.from(AVATARS_BUCKET).publicUrl(path)
             updateUserAvatarUrl(url)

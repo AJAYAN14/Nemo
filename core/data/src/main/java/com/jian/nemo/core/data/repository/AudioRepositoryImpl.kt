@@ -81,10 +81,11 @@ class AudioRepositoryImpl @Inject constructor(
         return ttsManager.getChineseVoices()
     }
 
-    override suspend fun previewVoice(voiceName: String, text: String, language: Locale) {
+    override suspend fun previewVoice(voiceName: String, text: String, languageTag: String) {
         ttsManager.initialize()
         // Temporarily set voice and speak (does not persist to settings)
         ttsManager.setVoice(voiceName)
-        ttsManager.speak(text, language, id = "preview-${System.currentTimeMillis()}")
+        val locale = if (languageTag.startsWith("zh")) Locale.CHINA else Locale.JAPAN
+        ttsManager.speak(text, locale, id = "preview-${System.currentTimeMillis()}")
     }
 }

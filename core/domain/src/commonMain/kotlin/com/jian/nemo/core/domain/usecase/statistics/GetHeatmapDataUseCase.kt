@@ -1,0 +1,57 @@
+package com.jian.nemo.core.domain.usecase.statistics
+
+import com.jian.nemo.core.common.util.DateTimeUtils
+import com.jian.nemo.core.domain.repository.SettingsRepository
+import com.jian.nemo.core.domain.repository.StudyRecordRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import com.jian.nemo.core.common.di.Inject
+
+/**
+ * 获取热力图数据 UseCase
+ *
+ * 职责:
+ * 1. 拉取过去365天的数据
+ * 2. 补全缺失的日期 (填充0)
+ * 3. 计算热力等级 (0-4)
+ */
+class GetHeatmapDataUseCase @Inject constructor(
+    private val studyRecordRepository: StudyRecordRepository,
+    private val settingsRepository: SettingsRepository
+) {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    operator fun invoke(): Flow<List<HeatmapDay>> {
+        return settingsRepository.learningDayResetHourFlow.flatMapLatest { resetHour ->
+            val endEpoch = DateTimeUtils.getLearningDay(resetHour)
+            val startEpoch = endEpoch - 364
+
+            studyRecordRepository.getDailyActivityCounts(startEpoch, endEpoch)
+                .map { countsMap ->
+                    val resultList = mutableListOf<HeatmapDay>()
+                    for (epochDay in startEpoch..endEpoch) {
+                        val count = countsMap[epochDay] ?: 0
+                        val level = calculateLevel(count)
+                        resultList.add(HeatmapDay(epochDay, count, level))
+                    }
+                    resultList
+                }
+        }
+    }
+
+    private fun calculateLevel(count: Int): Int {
+        return when {
+            count == 0 -> 0
+            count <= 10 -> 1
+            count <= 30 -> 2
+            count <= 60 -> 3
+            else -> 4
+        }
+    }
+}
+
+data class HeatmapDay(
+    val date: Long, // Epoch Day
+    val count: Int,
+    val level: Int // 0-4
+)

@@ -1,0 +1,181 @@
+package com.jian.nemo.core.domain.usecase.statistics
+
+import com.jian.nemo.core.common.util.DateTimeUtils
+import com.jian.nemo.core.domain.model.LearningStats
+import com.jian.nemo.core.domain.repository.GrammarRepository
+import com.jian.nemo.core.domain.repository.SettingsRepository
+import com.jian.nemo.core.domain.repository.StudyRecordRepository
+import com.jian.nemo.core.domain.repository.WordRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flow
+import com.jian.nemo.core.common.di.Inject
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+
+/**
+ * 获取学习统计数据 Use Case
+ *
+ * 汇总各种学习数据用于统计界面展示
+ */
+class GetLearningStatsUseCase @Inject constructor(
+    private val studyRecordRepository: StudyRecordRepository,
+    private val wordRepository: WordRepository,
+    private val grammarRepository: GrammarRepository,
+    private val settingsRepository: SettingsRepository
+) {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    operator fun invoke(): Flow<LearningStats> {
+        return settingsRepository.learningDayResetHourFlow.flatMapLatest { resetHour ->
+            // 🎯 核心逻辑: 每次加载统计数据时，先检查逻辑日期是否已变更。
+            // 这会触发 DataStore 清理旧统计，并自动应用暂存(Pending)的目标设置。
+            settingsRepository.isDateChanged()
+
+            val today = DateTimeUtils.getLearningDay(resetHour)
+
+            // 1. 组合 Settings 相关 Flow
+            val settingsFlow = combine(
+                settingsRepository.dailyGoalFlow,
+                settingsRepository.grammarDailyGoalFlow
+            ) { wordGoal, grammarGoal ->
+                SettingsData(wordGoal, grammarGoal)
+            }
+
+            // 1.1 学习活跃天统计（以 study_records 为准，避免 DataStore 漂移）
+            val activityFlow = combine(
+                studyRecordRepository.getAllRecords(),
+                studyRecordRepository.getTotalStudyDays()
+            ) { records, totalDays ->
+                val dateSet = records.map { it.date }.toSet()
+                val streak = calculateCurrentStreak(dateSet, today)
+                LearningActivityData(streak, totalDays)
+            }
+
+            // 2. 本周学习天数 Flow
+            val weekStudyDaysFlow = flow {
+                val startEpochDay = DateTimeUtils.getStartOfWeekEpochDay(today)
+                val endEpochDay = today // 使用物理+补偿计算出的逻辑今天
+
+                studyRecordRepository.getRecordsBetween(startEpochDay, endEpochDay)
+                    .collect { records ->
+                        emit(records.distinctBy { it.date }.size)
+                    }
+            }
+
+            // 3. 组合核心计数 Flow
+            val dueCountsFlow = combine(
+                wordRepository.getDueWordsCount(today),
+                grammarRepository.getDueGrammarsCount(today),
+                wordRepository.getTodayLearnedWords(today).map { it.size },
+                grammarRepository.getTodayLearnedGrammars(today).map { it.size },
+                wordRepository.getTodayReviewedWords(today).map { it.size },
+                grammarRepository.getTodayReviewedGrammars(today).map { it.size }
+            ) { args: Array<Int> ->
+                DueCountsData(
+                    dueWords = args[0],
+                    dueGrammars = args[1],
+                    todayLearnedWords = args[2],
+                    todayLearnedGrammars = args[3],
+                    todayReviewedWords = args[4],
+                    todayReviewedGrammars = args[5]
+                )
+            }
+
+            // 已掌握数量 (repetitionCount > 0 且未跳过) & 总数
+            val totalAndMasteredFlow = combine(
+                wordRepository.getAllLearnedWords().map { it.size },
+                grammarRepository.getAllLearnedGrammars().map { it.size },
+                wordRepository.getWordTotalCountsByLevel(),
+                grammarRepository.getGrammarTotalCountsByLevel()
+            ) { masteredWords, masteredGrammars, wordCountsByLevel, grammarCountsByLevel ->
+                val standardLevels = listOf("N1", "N2", "N3", "N4", "N5")
+                val totalWords = standardLevels.sumOf { wordCountsByLevel[it] ?: 0 }
+                val totalGrammars = grammarCountsByLevel.values.sum()
+                MasteredAndTotalData(masteredWords, masteredGrammars, totalWords, totalGrammars)
+            }
+
+            // 3. 最终组合 (避免超过 5 个 Flow 导致的类型推断问题)
+            val combinedCountsAndMastered = combine(dueCountsFlow, totalAndMasteredFlow) { d, t -> Pair(d, t) }
+
+            combine(
+                studyRecordRepository.getTodayRecord(),
+                combinedCountsAndMastered,
+                settingsFlow,
+                activityFlow,
+                weekStudyDaysFlow
+            ) { todayRecord, countsAndMastered, settings, activity, weekDays ->
+                val dueCounts = countsAndMastered.first
+                val totalMastered = countsAndMastered.second
+
+                val learnedWordsToday = dueCounts.todayLearnedWords
+                val learnedGrammarsToday = dueCounts.todayLearnedGrammars
+                val reviewedWordsToday = dueCounts.todayReviewedWords
+                val reviewedGrammarsToday = dueCounts.todayReviewedGrammars
+
+                LearningStats(
+                    dailyStreak = activity.dailyStreak,
+                    totalStudyDays = activity.totalStudyDays,
+                    todayLearnedWords = learnedWordsToday,
+                    todayLearnedGrammars = learnedGrammarsToday,
+                    todayReviewedWords = reviewedWordsToday,
+                    todayReviewedGrammars = reviewedGrammarsToday,
+                    masteredWords = totalMastered.masteredWords,
+                    masteredGrammars = totalMastered.masteredGrammars,
+                    dueWords = dueCounts.dueWords,
+                    dueGrammars = dueCounts.dueGrammars,
+                    wordDailyGoal = settings.wordDailyGoal,
+                    grammarDailyGoal = settings.grammarDailyGoal,
+                    totalWords = totalMastered.totalWords,
+                    totalGrammars = totalMastered.totalGrammars,
+                    weekStudyDays = weekDays
+                )
+            }
+        }
+    }
+
+    private data class SettingsData(
+        val wordDailyGoal: Int,
+        val grammarDailyGoal: Int
+    )
+
+    private data class LearningActivityData(
+        val dailyStreak: Int,
+        val totalStudyDays: Int
+    )
+
+    private data class DueCountsData(
+        val dueWords: Int,
+        val dueGrammars: Int,
+        val todayLearnedWords: Int,
+        val todayLearnedGrammars: Int,
+        val todayReviewedWords: Int,
+        val todayReviewedGrammars: Int
+    )
+
+    private data class MasteredAndTotalData(
+        val masteredWords: Int,
+        val masteredGrammars: Int,
+        val totalWords: Int,
+        val totalGrammars: Int
+    )
+
+    private fun calculateCurrentStreak(dates: Set<Long>, today: Long): Int {
+        if (dates.isEmpty()) return 0
+
+        // 连续天数计算：若今天还未学习但昨天学了，连续天数仍维持到昨天。
+        var cursor = when {
+            dates.contains(today) -> today
+            dates.contains(today - 1) -> today - 1
+            else -> return 0
+        }
+
+        var streak = 0
+        while (dates.contains(cursor)) {
+            streak++
+            cursor--
+        }
+        return streak
+    }
+}
