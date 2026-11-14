@@ -43,6 +43,7 @@
 | 32 | [Data模块KMP架构转型与KSP-BOM多平台依赖避坑指南](file:///e:/Android/Nemo/docs/experience/32-Data模块KMP架构转型与KSP-BOM多平台依赖避坑指南.md) | `:core:data`, `build.gradle.kts`, `BackupValidator.kt` / KMP SourceSets, KSP平台注入, BOM多平台依赖消除, 单向依赖渐进式下沉 | **渐进式下沉与单一平台边界公理**：KMP 改造必须遵循严格的单向依赖拓扑，依赖特定平台运行时的组件坚决留在 `platformMain`，纯计算与纯协议数据结构率先下沉，分层解耦确保 Release 构建与运行零退化。 | 活跃 |
 | 33 | [DesignSystem模块CMP改造与跨平台Typography-Color避坑指南](file:///e:/Android/Nemo/docs/experience/33-DesignSystem模块CMP改造与跨平台Typography-Color避坑指南.md) | `:core:designsystem`, `Color.kt`, `Theme.kt`, `Typography.kt` / CMP SourceSets, G2曲率形状下沉, expect-actual排版桥接, 纯Kotlin十六进制格式化 | **设计系统抽象层级单一中立原则与平台实现解耦公理**：公共设计系统与几何算法必须具备全平台普适性，宿主平台特有的字体加载引擎与硬件 API 必须通过声明式抽象剥离到 Target 实现中，严禁平台强依赖污染设计系统通用图元。 | 活跃 |
 | 34 | [UI模块CMP改造与纯Compose资产平滑下沉避坑指南](file:///e:/Android/Nemo/docs/experience/34-UI模块CMP改造与纯Compose资产平滑下沉避坑指南.md) | `:core:ui`, `build.gradle.kts`, `DetailContextHolder.kt`, `SubScreenTransitionModifier.kt` / CMP SourceSets, 纯Compose下沉, 跨平台Volatile注解, CompositionLocal作用域解耦 | **跨平台并发中立与低层抽象向上提供原则**：公共源集采用跨平台标准并发注解，CompositionLocal收敛至公共源集供平台单向消费，宿主能力精准供给实现渐进式分层下沉。 | 活跃 |
+| 35 | [业务Feature模块CMP改造与业务缓存算法下沉避坑指南](file:///e:/Android/Nemo/docs/experience/35-业务Feature模块CMP改造与业务缓存算法下沉避坑指南.md) | `:feature:settings`, `build.gradle.kts`, `ArtisticNoise.kt`, `AboutLogoCacheManager.kt` / 业务CMP改造, kspAndroid作用域限定, 内存裁剪事件中立解耦, 纯算法优先下沉 | **注解处理器平台专一性与平台事件中立映射公理**：宿主专属DI通过target精确限定，生命周期事件退化为中立常量与策略接口，业务纯算法与泛型内存缓存优先下沉。 | 活跃 |
 
 ---
 
