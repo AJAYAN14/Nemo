@@ -20,8 +20,6 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalSharedTransitionApi::class)
 val LocalSharedTransitionScope = compositionLocalOf<SharedTransitionScope?> { null }
 
-val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
-
 /**
  * 展开弹簧：展开自然舒展，适度微弹性
  * 阻尼比 0.85f，刚度 500f

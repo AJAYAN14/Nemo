@@ -1,5 +1,7 @@
 package com.jian.nemo.core.ui.navigation
 
+import kotlin.concurrent.Volatile
+
 /**
  * 单词与语法详情界面的滑动上下文持有者
  *

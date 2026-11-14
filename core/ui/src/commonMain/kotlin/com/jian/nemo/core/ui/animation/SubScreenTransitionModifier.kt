@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -68,6 +69,11 @@ fun AnimatedVisibilityScope.SubScreenContainer(
  * 提供全局装饰性循环动画暂停状态，用于底部导航交互等高优先级手势期间减少无关后台重绘。
  */
 val LocalDecorativeAnimationsPaused = staticCompositionLocalOf<State<Boolean>?> { null }
+
+/**
+ * 导航动画可见性作用域 CompositionLocal
+ */
+val LocalNavAnimatedVisibilityScope = compositionLocalOf<AnimatedVisibilityScope?> { null }
 
 /**
  * 感知当前页面的转场就位状态：
