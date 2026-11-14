@@ -50,6 +50,7 @@
 | 39 | [测试业务模块CMP改造与测验模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/39-测试业务模块CMP改造与测验模型下沉避坑指南.md) | `:feature:test`, `build.gradle.kts`, `TestConfig.kt`, `OptionStatus.kt` / 测试业务CMP改造, 动画粒子引擎隔离, 测验领域配置下沉, Hilt与测试作用域限定 | **专用库平台下沉隔离与契约路径恒定原则**：未成熟跨平台动效引擎收敛于androidMain，测试配置与选项交互契约路径恒定下沉保证下游调用无感知。 | 活跃 |
 | 40 | [词库业务模块CMP改造与知识库状态模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/40-词库业务模块CMP改造与知识库状态模型下沉避坑指南.md) | `:feature:library`, `build.gradle.kts`, `WordListUiState.kt`, `GrammarListUiState.kt` / 词库业务CMP改造, 清单文件标准化, 词库状态契约模型下沉, Hilt与Tooling隔离 | **清单文件标准化公理与契约路径恒定原则**：全平台工程明确合规Manifest基础，词库展示状态契约原子恒定下沉至commonMain，平台专有工具链严格绑定特定目标作用域。 | 活跃 |
 | 41 | [核心学习业务模块CMP改造与SRS算法模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/41-核心学习业务模块CMP改造与SRS算法模型下沉避坑指南.md) | `:feature:learning`, `build.gradle.kts`, `LearningModels.kt`, `SrsIntervalPreview.kt` / 核心学习CMP改造, SRS间隔算法下沉, 跨平台中立DI抽象, 多媒体动效隔离 | **跨平台依赖注入中立性与重型多媒体动效隔离公理**：公共源集通过中立别名映射宿主容器框架，音视频与物理动效引擎坚决收敛于宿主源集，状态模型路径原子恒定。 | 活跃 |
+| 42 | [Shared聚合层搭建与iOS-Framework导出配置避坑指南](file:///e:/Android/Nemo/docs/experience/42-Shared聚合层搭建与iOS-Framework导出配置避坑指南.md) | `:shared`, `build.gradle.kts`, `MainViewController.kt`, `SharedAppEntry.kt` / KMP聚合架构, binaries.framework, ComposeUIViewController, 符号导出对称性 | **单核聚合单导出与官方标准驱动公理**：全工程跨平台能力统一通过单核共享模块编译输出单一Framework，宿主视图映射严格依托官方容器规范。 | 活跃 |
 
 ---
 

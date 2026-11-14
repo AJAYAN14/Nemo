@@ -2,8 +2,8 @@
 
 > **文档性质**：跨会话 / 跨 Agent 权威自动化接力指令  
 > **更新时间**：2026-11-14  
-> **当前工程状态**：全工程全部 12 个底层与业务库模块已 100% 完成 CMP / KMP 跨平台改造，本地安全快照已打至 `checkpoint/kmp-phase-11`。  
-> **新会话核心任务**：**攻坚 iOS 宿主工程搭建、共享 Framework 导出配置与跨平台界面串联，达成 iOS 苹果安装包（IPA）编译就绪！**
+> **当前工程状态**：全工程全部 12 个底层与业务库模块已 100% 完成 CMP / KMP 跨平台改造，阶段十三（`:shared` 统一聚合与 iOS Framework 导出配置）已 100% 完成并验证通过，本地安全快照已打至 `checkpoint/kmp-phase-13`。  
+> **新会话核心任务**：**攻坚 iOS 宿主工程搭建（阶段十四：iosApp/ Xcode 工程与 Swift 桥接），达成 iOS 苹果安装包（IPA）编译就绪！**
 
 ---
 
@@ -15,9 +15,9 @@
 | :--- | :--- | :---: | :--- |
 | **底层核心库拓扑**<br>(`:core:*`) | 6 个核心库全部升级为 KMP/CMP，配置了完整 iOS targets（`iosX64`, `iosArm64`, `iosSimulatorArm64`），算法与契约已下沉至 `commonMain`。 | ✅ **已满足** | 无，元数据联合编译 100% 通过。 |
 | **业务功能模块**<br>(`:feature:*`) | 6 个业务模块全部升级为 CMP，声明了 iOS targets，UiState 契约全部下沉。 | ⚠️ **部分满足** | 模型已下沉，但复杂 Composable 视图与依赖 Hilt 的 ViewModel 仍留在 `androidMain`，需渐进式上浮或解耦。 |
-| **iOS 统一导出 Framework** | 各模块均为独立的 Library 模块，尚未配置统一的 `binaries.framework` 导出任务。 | ❌ **不满足** | **需在顶层或新建 `:shared` 模块中配置 Framework 导出**，输出供 Xcode 调用的 `SharedApp.framework` 或 `XCFramework`。 |
-| **iOS 宿主壳工程 (Xcode 项目)** | 根目录下目前仅有 Android 宿主工程（`:app`），缺少苹果标准的 `iosApp/` 目录。 | ❌ **不满足** | **需搭建标准 `iosApp` 壳工程**（包含 `iosApp.xcodeproj`、`iOSApp.swift`、`ContentView.swift` 与 `Info.plist`）。 |
-| **iOS UI 呈现入口** | 尚未在跨平台层声明 `MainViewController()`。 | ❌ **不满足** | **需调用 Compose Multiplatform 的 `ComposeUIViewController`**，向 iOS 暴露主视图控制器。 |
+| **iOS 统一导出 Framework** | 已建立独立的 `:shared` 模块，配置了完整的 iOS targets 与 `binaries.framework { baseName = "SharedApp"; isStatic = true }`，聚合导出 12 个底层与业务依赖。 | ✅ **已满足** | 无，Gradle `:shared:compileCommonMainKotlinMetadata` 与 `:shared:compileIosMainKotlinMetadata` 均已 100% 验证通过。 |
+| **iOS 宿主壳工程 (Xcode 项目)** | 根目录下目前仅有 Android 宿主工程（`:app`），缺少苹果标准的 `iosApp/` 目录。 | ❌ **不满足** | **阶段十四待办：搭建标准 `iosApp` 壳工程**（包含 `iosApp.xcodeproj`、`iOSApp.swift`、`ContentView.swift` 与 `Info.plist`）。 |
+| **iOS UI 呈现入口** | 已在 `shared/src/iosMain` 中声明并通过编译：`fun MainViewController(): UIViewController = ComposeUIViewController { SharedAppEntry() }`。 | ✅ **已满足** | 无，跨平台 Compose UI 挂载入口已就绪。 |
 | **真实打包环境** | 当前工作区为 Windows 操作系统。 | ❌ **物理限制** | 本地代码配置好后，实际执行 Xcode Archive 输出 `.ipa` 必须在 macOS 机器或 GitHub Actions 云端 macOS Runner 上执行。 |
 
 ---
@@ -48,24 +48,37 @@
 
 下一任 AI 进入后，请按以下阶段有序推进：
 
-### 阶段十三：搭建共享聚合层与 iOS Framework 导出配置
+### 阶段十三：搭建共享聚合层与 iOS Framework 导出配置【✅ 已完成 - Tag: `checkpoint/kmp-phase-13`】
 1. **统一 Framework 导出配置**：
-   - 在工程中建立面向 iOS 的聚合导出模块（例如创建 `:shared` 模块，或在 `:core:ui` 中配置导出）；
-   - 配置 `binaries.framework { baseName = "SharedApp"; isStatic = true }`；
+   - 在工程根目录下创建独立的 `:shared` 模块，注册进 `settings.gradle.kts`；
+   - 依赖全工程 12 个底层与业务模块，并在 iOS targets（`iosX64`, `iosArm64`, `iosSimulatorArm64`）配置：
+     ```kotlin
+     binaries.framework {
+         baseName = "SharedApp"
+         isStatic = true
+         export(project(":core:common"))
+         export(project(":core:designsystem"))
+         export(project(":core:domain"))
+         export(project(":core:ui"))
+     }
+     ```
 2. **暴露跨平台 UI 入口**：
-   - 在共享层的 `iosMain` 中编写 `MainViewController.kt`：
+   - 在 `shared/src/iosMain` 中编写 `MainViewController.kt`，通过 `ComposeUIViewController` 暴露标准入口：
      ```kotlin
      import androidx.compose.ui.window.ComposeUIViewController
      import platform.UIKit.UIViewController
 
      fun MainViewController(): UIViewController = ComposeUIViewController {
-         // 挂载共享的 Compose 界面
+         SharedAppEntry()
      }
      ```
+   - 在 `shared/src/commonMain` 中编写 `SharedAppEntry()` 与 `SharedRootView()`，统一挂载 `NemoTheme` 主题。
 3. **验证跨平台框架编译**：
-   - 检查并验证 Gradle 的 Kotlin/Native 配置，确保 Gradle Sync 与多平台元数据编译无误。
+   - `./gradlew :shared:compileCommonMainKotlinMetadata` 与 `:shared:compileIosMainKotlinMetadata` 全部 100% 编译通过；
+   - `./gradlew compileCommonMainKotlinMetadata` 全工程元数据联合编译 100% 通过；
+   - `./gradlew :app:assembleRelease` Android 端发布包打包完全正常通过。
 
-### 阶段十四：创建 `iosApp` 宿主壳工程与 Xcode 项目文件
+### 阶段十四：创建 `iosApp` 宿主壳工程与 Xcode 项目文件【🚀 下一阶段攻坚重点】
 1. **生成标准的 iOS 宿主结构**：
    - 创建 `iosApp/` 目录结构：
      - `iosApp/iosApp.xcodeproj`（工程配置文件，配置好 Framework 搜索路径与 Embed Framework 脚本）；
@@ -100,4 +113,5 @@
 - **阶段九 Tag**：`checkpoint/kmp-phase-9`（`:feature:test`）
 - **阶段十 Tag**：`checkpoint/kmp-phase-10`（`:feature:library`）
 - **阶段十一 Tag**：`checkpoint/kmp-phase-11`（`:feature:learning`）
-- **当前 Git 状态**：`working tree clean`，所有 12 个模块已改造完毕，随时可还原与比对。
+- **阶段十三 Tag**：`checkpoint/kmp-phase-13`（`:shared` 统一聚合、iOS Framework 导出配置与 MainViewController 入口）
+- **当前 Git 状态**：`working tree clean`，所有 12 个底层库+1 个聚合导出库已改造完毕，随时可还原与比对。
