@@ -1,64 +1,103 @@
-# Nemo KMP / CMP 跨平台改造工程交接文档（阶段十一完结 → 阶段十二终局收尾）
+# Nemo 跨平台工程全量交接文档：从底层库 CMP 闭环到 iOS 宿主与整包构建就绪
 
-> **文档性质**：跨会话 / 跨 Agent 自动化接力权威交接文档  
+> **文档性质**：跨会话 / 跨 Agent 权威自动化接力指令  
 > **更新时间**：2026-11-14  
-> **当前工程状态**：阶段十一（`:feature:learning` 核心业务模块 CMP 改造与 SRS 算法模型下沉）已完全验收闭环，并即将打上本地安全快照 `checkpoint/kmp-phase-11`。  
-> **接棒目标**：**正式启动【阶段十二：全工程多平台架构联合总检、iOS 接入就绪评估与大圆满交付】**。
+> **当前工程状态**：全工程全部 12 个底层与业务库模块已 100% 完成 CMP / KMP 跨平台改造，本地安全快照已打至 `checkpoint/kmp-phase-11`。  
+> **新会话核心任务**：**攻坚 iOS 宿主工程搭建、共享 Framework 导出配置与跨平台界面串联，达成 iOS 苹果安装包（IPA）编译就绪！**
 
 ---
 
-## 一、战略目标与硬约束（执行必读红线）
+## 一、给下一任 AI 的核心问答：代码是否满足编译苹果安装包（IPA）条件？
 
-执行过程中，**必须严格无条件遵守以下行为红线与工程铁律**：
+### 明确结论：**目前代码层面尚不完全满足，但核心底座已 100% 就绪！**
+
+| 维度 | 当前现状 | 是否满足编译 IPA | 差距与后续攻坚任务 (Gap) |
+| :--- | :--- | :---: | :--- |
+| **底层核心库拓扑**<br>(`:core:*`) | 6 个核心库全部升级为 KMP/CMP，配置了完整 iOS targets（`iosX64`, `iosArm64`, `iosSimulatorArm64`），算法与契约已下沉至 `commonMain`。 | ✅ **已满足** | 无，元数据联合编译 100% 通过。 |
+| **业务功能模块**<br>(`:feature:*`) | 6 个业务模块全部升级为 CMP，声明了 iOS targets，UiState 契约全部下沉。 | ⚠️ **部分满足** | 模型已下沉，但复杂 Composable 视图与依赖 Hilt 的 ViewModel 仍留在 `androidMain`，需渐进式上浮或解耦。 |
+| **iOS 统一导出 Framework** | 各模块均为独立的 Library 模块，尚未配置统一的 `binaries.framework` 导出任务。 | ❌ **不满足** | **需在顶层或新建 `:shared` 模块中配置 Framework 导出**，输出供 Xcode 调用的 `SharedApp.framework` 或 `XCFramework`。 |
+| **iOS 宿主壳工程 (Xcode 项目)** | 根目录下目前仅有 Android 宿主工程（`:app`），缺少苹果标准的 `iosApp/` 目录。 | ❌ **不满足** | **需搭建标准 `iosApp` 壳工程**（包含 `iosApp.xcodeproj`、`iOSApp.swift`、`ContentView.swift` 与 `Info.plist`）。 |
+| **iOS UI 呈现入口** | 尚未在跨平台层声明 `MainViewController()`。 | ❌ **不满足** | **需调用 Compose Multiplatform 的 `ComposeUIViewController`**，向 iOS 暴露主视图控制器。 |
+| **真实打包环境** | 当前工作区为 Windows 操作系统。 | ❌ **物理限制** | 本地代码配置好后，实际执行 Xcode Archive 输出 `.ipa` 必须在 macOS 机器或 GitHub Actions 云端 macOS Runner 上执行。 |
+
+---
+
+## 二、下一任 AI 必须绝对遵循的行为硬约束（红线铁律）
+
+无论进行何种操作，**下一任 AI 必须无条件严格执行以下纪律**：
 
 1. **语言规则（最高优先级）**：
-   - 必须全程使用 **简体中文** 交互、思考、输出日志和编写文档。严禁英文或中英混合表达。
-2. **目标平台与技术路线**：
-   - **目标平台**：仅限 **安卓手机（Android Phone）** 与 **苹果手机（iPhone / iOS）**；明确排除平板（Android Pad / iPad）、桌面端（Desktop）与网页端（Web）。
-   - **技术路线**：**方案 A（Compose Multiplatform / CMP 纯 Kotlin 全栈共享）**；严禁在 iOS 端使用 SwiftUI 另起炉灶重写 UI。
-3. **安卓编译持续可用原则（核心红线）**：
-   - 跨平台改造过程中的任何一步，都**绝对不得破坏安卓端的本地开发与 Release 打包编译（`assembleRelease`）**。
-4. **命令与操作安全铁律**：
-   - 严禁擅自执行卸载应用操作（**绝对严禁 `adb uninstall`**）；
-   - 严禁编译或安装 Debug APK 到真实设备/模拟器（**只能编译和安装正式 Release APK**；`compileDebug*` 仅可用于检查语法报错）；
-   - 严禁擅自推送代码到远程仓库（**未得用户明确指令前，绝对严禁 `git push`**）；
-   - 严禁使用黑盒临时脚本批处理修改源码（杜绝大括号错位等不可逆破坏）；
-   - 严禁在源码中留下口水套话或元说明注释（如“按照原项目设计”、“根据用户要求”等）。
-5. **独立审查与真实测试铁律**：
-   - 每个阶段开发完成后，必须调用独立 Subagent（Role: "Independent Code Auditor"）独立审查代码，取得 Approved 裁决；
-   - 必须在 Pixel 6 Pro 模拟器（`emulator-5554`）上安装正式 Release APK，启动并多视角截图留存至 `docs/`。
+   - 必须全程使用 **简体中文** 交流、思考、输出日志和编写文档。严禁英文、拼音或中英混合表达。
+2. **严禁推送到远程仓库（绝对红线）**：
+   - 未获得用户直接下达的明确推送指令前，**任何情况下绝对严禁执行 `git push`**。所有阶段性成果仅在本地 Git 提交并打本地 Tag。
+3. **严禁卸载用户应用与严禁 Debug 包**：
+   - **绝对严禁 `adb uninstall`**；
+   - **绝对严禁编译或安装 Debug APK**（只能编译安装正式 Release APK；`compileDebug*` 仅可用于检查语法报错）。
+4. **保真度与设计系统规范**：
+   - 严禁臆造 UI 布局参数，严禁硬编码色值；
+   - 涉及圆角一律使用 G2 连续平滑曲率（`RoundedRectangle`）；
+   - 代码中严禁留下“按照原项目设计”、“根据用户要求”等元注释或口水套话。
+5. **执行流程铁律**：
+   - 必须坚持六步闭环流程（检查代码 → 制定方案 → 实施方案 → 独立审查 → 真实测试 → 交付暂存）；
+   - 代码完成后必须派生独立 Subagent（Role: "Independent Code Auditor"）独立审查并取得 Approved；
+   - 必须保持 Android 端的编译与 Release APK（`assembleRelease`）构建持续可用，绝不能破坏安卓端。
 
 ---
 
-## 二、当前工程基线与前序成果（阶段 0 至阶段十一总结）
+## 三、下一任 AI 接棒后的具体实施路线图（Roadmap）
 
-全工程 11 个跨平台模块已全部改造完成并打上快照：
+下一任 AI 进入后，请按以下阶段有序推进：
 
-| 模块 / 阶段 | 改造状态 | 核心成果与架构方案 | 验证指标 |
-| :--- | :--- | :--- | :--- |
-| **阶段 0：`:core:backdrop`** | ✅ 已验收闭环 | 将 30 个液态玻璃与高光文件独立剥离为 CMP 模块（`commonMain` + `androidMain` + `skikoMain`），保留 G2 平滑曲率物理演算。 | 单测 100% 通过；Release APK 真机验证高光、折射与动效零退化。 |
-| **阶段一：`:core:common`** | ✅ 已验收闭环 | 升级为 KMP 模块。在 `commonMain` 建立 DI 注解抽象（`Inject`、`Singleton`、`Qualifier`）；`androidMain` 桥接 Hilt；引入 `kotlinx.datetime` 并实现 `DateTimeUtils` expect/actual。 | 元数据编译 100% 成功；单元测试全部通过。 |
-| **阶段一：`:core:domain`** | ✅ 已验收闭环 | 升级为 KMP 模块。全部 65 个 UseCase、领域模型、算法与 Repo 接口下沉至 `commonMain`。用纯数学算法彻底脱敏平台专有 API。 | 独立审查 Approved；Pixel 6 Pro 真实运行安装、年度热力图、FSRS 卡片复习结算闭环验证。 |
-| **阶段二：`:core:data`** | ✅ 已验收闭环 | 升级为 KMP 模块。`WordDto`、`GrammarDto`、`ContentReportDto`、`PreferencesKeys` 及脱敏后的 `BackupValidator` 下沉至 `commonMain`；Room、Hilt 与平台 Repo 稳妥隔离于 `androidMain`。 | 多模块公共元数据编译 100% 成功；无缓存单测全绿；assembleRelease 正式 APK 验证通过。 |
-| **阶段三：`:core:designsystem`** | ✅ 已验收闭环 | 升级为 CMP 模块。下沉 11 个 G2 连续平滑曲率形状算法（`shape/*`）与核心调色板（`Color.kt`, `Theme.kt`）至 `commonMain`；`Color.toHex()` 脱敏；`NemoTypography` 采用 `expect/actual` 解耦。 | 核心模块联合元数据编译 100% 通过；单测全绿；Pixel 6 Pro 运行验证 G2 卡片排版正常。 |
-| **阶段四：`:core:ui`** | ✅ 已验收闭环 | 升级为 CMP 模块。`commonMain` 引入 `compose.*` 基础图元；首批 10 个纯 Compose 视觉与导航资产成功下沉；`androidMain` 显式保留 M3 Expressive API 支持；动画 CompositionLocal 单向提供给共享元素转场复用。 | 联合元数据编译成功；单测 61 个任务全绿；全工程 `assembleRelease` 构建成功；Pixel 6 Pro 覆盖安装验证零退化。 |
-| **阶段五：`:feature:settings`** | ✅ 已验收闭环 | 升级为 CMP 模块。首个业务模块引入多平台配置，Hilt 编译器通过 `add("kspAndroid", libs.hilt.compiler)` 作用域限定；下沉 `ArtisticNoise` 艺术点阵纯数学算法与 `AboutLogoCacheManager` 泛型协程内存缓存核心；解耦平台内存裁剪事件；`AboutScreen.kt` 与 `AboutLogoCache.kt` 零破坏复用。 | 跨平台元数据编译通过；单测 90 个任务全绿；`assembleRelease` 构建成功；Pixel 6 Pro 安装验证设置列表与关于界面渲染正常。 |
-| **阶段六：`:feature:statistics`** | ✅ 已验收闭环 | 升级为 CMP 模块。Vico 第三方图表库严格隔离在 `androidMain`；展示模型 `StatisticDisplayItem` 与 `StatisticSource` 恒定下沉至 `commonMain`；Hilt 编译器 `kspAndroid` 限定。 | `:feature:statistics:compileCommonMainKotlinMetadata` 与联合编译成功；单测重跑通过；`assembleRelease` 构建通过；Pixel 6 Pro 安装验证统计看板与年度热力图正常。 |
-| **阶段七：`:feature:collection`** | ✅ 已验收闭环 | 升级为 CMP 模块。标准化源集目录，补齐最简清单；下沉收藏夹 UI 状态契约（`FavoritesUiState`）与错题本 UI 状态契约（`MistakesUiState`）至 `commonMain`；Android 侧 ViewModel 与 Screen 零感复用。 | `:feature:collection:compileCommonMainKotlinMetadata` 与全工程 7 模块联合元数据编译通过；单测 87 任务全绿；`assembleRelease` 构建通过（612 任务全绿）；Pixel 6 Pro 安装验证生词收藏与错题本流畅运行。 |
-| **阶段八：`:feature:user`** | ✅ 已验收闭环 | 升级为 CMP 模块。Google Play Auth、AndroidX Credentials、Supabase Compose Auth 等特定生态隔离于 `androidMain`；下沉 `AuthUiState` 与 `UserDialogType` 至 `commonMain`。 | `:feature:user:compileCommonMainKotlinMetadata` 与 8 模块联合元数据编译通过；单测 88 任务全绿；`assembleRelease` 构建通过（613 任务全绿）；Pixel 6 Pro 安装验证个人中心与账户管理流畅运行。 |
-| **阶段九：`:feature:test`** | ✅ 已验收闭环 | 升级为 CMP 模块。Konfetti 烟花与 Lottie 动画隔离于 `androidMain`；下沉 `TestConfig`、`QuestionSource`、`TestContentType` 与 `OptionStatus` 至 `commonMain`。 | `:feature:test:compileCommonMainKotlinMetadata` 与 9 模块联合元数据编译通过；单测 87 任务全绿；`assembleRelease` 构建通过（614 任务全绿）；Pixel 6 Pro 安装验证测试大厅卡片与交互入口流畅运行。 |
-| **阶段十：`:feature:library`** | ✅ 已验收闭环 | 升级为 CMP 模块。标准化清单文件；下沉 `WordListUiState`、`GrammarListUiState` 与 `StudyFilter` 至 `commonMain`；Android 侧 ViewModel 零感复用。 | `:feature:library:compileCommonMainKotlinMetadata` 与 10 模块联合元数据编译通过；单测 91 任务全绿；`assembleRelease` 构建通过（615 任务全绿）；Pixel 6 Pro 安装验证词库列表与分类大厅流畅运行。 |
-| **阶段十一：`:feature:learning`** | ✅ 已验收闭环 | 升级为 CMP 模块。下沉学习项统一密封契约 `LearningModels.kt` 与 SRS 间隔纯算法 `SrsIntervalPreview.kt` 至 `commonMain`；引入中立 DI 别名；多媒体动效库严格隔离于 `androidMain`。 | `:feature:learning:compileCommonMainKotlinMetadata` 与 11 模块联合元数据编译通过；单测 91 任务全绿；`assembleRelease` 构建通过（616 任务全绿）；Pixel 6 Pro 安装验证学习卡片入口与主页正常渲染。 |
+### 阶段十三：搭建共享聚合层与 iOS Framework 导出配置
+1. **统一 Framework 导出配置**：
+   - 在工程中建立面向 iOS 的聚合导出模块（例如创建 `:shared` 模块，或在 `:core:ui` 中配置导出）；
+   - 配置 `binaries.framework { baseName = "SharedApp"; isStatic = true }`；
+2. **暴露跨平台 UI 入口**：
+   - 在共享层的 `iosMain` 中编写 `MainViewController.kt`：
+     ```kotlin
+     import androidx.compose.ui.window.ComposeUIViewController
+     import platform.UIKit.UIViewController
+
+     fun MainViewController(): UIViewController = ComposeUIViewController {
+         // 挂载共享的 Compose 界面
+     }
+     ```
+3. **验证跨平台框架编译**：
+   - 检查并验证 Gradle 的 Kotlin/Native 配置，确保 Gradle Sync 与多平台元数据编译无误。
+
+### 阶段十四：创建 `iosApp` 宿主壳工程与 Xcode 项目文件
+1. **生成标准的 iOS 宿主结构**：
+   - 创建 `iosApp/` 目录结构：
+     - `iosApp/iosApp.xcodeproj`（工程配置文件，配置好 Framework 搜索路径与 Embed Framework 脚本）；
+     - `iosApp/iosApp/iOSApp.swift`（SwiftUI 应用入口，`@main`）；
+     - `iosApp/iosApp/ContentView.swift`（通过 `UIViewControllerRepresentable` 桥接展示 `MainViewController`）；
+     - `iosApp/iosApp/Info.plist`（Bundle ID、显示名称、方向控制等基础配置）。
+2. **打通 Gradle 与 Xcode 的自动化集成**：
+   - 配置 Xcode Build Phases 脚本：`embedAndSignAppleFrameworkForXcode`，使 iOS 编译时自动调用 Gradle 编译最新的 Kotlin 框架。
+
+### 阶段十五：跨平台界面与导航能力对齐
+1. **业务 Composable 视图向 `commonMain` 迁移**：
+   - 梳理目前留在 `androidMain` 中的各业务界面，将纯 UI 组件逐步移至 `commonMain`；
+   - 针对依赖 Android ViewModel/Hilt 的业务逻辑，使用跨平台架构或抽象工厂提供解耦。
+
+### 阶段十六：macOS / CI 环境构建验证与 IPA 产出指南
+1. **编写 GitHub Actions 云端构建工作流**：
+   - 在 `.github/workflows/ios-build.yml` 中配置基于 `macos-latest` 的 CI 脚本；
+   - 自动执行 Gradle 编译 Framework、Xcode 命令行编译与归档，验证整包编译能力。
 
 ---
 
-## 三、终局任务：【阶段十二：全工程多平台架构联合总检与交付】
+## 四、当前本地快照与基线速查
 
-1. **联合元数据总检**：
-   - 运行工程内全部 11 个跨平台模块的公共元数据编译任务；
-2. **全工程 Release APK 终检**：
-   - 确认整个 Nemo 工程的 `assembleRelease` 正式打包无损可用；
-3. **输出工程大圆满总结报告**：
-   - 编写 `kmp_migration_full_project_final_report.md` Artifact；
-4. **工作区状态终检**：
-   - 确保工作区全部改动均已本地提交，打齐本地 Tag，工作区干净（`working tree clean`），向用户汇报。
+- **阶段一 Tag**：`checkpoint/kmp-phase-1`（`:core:common`, `:core:domain`）
+- **阶段二 Tag**：`checkpoint/kmp-phase-2`（`:core:data`）
+- **阶段三 Tag**：`checkpoint/kmp-phase-3`（`:core:designsystem`）
+- **阶段四 Tag**：`checkpoint/kmp-phase-4`（`:core:ui`）
+- **阶段五 Tag**：`checkpoint/kmp-phase-5`（`:feature:settings`）
+- **阶段六 Tag**：`checkpoint/kmp-phase-6`（`:feature:statistics`）
+- **阶段七 Tag**：`checkpoint/kmp-phase-7`（`:feature:collection`）
+- **阶段八 Tag**：`checkpoint/kmp-phase-8`（`:feature:user`）
+- **阶段九 Tag**：`checkpoint/kmp-phase-9`（`:feature:test`）
+- **阶段十 Tag**：`checkpoint/kmp-phase-10`（`:feature:library`）
+- **阶段十一 Tag**：`checkpoint/kmp-phase-11`（`:feature:learning`）
+- **当前 Git 状态**：`working tree clean`，所有 12 个模块已改造完毕，随时可还原与比对。
