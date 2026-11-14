@@ -1,7 +1,11 @@
 package com.jian.nemo.core.data.validator
 
-import android.util.Log
-import com.jian.nemo.core.domain.model.*
+import com.jian.nemo.core.common.util.NemoLogger
+import com.jian.nemo.core.domain.model.ExportAppSettings
+import com.jian.nemo.core.domain.model.GrammarProgress
+import com.jian.nemo.core.domain.model.NemoExportData
+import com.jian.nemo.core.domain.model.WordProgress
+import kotlinx.datetime.Clock
 
 /**
  * 备份数据校验器
@@ -12,14 +16,14 @@ import com.jian.nemo.core.domain.model.*
  */
 object BackupValidator {
 
-    private const val TAG = "BackupValidator"
+    private val logger = NemoLogger("BackupValidator")
 
     // 已知的导出版本号
     private val SUPPORTED_VERSIONS = setOf(2)
 
     // 合理的时间范围：不能超过当前时间 + 365天
     private val MAX_FUTURE_MILLIS: Long
-        get() = System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
+        get() = Clock.System.now().toEpochMilliseconds() + 365L * 24 * 60 * 60 * 1000
 
     /**
      * 校验结果
@@ -76,14 +80,14 @@ object BackupValidator {
         val (cleanedWords, skippedWords) = validateWordProgress(exportData.userData.wordProgress)
         if (skippedWords > 0) {
             warnings.add("$skippedWords 条单词学习记录存在异常数据，已跳过")
-            Log.w(TAG, "跳过 $skippedWords 条异常单词记录")
+            logger.warn("跳过 $skippedWords 条异常单词记录")
         }
 
         // 校验语法进度
         val (cleanedGrammars, skippedGrammars) = validateGrammarProgress(exportData.userData.grammarProgress)
         if (skippedGrammars > 0) {
             warnings.add("$skippedGrammars 条语法学习记录存在异常数据，已跳过")
-            Log.w(TAG, "跳过 $skippedGrammars 条异常语法记录")
+            logger.warn("跳过 $skippedGrammars 条异常语法记录")
         }
 
         val cleanedUserData = exportData.userData.copy(
@@ -112,7 +116,7 @@ object BackupValidator {
             return if (value in min..max) value
             else {
                 fixedCount++
-                Log.w(TAG, "设置字段 $fieldName 越界: $value，回退为默认值 $default")
+                logger.warn("设置字段 $fieldName 越界: $value，回退为默认值 $default")
                 default
             }
         }
@@ -143,7 +147,7 @@ object BackupValidator {
             if (!isProgressValid(word.stability, word.difficulty, word.interval,
                     word.nextReviewDate, word.lastModifiedTime, word.srsLevel, maxFuture)) {
                 skipped++
-                Log.w(TAG, "剔除异常单词记录: rawId=${word.rawId}, " +
+                logger.warn("剔除异常单词记录: rawId=${word.rawId}, " +
                         "stability=${word.stability}, difficulty=${word.difficulty}, " +
                         "interval=${word.interval}, srsLevel=${word.srsLevel}")
                 continue
@@ -166,7 +170,7 @@ object BackupValidator {
             if (!isProgressValid(grammar.stability, grammar.difficulty, grammar.interval,
                     grammar.nextReviewDate, grammar.lastModifiedTime, grammar.srsLevel, maxFuture)) {
                 skipped++
-                Log.w(TAG, "剔除异常语法记录: rawId=${grammar.rawId}, " +
+                logger.warn("剔除异常语法记录: rawId=${grammar.rawId}, " +
                         "stability=${grammar.stability}, difficulty=${grammar.difficulty}, " +
                         "interval=${grammar.interval}, srsLevel=${grammar.srsLevel}")
                 continue

@@ -38,6 +38,7 @@
 | **阶段 0：`:core:backdrop`** | ✅ 已验收闭环 | 将 30 个液态玻璃与高光文件独立剥离为 CMP 模块（`commonMain` + `androidMain` + `skikoMain`），保留 G2 平滑曲率物理演算。 | 单测 100% 通过；Release APK 真机验证高光、折射与动效零退化。 |
 | **阶段一：`:core:common`** | ✅ 已验收闭环 | 升级为 KMP 模块。在 `commonMain` 建立 DI 注解抽象（`Inject`、`Singleton`、`Qualifier`）；`androidMain` 通过 `actual typealias Inject = javax.inject.Inject` 桥接 Hilt；引入 `kotlinx.datetime` 并实现 `DateTimeUtils` expect/actual。 | 元数据编译 100% 成功；单元测试全部通过。 |
 | **阶段一：`:core:domain`** | ✅ 已验收闭环 | 升级为 KMP 模块。全部 65 个 UseCase、领域模型、算法与 Repo 接口下沉至 `commonMain`。用纯数学算法彻底脱敏 `LocalDate`、`WeekFields`、`java.util.Random`、`UUID`、`System.currentTimeMillis()` 与 `java.util.logging`；`UpdateUserProfileUseCase` 精简为普通类 + Android 扩展函数。 | 独立审查复审 Approved；Pixel 6 Pro 真实环境安装启动、主页数据、年度热力图、FSRS 卡片复习结算与打卡自增闭环验证。 |
+| **阶段二：`:core:data` (第一步)** | ✅ 已验收闭环 | 升级为 KMP 模块。支持 `androidTarget` + `ios` 架构，KSP 处理器精确注入 Android 目标；`WordDto`、`GrammarDto`、`ContentReportDto`、`GrammarTestQuestionDto`、`PreferencesKeys` 及脱敏后的 `BackupValidator` 成功下沉至 `commonMain`；Room、Hilt 与平台 Repo 稳妥隔离于 `androidMain`。 | 多模块公共元数据编译（`compileCommonMainKotlinMetadata`）100% 成功；无缓存单元测试 100% 全绿；assembleRelease 正式 APK 编译打包成功；Pixel 6 Pro 真实运行安装、主页数据加载、进度热力图与卡片学习交互零退化。 |
 | **本地存档点** | 🔒 已建立快照 | **Commit ID**：`2a3dafc5`<br>**Local Tag**：`checkpoint/kmp-phase-1`<br>**工作区**：`working tree clean`，未推送到云端。 | 可随时一键还原：`git checkout checkpoint/kmp-phase-1`。 |
 
 ---
