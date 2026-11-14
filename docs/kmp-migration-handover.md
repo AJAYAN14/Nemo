@@ -1,15 +1,15 @@
-# Nemo KMP / CMP 跨平台改造工程交接文档（阶段十完结 → 阶段十一接力）
+# Nemo KMP / CMP 跨平台改造工程交接文档（阶段十一完结 → 阶段十二终局收尾）
 
 > **文档性质**：跨会话 / 跨 Agent 自动化接力权威交接文档  
 > **更新时间**：2026-11-14  
-> **当前工程状态**：阶段十（`:feature:library` 业务模块 CMP 改造与词库状态模型下沉）已完全验收闭环，并打上本地安全存档点 `checkpoint/kmp-phase-10`。  
-> **接棒目标**：**正式启动【阶段十一：`:feature:learning` 业务模块 CMP 改造与下沉】**。
+> **当前工程状态**：阶段十一（`:feature:learning` 核心业务模块 CMP 改造与 SRS 算法模型下沉）已完全验收闭环，并即将打上本地安全快照 `checkpoint/kmp-phase-11`。  
+> **接棒目标**：**正式启动【阶段十二：全工程多平台架构联合总检、iOS 接入就绪评估与大圆满交付】**。
 
 ---
 
-## 一、战略目标与硬约束（下一任 Agent 必读红线）
+## 一、战略目标与硬约束（执行必读红线）
 
-接棒 Agent 进入后，**必须严格无条件遵守以下行为红线与工程铁律**：
+执行过程中，**必须严格无条件遵守以下行为红线与工程铁律**：
 
 1. **语言规则（最高优先级）**：
    - 必须全程使用 **简体中文** 交互、思考、输出日志和编写文档。严禁英文或中英混合表达。
@@ -25,14 +25,14 @@
    - 严禁使用黑盒临时脚本批处理修改源码（杜绝大括号错位等不可逆破坏）；
    - 严禁在源码中留下口水套话或元说明注释（如“按照原项目设计”、“根据用户要求”等）。
 5. **独立审查与真实测试铁律**：
-   - 每个模块开发完成后，必须调用独立 Subagent（Role: "Independent Code Auditor"）独立审查代码，取得 Approved 裁决；
+   - 每个阶段开发完成后，必须调用独立 Subagent（Role: "Independent Code Auditor"）独立审查代码，取得 Approved 裁决；
    - 必须在 Pixel 6 Pro 模拟器（`emulator-5554`）上安装正式 Release APK，启动并多视角截图留存至 `docs/`。
 
 ---
 
-## 二、当前工程基线与前序成果（阶段 0 至阶段十总结）
+## 二、当前工程基线与前序成果（阶段 0 至阶段十一总结）
 
-下一任 Agent 可基于如下已验证的坚固基线稳步前进：
+全工程 11 个跨平台模块已全部改造完成并打上快照：
 
 | 模块 / 阶段 | 改造状态 | 核心成果与架构方案 | 验证指标 |
 | :--- | :--- | :--- | :--- |
@@ -48,40 +48,17 @@
 | **阶段八：`:feature:user`** | ✅ 已验收闭环 | 升级为 CMP 模块。Google Play Auth、AndroidX Credentials、Supabase Compose Auth 等特定生态隔离于 `androidMain`；下沉 `AuthUiState` 与 `UserDialogType` 至 `commonMain`。 | `:feature:user:compileCommonMainKotlinMetadata` 与 8 模块联合元数据编译通过；单测 88 任务全绿；`assembleRelease` 构建通过（613 任务全绿）；Pixel 6 Pro 安装验证个人中心与账户管理流畅运行。 |
 | **阶段九：`:feature:test`** | ✅ 已验收闭环 | 升级为 CMP 模块。Konfetti 烟花与 Lottie 动画隔离于 `androidMain`；下沉 `TestConfig`、`QuestionSource`、`TestContentType` 与 `OptionStatus` 至 `commonMain`。 | `:feature:test:compileCommonMainKotlinMetadata` 与 9 模块联合元数据编译通过；单测 87 任务全绿；`assembleRelease` 构建通过（614 任务全绿）；Pixel 6 Pro 安装验证测试大厅卡片与交互入口流畅运行。 |
 | **阶段十：`:feature:library`** | ✅ 已验收闭环 | 升级为 CMP 模块。标准化清单文件；下沉 `WordListUiState`、`GrammarListUiState` 与 `StudyFilter` 至 `commonMain`；Android 侧 ViewModel 零感复用。 | `:feature:library:compileCommonMainKotlinMetadata` 与 10 模块联合元数据编译通过；单测 91 任务全绿；`assembleRelease` 构建通过（615 任务全绿）；Pixel 6 Pro 安装验证词库列表与分类大厅流畅运行。 |
-| **本地存档点** | 🔒 已建立快照 | **Commit ID**：`checkpoint/kmp-phase-10` 对应提交<br>**Local Tag**：`checkpoint/kmp-phase-10`<br>**工作区**：`working tree clean`，未推送到云端。 | 可随时一键还原：`git checkout checkpoint/kmp-phase-10`。 |
+| **阶段十一：`:feature:learning`** | ✅ 已验收闭环 | 升级为 CMP 模块。下沉学习项统一密封契约 `LearningModels.kt` 与 SRS 间隔纯算法 `SrsIntervalPreview.kt` 至 `commonMain`；引入中立 DI 别名；多媒体动效库严格隔离于 `androidMain`。 | `:feature:learning:compileCommonMainKotlinMetadata` 与 11 模块联合元数据编译通过；单测 91 任务全绿；`assembleRelease` 构建通过（616 任务全绿）；Pixel 6 Pro 安装验证学习卡片入口与主页正常渲染。 |
 
 ---
 
-## 三、接棒任务：【阶段十一：`:feature:learning` 业务模块 CMP 改造】实施指南
+## 三、终局任务：【阶段十二：全工程多平台架构联合总检与交付】
 
-阶段十一的目标是改造卡片学习、答题复习与 FSRS 记忆流转业务模块 `:feature:learning`：
-1. **模块职责**：学习卡片、翻转动效、答题模式、结算会话、AI 练习坊及阅读理解。
-2. **实施步骤**：
-   - 检查代码：扫描 `feature/learning` 源码结构与现有实现（ViewModel、UiState、Navigation、Components）；
-   - 制定方案：创建 `phase11_cmp_feature_learning_plan.md`，明确纯数据模型与 UI 状态契约下沉范围；
-   - 目录标准化：平移原有代码至 `androidMain` 与 `androidUnitTest`，创建 `commonMain` 与 `iosMain`；配置 `consumer-rules.pro` 与 `proguard-rules.pro`；
-   - 升级 `feature/learning/build.gradle.kts` 为 CMP 模块，配置 `androidTarget` 与 `ios*` 目标，配置 `kspAndroid` 与 `debugImplementation`；
-   - 审查下沉纯展示数据模型或 UI 状态模型；
-   - 执行跨平台元数据编译、无缓存单测、`assembleRelease`；
-   - 派生独立审查 Subagent 审查并获取 Approved；
-   - Pixel 6 Pro 模拟器（`emulator-5554`）覆盖安装正式 Release APK，冷启动验证并截图存档；
-   - 编写第 41 条避坑指南、交付报告 Artifact、更新 walkthrough，提交本地 Git 并打 Tag：`checkpoint/kmp-phase-11`。
-
----
-
-## 四、关键命令速查手册
-
-```bash
-# 1. 验证所有跨平台模块公共元数据联合编译
-.\gradlew.bat :core:backdrop:compileCommonMainKotlinMetadata :core:designsystem:compileCommonMainKotlinMetadata :core:ui:compileCommonMainKotlinMetadata :feature:settings:compileCommonMainKotlinMetadata :feature:statistics:compileCommonMainKotlinMetadata :feature:collection:compileCommonMainKotlinMetadata :feature:user:compileCommonMainKotlinMetadata :feature:test:compileCommonMainKotlinMetadata :feature:library:compileCommonMainKotlinMetadata
-
-# 2. 编译正式 Release APK
-.\gradlew.bat assembleRelease
-
-# 3. 安装正式 Release APK 到模拟器（严禁卸载）
-adb -s emulator-5554 install -r app\build\outputs\apk\release\app-release.apk
-
-# 4. 启动应用并截屏核验
-adb -s emulator-5554 shell am start -n com.jian.nemo/.MainActivity
-adb -s emulator-5554 exec-out screencap -p > docs/screen_phase11_learning.png
-```
+1. **联合元数据总检**：
+   - 运行工程内全部 11 个跨平台模块的公共元数据编译任务；
+2. **全工程 Release APK 终检**：
+   - 确认整个 Nemo 工程的 `assembleRelease` 正式打包无损可用；
+3. **输出工程大圆满总结报告**：
+   - 编写 `kmp_migration_full_project_final_report.md` Artifact；
+4. **工作区状态终检**：
+   - 确保工作区全部改动均已本地提交，打齐本地 Tag，工作区干净（`working tree clean`），向用户汇报。
