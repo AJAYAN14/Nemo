@@ -4,12 +4,10 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jian.nemo.feature.library.R
-import com.jian.nemo.core.domain.repository.SettingIconStyle
-import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.repository.GrammarListSnapshot
+import com.jian.nemo.core.domain.repository.GrammarPreloadItem
 import com.jian.nemo.core.domain.repository.LibraryPreloadCache
-import com.jian.nemo.core.domain.repository.SettingsRepository
-import com.jian.nemo.core.domain.repository.WordListSnapshot
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -17,31 +15,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import com.jian.nemo.core.common.util.GrammarSearchUtils
 import javax.inject.Inject
+import com.jian.nemo.core.domain.repository.SettingIconStyle
+import com.jian.nemo.core.domain.repository.SettingsRepository
 
-enum class StudyFilter {
-    ALL,      // 全部
-    LEARNED,  // 已学
-    UNLEARNED // 未学
-}
-
-data class WordListUiState(
-    val isLoading: Boolean = true,
-    val wordsByLevel: Map<String, List<Word>> = emptyMap(),
-    val allWords: List<Word> = emptyList(),
-    val countsByLevel: Map<String, Int> = emptyMap(),
-    val error: String? = null,
-    val searchQuery: String = "",
-    val filterState: StudyFilter = StudyFilter.ALL,
-    val isRefreshing: Boolean = false,
-    val syncMessage: String? = null
-)
-
+/**
+ * 语法列表ViewModel
+ * 负责获取所有语法并按等级分组，支持后台线程搜索过滤
+ */
 @HiltViewModel
-class WordListViewModel @Inject constructor(
+class GrammarListViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val libraryPreloadCache: LibraryPreloadCache,
     private val syncManager: DictionarySyncManager,
@@ -64,22 +51,22 @@ class WordListViewModel @Inject constructor(
     private val _filterState = MutableStateFlow(StudyFilter.ALL)
     private val _syncMessage = MutableStateFlow<String?>(null)
 
-    private val initialUiState = buildWordListUiState(
-        snapshot = libraryPreloadCache.wordListSnapshot.value,
+    private val initialUiState = buildGrammarListUiState(
+        snapshot = libraryPreloadCache.grammarListSnapshot.value,
         query = "",
         filter = StudyFilter.ALL,
         isRefreshing = false,
         syncMessage = null
     )
 
-    val uiState: StateFlow<WordListUiState> = combine(
-        libraryPreloadCache.wordListSnapshot,
+    val uiState: StateFlow<GrammarListUiState> = combine(
+        libraryPreloadCache.grammarListSnapshot,
         _searchQuery,
         _filterState,
         _isRefreshing,
         _syncMessage
     ) { snapshot, query, filter, isRefreshing, syncMessage ->
-        buildWordListUiState(
+        buildGrammarListUiState(
             snapshot = snapshot,
             query = query,
             filter = filter,
@@ -133,15 +120,15 @@ class WordListViewModel @Inject constructor(
     }
 }
 
-internal fun buildWordListUiState(
-    snapshot: WordListSnapshot,
+internal fun buildGrammarListUiState(
+    snapshot: GrammarListSnapshot,
     query: String,
     filter: StudyFilter,
     isRefreshing: Boolean,
     syncMessage: String?
-): WordListUiState {
+): GrammarListUiState {
     if (!snapshot.isReady) {
-        return WordListUiState(
+        return GrammarListUiState(
             isLoading = true,
             searchQuery = query,
             filterState = filter,
@@ -150,66 +137,36 @@ internal fun buildWordListUiState(
         )
     }
 
-    val (wordsByLevel, allWords, countsByLevel) = filterGroupedItems(
-        itemsByLevel = snapshot.wordsByLevel,
-        allItems = snapshot.allWords,
+    val (grammarsByLevel, allGrammars, countsByLevel) = filterGroupedItems(
+        itemsByLevel = snapshot.grammarsByLevel,
+        allItems = snapshot.allGrammars,
         countsByLevel = snapshot.countsByLevel,
         filter = filter,
-        isLearnedSelector = { it.isLearned },
+        isLearnedSelector = { it.grammar.isLearned },
         query = query,
-        queryMatcher = { word, keyword ->
-            word.japanese.contains(keyword, ignoreCase = true) ||
-                word.hiragana.contains(keyword, ignoreCase = true) ||
-                word.chinese.contains(keyword, ignoreCase = true)
+        queryMatcher = { item, keyword ->
+            val g = item.grammar
+            GrammarSearchUtils.isMatch(g.grammar, keyword) ||
+                g.usages.any { usage ->
+                    GrammarSearchUtils.isMatch(usage.explanation, keyword) ||
+                        GrammarSearchUtils.isMatch(usage.connection, keyword) ||
+                        (usage.notes?.let { GrammarSearchUtils.isMatch(it, keyword) } ?: false) ||
+                        usage.examples.any { ex ->
+                            GrammarSearchUtils.isMatch(ex.sentence, keyword) ||
+                                ex.translation.contains(keyword, ignoreCase = true)
+                        }
+                }
         }
     )
 
-    return WordListUiState(
-        isLoading = false,
-        wordsByLevel = wordsByLevel,
-        allWords = allWords,
+    return GrammarListUiState(
+        grammarsByLevel = grammarsByLevel,
+        allGrammars = allGrammars,
         countsByLevel = countsByLevel,
+        isLoading = false,
         searchQuery = query,
         filterState = filter,
         isRefreshing = isRefreshing,
-        syncMessage = syncMessage,
-        error = null
+        syncMessage = syncMessage
     )
-}
-
-internal inline fun <T> filterGroupedItems(
-    itemsByLevel: Map<String, List<T>>,
-    allItems: List<T>,
-    countsByLevel: Map<String, Int>,
-    filter: StudyFilter,
-    isLearnedSelector: (T) -> Boolean,
-    query: String,
-    queryMatcher: (T, String) -> Boolean
-): Triple<Map<String, List<T>>, List<T>, Map<String, Int>> {
-    if (query.isBlank() && filter == StudyFilter.ALL) {
-        return Triple(itemsByLevel, allItems, countsByLevel)
-    }
-
-    val filteredByLevel = LinkedHashMap<String, List<T>>(itemsByLevel.size)
-    val filteredCounts = LinkedHashMap<String, Int>(itemsByLevel.size)
-    val filteredAll = ArrayList<T>(allItems.size)
-
-    itemsByLevel.forEach { (level, items) ->
-        val filtered = items.filter { item ->
-            val matchesFilter = when (filter) {
-                StudyFilter.ALL -> true
-                StudyFilter.LEARNED -> isLearnedSelector(item)
-                StudyFilter.UNLEARNED -> !isLearnedSelector(item)
-            }
-            if (!matchesFilter) return@filter false
-            query.isBlank() || queryMatcher(item, query)
-        }
-        if (filtered.isNotEmpty()) {
-            filteredByLevel[level] = filtered
-            filteredCounts[level] = filtered.size
-            filteredAll.addAll(filtered)
-        }
-    }
-
-    return Triple(filteredByLevel, filteredAll, filteredCounts)
 }

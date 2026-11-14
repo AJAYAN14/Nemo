@@ -1,9 +1,104 @@
 plugins {
+    alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.library)
-    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.jetbrains.compose)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.kotlin.compose)
+}
+
+kotlin {
+    androidTarget {
+        compilerOptions {
+            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+            freeCompilerArgs.add("-Xexpect-actual-classes")
+        }
+    }
+
+    listOf(
+        iosX64(),
+        iosArm64(),
+        iosSimulatorArm64()
+    )
+
+    applyDefaultHierarchyTemplate()
+
+    sourceSets {
+        all {
+            languageSettings.optIn("kotlin.experimental.ExperimentalObjCName")
+        }
+
+        val commonMain = getByName("commonMain") {
+            dependencies {
+                implementation(project(":core:domain"))
+                implementation(project(":core:designsystem"))
+                implementation(project(":core:ui"))
+
+                implementation(libs.compose.foundation)
+                implementation(libs.compose.ui)
+                implementation(libs.compose.ui.graphics)
+                implementation(compose.material3)
+                implementation(compose.animation)
+                implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+
+        val commonTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+
+        getByName("androidMain") {
+            dependencies {
+                implementation(project(":core:data"))
+                implementation(project(":core:backdrop"))
+
+                // Android Core & Lifecycle
+                implementation(libs.androidx.core.ktx)
+                implementation(libs.androidx.lifecycle.runtime.ktx)
+                implementation(libs.androidx.activity.compose)
+
+                // Android Compose / M3
+                implementation(libs.androidx.compose.ui.tooling.preview)
+                implementation(libs.androidx.compose.material3)
+                implementation(libs.androidx.compose.material.icons.extended)
+
+                // Hilt
+                implementation(libs.hilt.android)
+                implementation(libs.hilt.navigation.compose)
+            }
+        }
+
+        getByName("androidUnitTest") {
+            dependencies {
+                implementation(libs.junit)
+            }
+        }
+
+        val skikoMain = create("skikoMain") {
+            dependsOn(commonMain)
+        }
+
+        getByName("iosMain") {
+            dependsOn(skikoMain)
+        }
+    }
+}
+
+dependencies {
+    add("kspAndroid", libs.hilt.compiler)
+    add("androidMainImplementation", platform(libs.androidx.compose.bom))
+    add("debugImplementation", libs.androidx.compose.ui.tooling)
+    add("debugImplementation", libs.androidx.compose.ui.test.manifest)
+
+    // Android Instrumented Testing
+    androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.espresso.core)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.hilt.android.testing)
+    add("kspAndroidTest", libs.hilt.compiler)
 }
 
 android {
@@ -20,54 +115,22 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
+
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "1.8"
-    }
+
     buildFeatures {
         compose = true
     }
-}
 
-dependencies {
-
-    implementation(project(":core:domain"))
-    implementation(project(":core:ui"))
-    implementation(project(":core:designsystem"))
-    // implementation(project(":core:data")) // 通常 Feature 不直接依赖 Data，除非为了特定的 Model 转换，这里尽量通过 Domain 交互
-
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
-    implementation(libs.androidx.activity.compose)
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.material.icons.extended)
-
-    implementation(libs.hilt.android)
-    ksp(libs.hilt.compiler)
-    implementation(libs.hilt.navigation.compose)
-
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
-
-    // Hilt Testing
-    androidTestImplementation(libs.hilt.android.testing)
-    kspAndroidTest(libs.hilt.compiler)
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
 }

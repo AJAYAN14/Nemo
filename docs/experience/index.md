@@ -48,6 +48,7 @@
 | 37 | [收藏与错题业务模块CMP改造与状态模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/37-收藏与错题业务模块CMP改造与状态模型下沉避坑指南.md) | `:feature:collection`, `build.gradle.kts`, `FavoritesUiState.kt`, `MistakesUiState.kt` / 收藏与错题CMP改造, 清单文件标准化, 状态契约模型下沉, Hilt与Tooling隔离 | **清单文件标准化公理与契约路径恒定原则**：全平台工程明确合规Manifest基础，UI状态契约路径原子恒定下沉至commonMain，平台专有工具链严格绑定特定目标作用域。 | 活跃 |
 | 38 | [用户与鉴权业务模块CMP改造与认证状态模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/38-用户与鉴权业务模块CMP改造与认证状态模型下沉避坑指南.md) | `:feature:user`, `build.gradle.kts`, `AuthUiState.kt` / 用户与鉴权CMP改造, 平台第三方认证SDK隔离, 认证状态契约模型下沉, Hilt与Tooling隔离 | **鉴权引擎平台解耦公理与契约路径恒定原则**：第三方身份生态坚决隔离于宿主源集，跨平台层仅保留中立状态契约与验证算法，原子恒定下沉确保宿主调用无感知。 | 活跃 |
 | 39 | [测试业务模块CMP改造与测验模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/39-测试业务模块CMP改造与测验模型下沉避坑指南.md) | `:feature:test`, `build.gradle.kts`, `TestConfig.kt`, `OptionStatus.kt` / 测试业务CMP改造, 动画粒子引擎隔离, 测验领域配置下沉, Hilt与测试作用域限定 | **专用库平台下沉隔离与契约路径恒定原则**：未成熟跨平台动效引擎收敛于androidMain，测试配置与选项交互契约路径恒定下沉保证下游调用无感知。 | 活跃 |
+| 40 | [词库业务模块CMP改造与知识库状态模型下沉避坑指南](file:///e:/Android/Nemo/docs/experience/40-词库业务模块CMP改造与知识库状态模型下沉避坑指南.md) | `:feature:library`, `build.gradle.kts`, `WordListUiState.kt`, `GrammarListUiState.kt` / 词库业务CMP改造, 清单文件标准化, 词库状态契约模型下沉, Hilt与Tooling隔离 | **清单文件标准化公理与契约路径恒定原则**：全平台工程明确合规Manifest基础，词库展示状态契约原子恒定下沉至commonMain，平台专有工具链严格绑定特定目标作用域。 | 活跃 |
 
 ---
 
