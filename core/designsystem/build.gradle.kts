@@ -40,6 +40,8 @@ android {
 }
 
 dependencies {
+    api(project(":core:backdrop"))
+
     // Compose
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

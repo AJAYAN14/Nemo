@@ -28,6 +28,7 @@ dependencyResolutionManagement {
 rootProject.name = "Nemo"
 include(":app")
 include(":core:common")
+include(":core:backdrop")
 include(":core:domain")
 include(":core:data")
 include(":core:designsystem")
