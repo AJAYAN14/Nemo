@@ -72,10 +72,10 @@ val NemoKonfettiColors = listOf(
  * 将 Compose Color 转换为十六进制颜色字符串 (#RRGGBB)
  */
 fun Color.toHex(): String {
-    val r = (red * 255).toInt().coerceIn(0, 255)
-    val g = (green * 255).toInt().coerceIn(0, 255)
-    val b = (blue * 255).toInt().coerceIn(0, 255)
-    return String.format("#%02X%02X%02X", r, g, b)
+    val r = (red * 255).toInt().coerceIn(0, 255).toString(16).padStart(2, '0').uppercase()
+    val g = (green * 255).toInt().coerceIn(0, 255).toString(16).padStart(2, '0').uppercase()
+    val b = (blue * 255).toInt().coerceIn(0, 255).toString(16).padStart(2, '0').uppercase()
+    return "#$r$g$b"
 }
 
 
