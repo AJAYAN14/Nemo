@@ -177,6 +177,48 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 自定义桌面图标别名入口 -->
+        <activity-alias
+            android:name="com.jian.nemo.MainActivityCustom"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_custom"
+            android:roundIcon="@mipmap/ic_launcher_custom_round"
+            android:enabled="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 自定义桌面图标别名入口 2 -->
+        <activity-alias
+            android:name="com.jian.nemo.MainActivityCustom2"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_custom_2"
+            android:roundIcon="@mipmap/ic_launcher_custom_2_round"
+            android:enabled="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 自定义桌面图标别名入口 3 -->
+        <activity-alias
+            android:name="com.jian.nemo.MainActivityCustom3"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_custom_3"
+            android:roundIcon="@mipmap/ic_launcher_custom_3_round"
+            android:enabled="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
 
     </application>
 

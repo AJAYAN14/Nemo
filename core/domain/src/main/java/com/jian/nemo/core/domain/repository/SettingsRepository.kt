@@ -770,7 +770,10 @@ enum class AppIconStyle {
     PINK,        // 粉色
     PURPLE,      // 紫色
     RED,         // 红色
-    YELLOW       // 黄色
+    YELLOW,      // 黄色
+    CUSTOM,      // 自定义图标
+    CUSTOM_2,    // 自定义图标 2
+    CUSTOM_3     // 自定义图标 3
 }
 
 /**

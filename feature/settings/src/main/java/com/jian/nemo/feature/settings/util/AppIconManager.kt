@@ -24,6 +24,9 @@ object AppIconManager {
     private const val ALIAS_PURPLE = "com.jian.nemo.MainActivityPurple"
     private const val ALIAS_RED = "com.jian.nemo.MainActivityRed"
     private const val ALIAS_YELLOW = "com.jian.nemo.MainActivityYellow"
+    private const val ALIAS_CUSTOM = "com.jian.nemo.MainActivityCustom"
+    private const val ALIAS_CUSTOM_2 = "com.jian.nemo.MainActivityCustom2"
+    private const val ALIAS_CUSTOM_3 = "com.jian.nemo.MainActivityCustom3"
 
     // 历史遗留别名白名单（用于平滑迁移并自动禁用）
     private val LEGACY_ALIASES = listOf(
@@ -41,7 +44,10 @@ object AppIconManager {
             AppIconStyle.PINK to ComponentName(PACKAGE_NAME, ALIAS_PINK),
             AppIconStyle.PURPLE to ComponentName(PACKAGE_NAME, ALIAS_PURPLE),
             AppIconStyle.RED to ComponentName(PACKAGE_NAME, ALIAS_RED),
-            AppIconStyle.YELLOW to ComponentName(PACKAGE_NAME, ALIAS_YELLOW)
+            AppIconStyle.YELLOW to ComponentName(PACKAGE_NAME, ALIAS_YELLOW),
+            AppIconStyle.CUSTOM to ComponentName(PACKAGE_NAME, ALIAS_CUSTOM),
+            AppIconStyle.CUSTOM_2 to ComponentName(PACKAGE_NAME, ALIAS_CUSTOM_2),
+            AppIconStyle.CUSTOM_3 to ComponentName(PACKAGE_NAME, ALIAS_CUSTOM_3)
         )
 
         val targetComponent = components[targetStyle] ?: return

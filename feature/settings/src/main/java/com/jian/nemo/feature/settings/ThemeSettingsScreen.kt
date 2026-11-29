@@ -871,7 +871,10 @@ private fun AppIconSelectionGrid(
             AppIconOptionData(AppIconStyle.PINK, DesignR.drawable.ic_launcher_preview_pink),
             AppIconOptionData(AppIconStyle.PURPLE, DesignR.drawable.ic_launcher_preview_purple),
             AppIconOptionData(AppIconStyle.RED, DesignR.drawable.ic_launcher_preview_red),
-            AppIconOptionData(AppIconStyle.YELLOW, DesignR.drawable.ic_launcher_preview_yellow)
+            AppIconOptionData(AppIconStyle.YELLOW, DesignR.drawable.ic_launcher_preview_yellow),
+            AppIconOptionData(AppIconStyle.CUSTOM, DesignR.drawable.ic_launcher_preview_custom),
+            AppIconOptionData(AppIconStyle.CUSTOM_2, DesignR.drawable.ic_launcher_preview_custom_2),
+            AppIconOptionData(AppIconStyle.CUSTOM_3, DesignR.drawable.ic_launcher_preview_custom_3)
         )
     }
 
