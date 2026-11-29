@@ -26,8 +26,8 @@ class DatabaseInitializer @Inject constructor(
             // 1. 触发数据库创建
             database.wordDao().getDueWordsCount(System.currentTimeMillis() / 86400000).first()
             
-            // 2. 启动时词库同步检查（检测版本并增量下载）
-            syncManager.performDictionarySync()
+            // 2. 启动时词库增量同步检查（绕过版本号限制，按时间戳拉取增量更新）
+            syncManager.performDictionarySync(forceIncremental = true)
 
             // 3. 在启动初始化链末尾非阻塞激活词库内存快照预热
             libraryPreloadCache.warmUp()
