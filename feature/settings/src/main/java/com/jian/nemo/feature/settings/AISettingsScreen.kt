@@ -80,7 +80,8 @@ import com.jian.nemo.core.domain.repository.AIConfig
 @Composable
 fun AISettingsScreen(
     onNavigateBack: () -> Unit,
-    viewModel: AISettingsViewModel = hiltViewModel()
+    viewModel: AISettingsViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val density = LocalDensity.current
@@ -111,7 +112,8 @@ fun AISettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .layerBackdrop(backdrop),
+            contentAlignment = Alignment.TopCenter
         ) {
             if (uiState.isLoading) {
                 Box(
@@ -128,10 +130,12 @@ fun AISettingsScreen(
                 )
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .widthIn(max = 732.dp)
+                        .fillMaxSize(),
                     contentPadding = PaddingValues(
                         top = statusBarTop + 64.dp,
-                        bottom = navigationBarHeight + 32.dp
+                        bottom = navigationBarHeight + if (isEmbedded) 104.dp else 32.dp
                     )
                 ) {
                         item {
@@ -230,6 +234,7 @@ fun AISettingsScreen(
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
                 backButtonSize = 48.dp,
+                showBackButton = !isEmbedded,
                 actions = {
                     FrostedLiquidGlassButton(
                         onClick = { viewModel.onEvent(AISettingsEvent.OpenEditModal(null)) },

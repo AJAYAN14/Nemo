@@ -63,7 +63,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 @Composable
 fun ThemeSettingsScreen(
     onBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
@@ -124,9 +125,15 @@ fun ThemeSettingsScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = statusBarTop + 60.dp + 16.dp,
-                        bottom = navBarBottom + 24.dp
-                    )
+                        bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 700.dp)
+                        .fillMaxWidth()
+                ) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 SettingsSectionTitle(
@@ -326,6 +333,7 @@ fun ThemeSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(32.dp))
+                }
             }
 
         // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
@@ -349,7 +357,8 @@ fun ThemeSettingsScreen(
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
-                backButtonSize = 48.dp
+                backButtonSize = 48.dp,
+                showBackButton = !isEmbedded
             )
         }
 

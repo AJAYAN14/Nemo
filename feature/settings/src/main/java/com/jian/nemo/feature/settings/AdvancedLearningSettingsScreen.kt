@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
@@ -80,7 +81,8 @@ import kotlin.math.roundToInt
 @Composable
 fun AdvancedLearningSettingsScreen(
     onNavigateBack: () -> Unit,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -198,8 +200,14 @@ fun AdvancedLearningSettingsScreen(
                 .layerBackdrop(backdrop)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 700.dp)
+                    .fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
             // 顶部弹性占位：未滑动时避开顶栏，向上滚动时平滑穿入顶栏遮罩与液态玻璃下方
             Spacer(modifier = Modifier.height(statusBarTop + 60.dp + 16.dp))
 
@@ -262,7 +270,8 @@ fun AdvancedLearningSettingsScreen(
             )
 
             // 底部预留悬浮操作岛和手势区安全高度
-            Spacer(modifier = Modifier.height(navBarBottom + 84.dp))
+            Spacer(modifier = Modifier.height(navBarBottom + if (isEmbedded) 156.dp else 84.dp))
+            }
         }
 
         // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
@@ -293,6 +302,7 @@ fun AdvancedLearningSettingsScreen(
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
                 backButtonSize = 48.dp,
+                showBackButton = !isEmbedded,
                 actions = {
                     // 右侧一键「恢复默认」流体玻璃按钮：仅当非默认配置时显示，严格采用 30/48 比例与环形 Replay 图标
                     AnimatedVisibility(
@@ -328,7 +338,7 @@ fun AdvancedLearningSettingsScreen(
             accentColor = retentionColor,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = navBarBottom + 8.dp)
+                .padding(bottom = navBarBottom + if (isEmbedded) 104.dp else 8.dp)
         )
 
         // 4. 恢复默认二次确认弹窗 (采用项目通用统一弹窗 NemoDialog)

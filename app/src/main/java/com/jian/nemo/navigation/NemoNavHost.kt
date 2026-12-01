@@ -27,11 +27,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -84,6 +87,8 @@ import com.jian.nemo.feature.statistics.navigation.leechManagementScreen
 import com.jian.nemo.feature.statistics.navigation.forgettingCurveScreen
 import com.jian.nemo.feature.test.navigation.testScreen
 import com.jian.nemo.feature.test.navigation.navigateToTestSettings
+import com.jian.nemo.feature.user.AccountManagementModalDialog
+import com.jian.nemo.feature.user.AccountManagementScreen
 import com.jian.nemo.feature.user.navigation.userGraph
 import com.jian.nemo.feature.user.navigation.ROUTE_LOGIN
 
@@ -303,6 +308,11 @@ fun NemoNavHost(
             popEnterTransition = mainPopEnterTransition,
             popExitTransition = mainPopExitTransition
         ) {
+            val configuration = LocalConfiguration.current
+            val isTablet = configuration.screenWidthDp.dp >= 600.dp
+            val authUiState by authViewModel.uiState.collectAsState()
+            var showAccountDialog by remember { mutableStateOf(false) }
+
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     HomeScreen(
@@ -328,13 +338,29 @@ fun NemoNavHost(
                     navController.navigate(NavDestination.AI_READING)
                 },
                 onNavigateToProfile = {
-                    navController.navigate(NavDestination.PROFILE)
+                    if (isTablet && authUiState.isLoggedIn) {
+                        showAccountDialog = true
+                    } else {
+                        navController.navigate(NavDestination.PROFILE)
+                    }
                 },
                 onNavigateToVerbHandbook = {
                     navController.navigate(NavDestination.VERB_CONJUGATION_HANDBOOK)
                 }
             )
                 }
+            }
+
+            if (showAccountDialog) {
+                AccountManagementModalDialog(
+                    onDismiss = { showAccountDialog = false },
+                    onLogoutSuccess = {
+                        navController.navigate(ROUTE_LOGIN) {
+                            popUpTo(0)
+                        }
+                    },
+                    viewModel = authViewModel
+                )
             }
         }
 
@@ -655,7 +681,19 @@ fun NemoNavHost(
                 onNavigateToAbout = {
                     navController.navigate(NavDestination.ABOUT)
                 },
-                onCheckUpdate = onCheckUpdate
+                onCheckUpdate = onCheckUpdate,
+                accountDetailContent = {
+                    AccountManagementScreen(
+                        onNavigateBack = {},
+                        onLogoutSuccess = {
+                            navController.navigate(ROUTE_LOGIN) {
+                                popUpTo(0)
+                            }
+                        },
+                        viewModel = authViewModel,
+                        isEmbedded = true
+                    )
+                }
             )
         }
 

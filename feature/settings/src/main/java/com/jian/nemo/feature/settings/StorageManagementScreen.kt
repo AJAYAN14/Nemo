@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -88,7 +89,8 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 @Composable
 fun StorageManagementScreen(
     onNavigateBack: () -> Unit,
-    viewModel: StorageManagementViewModel = hiltViewModel()
+    viewModel: StorageManagementViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val backdrop = rememberLayerBackdrop()
@@ -157,17 +159,23 @@ fun StorageManagementScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-            LazyColumn(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = statusBarTop + 60.dp + 16.dp,
-                    bottom = navBarBottom + 24.dp
-                )
+                contentAlignment = Alignment.TopCenter
             ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = 732.dp)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = statusBarTop + 60.dp + 16.dp,
+                        bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
+                    )
+                ) {
                 // 1. 空间总览卡片
                 item {
                     SettingsSectionTitle(
@@ -262,6 +270,7 @@ fun StorageManagementScreen(
                         pillContainerColor = nestedPillColor
                     )
                 }
+                }
             }
 
             // 悬浮顶栏与四阶垂直渐变遮罩（对齐 ActivityHeatmapScreen 黄金范式）
@@ -286,6 +295,7 @@ fun StorageManagementScreen(
                     backgroundColor = Color.Transparent,
                     backdrop = backdrop,
                     backButtonSize = 48.dp,
+                    showBackButton = !isEmbedded,
                     actions = {
                         FrostedLiquidGlassButton(
                             onClick = { viewModel.refresh(showFeedback = true) },

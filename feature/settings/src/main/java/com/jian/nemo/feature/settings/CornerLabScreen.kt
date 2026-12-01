@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,7 +98,8 @@ private enum class ShapeAspect(val width: Dp, val height: Dp) {
 
 @Composable
 fun CornerLabScreen(
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    isEmbedded: Boolean = false
 ) {
     var radius by remember { mutableFloatStateOf(26f) }
     var displayMode by remember { mutableStateOf(LabDisplayMode.SideBySide) }
@@ -133,9 +135,15 @@ fun CornerLabScreen(
                 .verticalScroll(scrollState)
                 .padding(
                     top = statusBarTop + 60.dp + 16.dp,
-                    bottom = navBarBottom + 24.dp
-                )
+                    bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
+                ),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 700.dp)
+                    .fillMaxWidth()
+            ) {
             Text(
                 text = stringResource(R.string.corner_lab_desc),
                 style = MaterialTheme.typography.bodyMedium,
@@ -490,6 +498,7 @@ fun CornerLabScreen(
                     )
                 }
             }
+            }
         }
 
         // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop，对齐 ActivityHeatmapScreen 标准）
@@ -514,7 +523,8 @@ fun CornerLabScreen(
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
-                backButtonSize = 48.dp
+                backButtonSize = 48.dp,
+                showBackButton = !isEmbedded
             )
         }
     }

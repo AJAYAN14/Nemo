@@ -6,6 +6,8 @@ import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import android.content.res.Configuration
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -58,6 +60,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
@@ -182,656 +185,1376 @@ fun HomeScreen(
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
     val navigationBarHeight = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
 
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp.dp
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isTablet = screenWidthDp >= 600.dp
+    val isTabletLandscape = isTablet && isLandscape
+    val isTabletPortrait = isTablet && !isLandscape
+
     CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = statusBarHeight + 16.dp,
-                    bottom = navigationBarHeight + 104.dp
-                ),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .graphicsLayer {}
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+            when {
+                isTabletLandscape -> {
+                    TabletLandscapeHomeLayout(
+                        greeting = greeting,
+                        subGreeting = subGreeting,
+                        username = uiState.user?.username ?: "Nemo",
+                        avatarUrl = uiState.user?.avatarUrl,
+                        onNavigateToProfile = onNavigateToProfile,
+                        dailyStreak = uiState.stats.dailyStreak,
+                        learningMode = uiState.learningMode,
+                        progressFraction = uiState.progressFraction,
+                        showLoadingRing = showLoadingRing,
+                        currentProgress = uiState.currentProgress,
+                        dailyGoal = uiState.dailyGoal,
+                        itemsDue = uiState.itemsDue,
+                        reviewedToday = uiState.reviewedToday,
+                        dailyCompletionRate = uiState.dailyCompletionRate,
+                        primaryModeColor = primaryModeColor,
+                        reviewColor = reviewColor,
+                        completionColor = completionColor,
+                        heatmapColor = heatmapColor,
+                        kanaColor = kanaColor,
+                        verbColor = verbColor,
+                        aiWorkshopColor = aiWorkshopColor,
+                        aiReadingColor = aiReadingColor,
+                        surfaceColor = surfaceColor,
+                        dividerColor = dividerColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        textMuted = textMuted,
+                        isDark = isDark,
+                        statusBarHeight = statusBarHeight,
+                        navigationBarHeight = navigationBarHeight,
+                        onModeChanged = { viewModel.setLearningMode(it) },
+                        onStartLearning = {
+                            val now = System.currentTimeMillis()
+                            if (now - lastClickTime > 2000L) {
+                                lastClickTime = now
+                                onNavigateToLearning(uiState.learningMode)
+                            }
+                        },
+                        onNavigateToHeatmap = onNavigateToHeatmap,
+                        onNavigateToKanaChart = onNavigateToKanaChart,
+                        onNavigateToVerbHandbook = onNavigateToVerbHandbook,
+                        onNavigateToAIWorkshop = onNavigateToAIWorkshop,
+                        onNavigateToAIReading = onNavigateToAIReading
+                    )
+                }
+                isTabletPortrait -> {
+                    TabletPortraitHomeLayout(
+                        greeting = greeting,
+                        subGreeting = subGreeting,
+                        username = uiState.user?.username ?: "Nemo",
+                        avatarUrl = uiState.user?.avatarUrl,
+                        onNavigateToProfile = onNavigateToProfile,
+                        dailyStreak = uiState.stats.dailyStreak,
+                        learningMode = uiState.learningMode,
+                        progressFraction = uiState.progressFraction,
+                        showLoadingRing = showLoadingRing,
+                        currentProgress = uiState.currentProgress,
+                        dailyGoal = uiState.dailyGoal,
+                        itemsDue = uiState.itemsDue,
+                        reviewedToday = uiState.reviewedToday,
+                        dailyCompletionRate = uiState.dailyCompletionRate,
+                        primaryModeColor = primaryModeColor,
+                        reviewColor = reviewColor,
+                        completionColor = completionColor,
+                        heatmapColor = heatmapColor,
+                        kanaColor = kanaColor,
+                        verbColor = verbColor,
+                        aiWorkshopColor = aiWorkshopColor,
+                        aiReadingColor = aiReadingColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        textMuted = textMuted,
+                        isDark = isDark,
+                        statusBarHeight = statusBarHeight,
+                        navigationBarHeight = navigationBarHeight,
+                        onModeChanged = { viewModel.setLearningMode(it) },
+                        onStartLearning = {
+                            val now = System.currentTimeMillis()
+                            if (now - lastClickTime > 2000L) {
+                                lastClickTime = now
+                                onNavigateToLearning(uiState.learningMode)
+                            }
+                        },
+                        onNavigateToHeatmap = onNavigateToHeatmap,
+                        onNavigateToKanaChart = onNavigateToKanaChart,
+                        onNavigateToVerbHandbook = onNavigateToVerbHandbook,
+                        onNavigateToAIWorkshop = onNavigateToAIWorkshop,
+                        onNavigateToAIReading = onNavigateToAIReading
+                    )
+                }
+                else -> {
+                    PhoneHomeLayout(
+                        greeting = greeting,
+                        subGreeting = subGreeting,
+                        username = uiState.user?.username ?: "Nemo",
+                        avatarUrl = uiState.user?.avatarUrl,
+                        onNavigateToProfile = onNavigateToProfile,
+                        dailyStreak = uiState.stats.dailyStreak,
+                        learningMode = uiState.learningMode,
+                        progressFraction = uiState.progressFraction,
+                        showLoadingRing = showLoadingRing,
+                        currentProgress = uiState.currentProgress,
+                        dailyGoal = uiState.dailyGoal,
+                        itemsDue = uiState.itemsDue,
+                        reviewedToday = uiState.reviewedToday,
+                        dailyCompletionRate = uiState.dailyCompletionRate,
+                        primaryModeColor = primaryModeColor,
+                        reviewColor = reviewColor,
+                        completionColor = completionColor,
+                        heatmapColor = heatmapColor,
+                        kanaColor = kanaColor,
+                        verbColor = verbColor,
+                        aiWorkshopColor = aiWorkshopColor,
+                        aiReadingColor = aiReadingColor,
+                        surfaceColor = surfaceColor,
+                        dividerColor = dividerColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        textMuted = textMuted,
+                        isDark = isDark,
+                        statusBarHeight = statusBarHeight,
+                        navigationBarHeight = navigationBarHeight,
+                        onModeChanged = { viewModel.setLearningMode(it) },
+                        onStartLearning = {
+                            val now = System.currentTimeMillis()
+                            if (now - lastClickTime > 2000L) {
+                                lastClickTime = now
+                                onNavigateToLearning(uiState.learningMode)
+                            }
+                        },
+                        onNavigateToHeatmap = onNavigateToHeatmap,
+                        onNavigateToKanaChart = onNavigateToKanaChart,
+                        onNavigateToVerbHandbook = onNavigateToVerbHandbook,
+                        onNavigateToAIWorkshop = onNavigateToAIWorkshop,
+                        onNavigateToAIReading = onNavigateToAIReading
+                    )
+                }
+            }
+
+            ForcedNotificationPopup(
+                notification = uiState.activeNotification,
+                onDismiss = { viewModel.dismissNotification(it) },
+                canDismissByBackdrop = false
+            )
+        }
+    }
+}
+
+/**
+ * 手机端单列流式布局
+ */
+@Composable
+private fun PhoneHomeLayout(
+    greeting: String,
+    subGreeting: String,
+    username: String,
+    avatarUrl: String?,
+    onNavigateToProfile: () -> Unit,
+    dailyStreak: Int,
+    learningMode: LearningMode,
+    progressFraction: Float,
+    showLoadingRing: Boolean,
+    currentProgress: Int,
+    dailyGoal: Int,
+    itemsDue: Int,
+    reviewedToday: Int,
+    dailyCompletionRate: Int,
+    primaryModeColor: Color,
+    reviewColor: Color,
+    completionColor: Color,
+    heatmapColor: Color,
+    kanaColor: Color,
+    verbColor: Color,
+    aiWorkshopColor: Color,
+    aiReadingColor: Color,
+    surfaceColor: Color,
+    dividerColor: Color,
+    textMain: Color,
+    textSub: Color,
+    textMuted: Color,
+    isDark: Boolean,
+    statusBarHeight: androidx.compose.ui.unit.Dp,
+    navigationBarHeight: androidx.compose.ui.unit.Dp,
+    onModeChanged: (LearningMode) -> Unit,
+    onStartLearning: () -> Unit,
+    onNavigateToHeatmap: () -> Unit,
+    onNavigateToKanaChart: () -> Unit,
+    onNavigateToVerbHandbook: () -> Unit,
+    onNavigateToAIWorkshop: () -> Unit,
+    onNavigateToAIReading: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = 16.dp,
+                end = 16.dp,
+                top = statusBarHeight + 16.dp,
+                bottom = navigationBarHeight + 104.dp
+            ),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        HomeGreetingHeader(
+            greeting = greeting,
+            subGreeting = subGreeting,
+            username = username,
+            avatarUrl = avatarUrl,
+            textMain = textMain,
+            textSub = textSub,
+            textMuted = textMuted,
+            onNavigateToProfile = onNavigateToProfile
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                modifier = Modifier.graphicsLayer {},
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                HomeControlCard(
+                    dailyStreak = dailyStreak,
+                    learningMode = learningMode,
+                    isDark = isDark,
+                    onModeChanged = onModeChanged,
+                    surfaceColor = surfaceColor
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
+                    HomeProgressBentoCard(
+                        progressFraction = progressFraction,
+                        showLoadingRing = showLoadingRing,
+                        currentProgress = currentProgress,
+                        dailyGoal = dailyGoal,
+                        primaryModeColor = primaryModeColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        textMuted = textMuted,
+                        isDark = isDark,
                         modifier = Modifier
                             .weight(1f)
-                            .padding(end = 16.dp)
+                            .fillMaxHeight()
+                    )
+
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = greeting,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = NotoSerifJP
-                            ),
-                            color = textMain,
-                            letterSpacing = (-0.5).sp,
-                            modifier = Modifier.basicMarquee(),
-                            maxLines = 1,
-                            softWrap = false
+                        HomeReviewBentoCard(
+                            itemsDue = itemsDue,
+                            reviewedToday = reviewedToday,
+                            reviewColor = reviewColor,
+                            surfaceColor = surfaceColor,
+                            textMain = textMain,
+                            textSub = textSub,
+                            isDark = isDark,
+                            modifier = Modifier.weight(1f)
                         )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = subGreeting,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 0.5.sp
-                            ),
-                            color = textSub,
-                            maxLines = 1
+                        HomeCompletionBentoCard(
+                            dailyCompletionRate = dailyCompletionRate,
+                            completionColor = completionColor,
+                            surfaceColor = surfaceColor,
+                            textMain = textMain,
+                            textSub = textSub,
+                            isDark = isDark,
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                    val interactionSource = remember { MutableInteractionSource() }
-                    
-                    AvatarImage(
-                        username = uiState.user?.username ?: "Nemo",
-                        avatarPath = uiState.user?.avatarUrl,
-                        size = 44.dp,
-                        borderWidth = 2.dp,
-                        borderColor = textMuted.copy(alpha = 0.3f),
-                        padding = 2.dp,
-                        modifier = Modifier.clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            onClick = onNavigateToProfile
-                        )
+                }
+            }
+
+            BentoStartButton(
+                btnColor = primaryModeColor,
+                currentProgress = currentProgress,
+                isDark = isDark,
+                onClick = onStartLearning
+            )
+        }
+
+        Column(modifier = Modifier.graphicsLayer {}) {
+            HomeSectionTitle(text = stringResource(R.string.title_learning_resources))
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                HomeHeatmapBannerCard(
+                    heatmapColor = heatmapColor,
+                    surfaceColor = surfaceColor,
+                    dividerColor = dividerColor,
+                    textMain = textMain,
+                    textSub = textSub,
+                    isDark = isDark,
+                    onClick = onNavigateToHeatmap
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    HomeSquareResourceItem(
+                        title = stringResource(R.string.menu_kana_chart_title),
+                        subtitle = stringResource(R.string.menu_kana_chart_subtitle),
+                        icon = Icons.Rounded.Translate,
+                        iconColor = kanaColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        isDark = isDark,
+                        onClick = onNavigateToKanaChart,
+                        modifier = Modifier.weight(1f).aspectRatio(1.3f)
+                    )
+                    HomeSquareResourceItem(
+                        title = stringResource(R.string.home_menu_verb_conjugation_title),
+                        subtitle = stringResource(R.string.home_menu_verb_conjugation_subtitle),
+                        icon = Icons.Rounded.Transform,
+                        iconColor = verbColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        isDark = isDark,
+                        onClick = onNavigateToVerbHandbook,
+                        modifier = Modifier.weight(1f).aspectRatio(1.3f)
                     )
                 }
 
-            // 2. Bento Grid 核心布局区
-            Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Column(
-                    modifier = Modifier.graphicsLayer {},
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Bento 1: 控制卡片 (全宽跨越)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(surfaceColor, RoundedRectangle(24.dp))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 16.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val badgeBgColor = if (isDark) BentoColors.SegmentTrackDark else MaterialTheme.colorScheme.surfaceVariant
-                            val textColor = MaterialTheme.colorScheme.onSurface
-                            
-                            StreakBadgeWithEasterEgg(
-                                streakDays = uiState.stats.dailyStreak,
-                                badgeBgColor = badgeBgColor,
-                                textColor = textColor
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            // 模式切换
-                            val modeOptions = listOf(
-                                stringResource(R.string.mode_word),
-                                stringResource(R.string.mode_grammar)
-                            )
-                            val modeIndex = if (uiState.learningMode == LearningMode.Word) 0 else 1
-                            BentoAnimatedSegmentedControl(
-                                options = modeOptions,
-                                selectedIndex = modeIndex,
-                                isDark = isDark,
-                                onOptionSelected = { index ->
-                                    viewModel.setLearningMode(if (index == 0) LearningMode.Word else LearningMode.Grammar)
-                                }
-                            )
-                        }
-                    }
-
-                    // 中部网格行: 进度卡片 + 统计数据
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(IntrinsicSize.Max),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Bento 2: 进度大卡片 (左侧，纵跨)
-                        Surface(
-                            shape = RoundedRectangle(24.dp),
-                            color = surfaceColor,
-                            shadowElevation = 0.dp,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .softCardShadow(borderRadius = 24.dp, isDark = isDark)
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .padding(vertical = 24.dp, horizontal = 16.dp)
-                                    .fillMaxSize(),
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.home_bento_learn_progress_title),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = textSub
-                                )
-                                Spacer(Modifier.height(16.dp))
-                                Box(contentAlignment = Alignment.Center) {
-                                    val progressColor = primaryModeColor
-                                    NemoCircularProgress(
-                                        progress = uiState.progressFraction,
-                                        isLoading = showLoadingRing,
-                                        modifier = Modifier.size(100.dp),
-                                        color = progressColor,
-                                        trackColor = progressColor.copy(alpha = if (isDark) 0.15f else 0.12f)
-                                    )
-                                    
-                                    // 数字只有在非加载状态下淡入显示
-                                    androidx.compose.animation.AnimatedVisibility(
-                                        visible = !showLoadingRing,
-                                        enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                                        exit = fadeOut()
-                                    ) {
-                                        Text(
-                                            text = "${uiState.currentProgress}",
-                                            style = MaterialTheme.typography.headlineLarge.copy(
-                                                fontFamily = Rubik,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = textMain
-                                        )
-                                    }
-                                }
-                                Spacer(Modifier.height(16.dp))
-                                Text(
-                                    text = stringResource(R.string.home_bento_learn_goal_format, uiState.dailyGoal),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                                    color = textMuted
-                                )
-                            }
-                        }
-
-                        // Bento 3 & 4: 统计数据卡片 (右侧上下排列)
-                        Column(
-                            modifier = Modifier.weight(1f).fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // 统计 1: 待复习项目
-                            Surface(
-                                shape = RoundedRectangle(24.dp),
-                                color = surfaceColor,
-                                shadowElevation = 0.dp,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .softCardShadow(borderRadius = 24.dp, isDark = isDark)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .fillMaxSize(),
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    HomeSquircleIconBox(
-                                        icon = Icons.Rounded.Restore,
-                                        iconColor = reviewColor,
-                                        containerSize = 36.dp,
-                                        iconSize = 24.dp,
-                                        cornerRadius = 10.dp
-                                    )
-                                    Spacer(Modifier.height(12.dp))
-                                    val reviewOutstanding = uiState.itemsDue
-                                    val reviewDone = uiState.reviewedToday
-                                    val reviewTotal = reviewDone + reviewOutstanding
-
-                                    if (reviewOutstanding > 0) {
-                                        Text(
-                                            text = buildAnnotatedString {
-                                                withStyle(
-                                                    SpanStyle(
-                                                        fontFamily = Rubik,
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 30.sp
-                                                    )
-                                                ) {
-                                                    append(reviewDone.toString())
-                                                }
-                                                withStyle(
-                                                    SpanStyle(
-                                                        fontFamily = Rubik,
-                                                        fontWeight = FontWeight.Bold,
-                                                        fontSize = 20.sp,
-                                                        color = textSub
-                                                    )
-                                                ) {
-                                                    append("/$reviewTotal")
-                                                }
-                                            },
-                                            color = textMain
-                                        )
-                                    } else {
-                                        Column {
-                                            Text(
-                                                text = stringResource(R.string.home_bento_review_empty),
-                                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                                                color = textMain
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = stringResource(R.string.home_bento_review_progress_title),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = textSub
-                                    )
-                                }
-                            }
-                            // 统计 2: 学习达成率（仅新学）
-                            Surface(
-                                shape = RoundedRectangle(24.dp),
-                                color = surfaceColor,
-                                shadowElevation = 0.dp,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .softCardShadow(borderRadius = 24.dp, isDark = isDark)
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .fillMaxSize(),
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    HomeSquircleIconBox(
-                                        icon = Icons.Rounded.CheckCircle,
-                                        iconColor = completionColor,
-                                        containerSize = 36.dp,
-                                        iconSize = 24.dp,
-                                        cornerRadius = 10.dp
-                                    )
-                                    Spacer(Modifier.height(12.dp))
-                                    Text(
-                                        text = buildAnnotatedString {
-                                            withStyle(
-                                                SpanStyle(
-                                                    fontFamily = Rubik,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 30.sp
-                                                )
-                                            ) {
-                                                append(uiState.dailyCompletionRate.toString())
-                                            }
-                                            withStyle(
-                                                SpanStyle(
-                                                    fontFamily = Rubik,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 18.sp,
-                                                    color = textSub
-                                                )
-                                            ) {
-                                                append("%")
-                                            }
-                                        },
-                                        color = textMain
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.label_completion_rate),
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        ),
-                                        color = textSub
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    HomeSquareResourceItem(
+                        title = stringResource(R.string.menu_ai_workshop_title),
+                        subtitle = stringResource(R.string.menu_ai_workshop_subtitle),
+                        icon = Icons.Rounded.AutoAwesome,
+                        iconColor = aiWorkshopColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        isDark = isDark,
+                        onClick = onNavigateToAIWorkshop,
+                        modifier = Modifier.weight(1f).aspectRatio(1.3f)
+                    )
+                    HomeSquareResourceItem(
+                        title = stringResource(R.string.home_menu_ai_reading_title),
+                        subtitle = stringResource(R.string.home_menu_ai_reading_subtitle),
+                        icon = Icons.Rounded.MenuBook,
+                        iconColor = aiReadingColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        isDark = isDark,
+                        onClick = onNavigateToAIReading,
+                        modifier = Modifier.weight(1f).aspectRatio(1.3f)
+                    )
                 }
+            }
+        }
+    }
+}
 
-                // Bento 5: 底部主按钮 (全宽)
-                BentoStartButton(
-                    btnColor = primaryModeColor,
-                    currentProgress = uiState.currentProgress,
+/**
+ * 平板竖屏布局（横向三列进度 + 单行5项资源）
+ */
+@Composable
+private fun TabletPortraitHomeLayout(
+    greeting: String,
+    subGreeting: String,
+    username: String,
+    avatarUrl: String?,
+    onNavigateToProfile: () -> Unit,
+    dailyStreak: Int,
+    learningMode: LearningMode,
+    progressFraction: Float,
+    showLoadingRing: Boolean,
+    currentProgress: Int,
+    dailyGoal: Int,
+    itemsDue: Int,
+    reviewedToday: Int,
+    dailyCompletionRate: Int,
+    primaryModeColor: Color,
+    reviewColor: Color,
+    completionColor: Color,
+    heatmapColor: Color,
+    kanaColor: Color,
+    verbColor: Color,
+    aiWorkshopColor: Color,
+    aiReadingColor: Color,
+    surfaceColor: Color,
+    textMain: Color,
+    textSub: Color,
+    textMuted: Color,
+    isDark: Boolean,
+    statusBarHeight: androidx.compose.ui.unit.Dp,
+    navigationBarHeight: androidx.compose.ui.unit.Dp,
+    onModeChanged: (LearningMode) -> Unit,
+    onStartLearning: () -> Unit,
+    onNavigateToHeatmap: () -> Unit,
+    onNavigateToKanaChart: () -> Unit,
+    onNavigateToVerbHandbook: () -> Unit,
+    onNavigateToAIWorkshop: () -> Unit,
+    onNavigateToAIReading: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = 24.dp,
+                end = 24.dp,
+                top = statusBarHeight + 16.dp,
+                bottom = navigationBarHeight + 110.dp
+            ),
+        verticalArrangement = Arrangement.spacedBy(20.dp)
+    ) {
+        HomeGreetingHeader(
+            greeting = greeting,
+            subGreeting = subGreeting,
+            username = username,
+            avatarUrl = avatarUrl,
+            textMain = textMain,
+            textSub = textSub,
+            textMuted = textMuted,
+            onNavigateToProfile = onNavigateToProfile
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            HomeControlCard(
+                dailyStreak = dailyStreak,
+                learningMode = learningMode,
+                isDark = isDark,
+                onModeChanged = onModeChanged,
+                surfaceColor = surfaceColor
+            )
+
+            // 进度卡片改成横向三列并排
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                HomeProgressBentoCard(
+                    progressFraction = progressFraction,
+                    showLoadingRing = showLoadingRing,
+                    currentProgress = currentProgress,
+                    dailyGoal = dailyGoal,
+                    primaryModeColor = primaryModeColor,
+                    surfaceColor = surfaceColor,
+                    textMain = textMain,
+                    textSub = textSub,
+                    textMuted = textMuted,
                     isDark = isDark,
-                    onClick = {
-                        val now = System.currentTimeMillis()
-                        if (now - lastClickTime > 2000L) {
-                            lastClickTime = now
-                            onNavigateToLearning(uiState.learningMode)
-                        }
-                    }
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                HomeReviewBentoCard(
+                    itemsDue = itemsDue,
+                    reviewedToday = reviewedToday,
+                    reviewColor = reviewColor,
+                    surfaceColor = surfaceColor,
+                    textMain = textMain,
+                    textSub = textSub,
+                    isDark = isDark,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                )
+                HomeCompletionBentoCard(
+                    dailyCompletionRate = dailyCompletionRate,
+                    completionColor = completionColor,
+                    surfaceColor = surfaceColor,
+                    textMain = textMain,
+                    textSub = textSub,
+                    isDark = isDark,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
                 )
             }
 
-            // 3. 学习资源区块 (分组处理以确保间距逻辑对齐进度页)
-            Column(modifier = Modifier.graphicsLayer {}) {
-                HomeSectionTitle(
-                        text = stringResource(R.string.title_learning_resources)
-                    )
-
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // 全宽大卡片（特征区 - 热力图）
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .softCardShadow(borderRadius = 24.dp, isDark = isDark)
-                                .clickable(
-                                    interactionSource = remember { MutableInteractionSource() },
-                                    indication = null,
-                                    onClick = onNavigateToHeatmap
-                                ),
-                            shape = RoundedRectangle(24.dp),
-                            color = surfaceColor,
-                            shadowElevation = 0.dp
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(20.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    HomeSquircleIconBox(
-                                        icon = Icons.Rounded.EmojiEvents,
-                                        iconColor = heatmapColor,
-                                        containerSize = 42.dp,
-                                        iconSize = 28.dp,
-                                        cornerRadius = 12.dp
-                                    )
-                                    Spacer(Modifier.width(16.dp))
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.title_heatmap),
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = textMain
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = stringResource(R.string.desc_heatmap),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = textSub
-                                        )
-                                    }
-                                }
-                                Surface(
-                                    shape = CircleShape,
-                                    color = dividerColor
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                                        contentDescription = null,
-                                        tint = textSub,
-                                        modifier = Modifier.padding(8.dp).size(20.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // 均分小卡片第一组：五十音图 + 动词活用手册 (基础资料速查)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // 左边半宽: 五十音图
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .aspectRatio(1.3f)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = onNavigateToKanaChart
-                                    ),
-                                shape = RoundedRectangle(24.dp),
-                                color = surfaceColor,
-                                shadowElevation = 0.dp
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .fillMaxSize(),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        HomeSquircleIconBox(
-                                            icon = Icons.Rounded.Translate,
-                                            iconColor = kanaColor,
-                                            containerSize = 36.dp,
-                                            iconSize = 24.dp,
-                                            cornerRadius = 10.dp
-                                        )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                            contentDescription = null,
-                                            tint = textSub.copy(alpha = 0.5f),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.menu_kana_chart_title),
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = textMain
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = stringResource(R.string.menu_kana_chart_subtitle),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = textSub
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 右边半宽: 动词活用
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .aspectRatio(1.3f)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = onNavigateToVerbHandbook
-                                    ),
-                                shape = RoundedRectangle(24.dp),
-                                color = surfaceColor,
-                                shadowElevation = 0.dp
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .fillMaxSize(),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        HomeSquircleIconBox(
-                                            icon = Icons.Rounded.Transform,
-                                            iconColor = verbColor,
-                                            containerSize = 36.dp,
-                                            iconSize = 24.dp,
-                                            cornerRadius = 10.dp
-                                        )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                            contentDescription = null,
-                                            tint = textSub.copy(alpha = 0.5f),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.home_menu_verb_conjugation_title),
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = textMain
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = stringResource(R.string.home_menu_verb_conjugation_subtitle),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = textSub
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // 均分小卡片第二组：AI 工坊 + AI 阅读 (智能专项工具)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(IntrinsicSize.Max),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // 左边半宽: AI 工坊
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .aspectRatio(1.3f)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = onNavigateToAIWorkshop
-                                    ),
-                                shape = RoundedRectangle(24.dp),
-                                color = surfaceColor,
-                                shadowElevation = 0.dp
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .fillMaxSize(),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        HomeSquircleIconBox(
-                                            icon = Icons.Rounded.AutoAwesome,
-                                            iconColor = aiWorkshopColor,
-                                            containerSize = 36.dp,
-                                            iconSize = 24.dp,
-                                            cornerRadius = 10.dp
-                                        )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                            contentDescription = null,
-                                            tint = textSub.copy(alpha = 0.5f),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.menu_ai_workshop_title),
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = textMain
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = stringResource(R.string.menu_ai_workshop_subtitle),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = textSub
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 右边半宽: AI 阅读
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight()
-                                    .aspectRatio(1.3f)
-                                    .clickable(
-                                        interactionSource = remember { MutableInteractionSource() },
-                                        indication = null,
-                                        onClick = onNavigateToAIReading
-                                    ),
-                                shape = RoundedRectangle(24.dp),
-                                color = surfaceColor,
-                                shadowElevation = 0.dp
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .padding(16.dp)
-                                        .fillMaxSize(),
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.Top
-                                    ) {
-                                        HomeSquircleIconBox(
-                                            icon = Icons.Rounded.MenuBook,
-                                            iconColor = aiReadingColor,
-                                            containerSize = 36.dp,
-                                            iconSize = 24.dp,
-                                            cornerRadius = 10.dp
-                                        )
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                            contentDescription = null,
-                                            tint = textSub.copy(alpha = 0.5f),
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                    Column {
-                                        Text(
-                                            text = stringResource(R.string.home_menu_ai_reading_title),
-                                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = textMain
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                        Text(
-                                            text = stringResource(R.string.home_menu_ai_reading_subtitle),
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = textSub
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-            }
+            BentoStartButton(
+                btnColor = primaryModeColor,
+                currentProgress = currentProgress,
+                isDark = isDark,
+                onClick = onStartLearning
+            )
         }
 
-        ForcedNotificationPopup(
-            notification = uiState.activeNotification,
-            onDismiss = { viewModel.dismissNotification(it) },
-            canDismissByBackdrop = false
+        // 学习资源横向排列（根据可用宽度一行5列自动排布）
+        Column {
+            HomeSectionTitle(text = stringResource(R.string.title_learning_resources))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                HomeCompactResourceItem(
+                    title = stringResource(R.string.title_heatmap),
+                    icon = Icons.Rounded.EmojiEvents,
+                    iconColor = heatmapColor,
+                    surfaceColor = surfaceColor,
+                    textMain = textMain,
+                    isDark = isDark,
+                    onClick = onNavigateToHeatmap,
+                    modifier = Modifier.weight(1f)
+                )
+                HomeCompactResourceItem(
+                    title = stringResource(R.string.menu_kana_chart_title),
+                    icon = Icons.Rounded.Translate,
+                    iconColor = kanaColor,
+                    surfaceColor = surfaceColor,
+                    textMain = textMain,
+                    isDark = isDark,
+                    onClick = onNavigateToKanaChart,
+                    modifier = Modifier.weight(1f)
+                )
+                HomeCompactResourceItem(
+                    title = stringResource(R.string.home_menu_verb_conjugation_title),
+                    icon = Icons.Rounded.Transform,
+                    iconColor = verbColor,
+                    surfaceColor = surfaceColor,
+                    textMain = textMain,
+                    isDark = isDark,
+                    onClick = onNavigateToVerbHandbook,
+                    modifier = Modifier.weight(1f)
+                )
+                HomeCompactResourceItem(
+                    title = stringResource(R.string.menu_ai_workshop_title),
+                    icon = Icons.Rounded.AutoAwesome,
+                    iconColor = aiWorkshopColor,
+                    surfaceColor = surfaceColor,
+                    textMain = textMain,
+                    isDark = isDark,
+                    onClick = onNavigateToAIWorkshop,
+                    modifier = Modifier.weight(1f)
+                )
+                HomeCompactResourceItem(
+                    title = stringResource(R.string.home_menu_ai_reading_title),
+                    icon = Icons.Rounded.MenuBook,
+                    iconColor = aiReadingColor,
+                    surfaceColor = surfaceColor,
+                    textMain = textMain,
+                    isDark = isDark,
+                    onClick = onNavigateToAIReading,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 平板横屏双栏自适应布局（左栏今日学习 + 右栏学习资源）
+ */
+@Composable
+private fun TabletLandscapeHomeLayout(
+    greeting: String,
+    subGreeting: String,
+    username: String,
+    avatarUrl: String?,
+    onNavigateToProfile: () -> Unit,
+    dailyStreak: Int,
+    learningMode: LearningMode,
+    progressFraction: Float,
+    showLoadingRing: Boolean,
+    currentProgress: Int,
+    dailyGoal: Int,
+    itemsDue: Int,
+    reviewedToday: Int,
+    dailyCompletionRate: Int,
+    primaryModeColor: Color,
+    reviewColor: Color,
+    completionColor: Color,
+    heatmapColor: Color,
+    kanaColor: Color,
+    verbColor: Color,
+    aiWorkshopColor: Color,
+    aiReadingColor: Color,
+    surfaceColor: Color,
+    dividerColor: Color,
+    textMain: Color,
+    textSub: Color,
+    textMuted: Color,
+    isDark: Boolean,
+    statusBarHeight: androidx.compose.ui.unit.Dp,
+    navigationBarHeight: androidx.compose.ui.unit.Dp,
+    onModeChanged: (LearningMode) -> Unit,
+    onStartLearning: () -> Unit,
+    onNavigateToHeatmap: () -> Unit,
+    onNavigateToKanaChart: () -> Unit,
+    onNavigateToVerbHandbook: () -> Unit,
+    onNavigateToAIWorkshop: () -> Unit,
+    onNavigateToAIReading: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = 24.dp,
+                end = 24.dp,
+                top = statusBarHeight + 16.dp,
+                bottom = navigationBarHeight + 110.dp
+            ),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // 顶部通栏问候区
+        HomeGreetingHeader(
+            greeting = greeting,
+            subGreeting = subGreeting,
+            username = username,
+            avatarUrl = avatarUrl,
+            textMain = textMain,
+            textSub = textSub,
+            textMuted = textMuted,
+            onNavigateToProfile = onNavigateToProfile
+        )
+
+        // 顶部通栏功能控制条（连续天数与模式切换器）
+        HomeControlCard(
+            dailyStreak = dailyStreak,
+            learningMode = learningMode,
+            isDark = isDark,
+            onModeChanged = onModeChanged,
+            surfaceColor = surfaceColor
+        )
+
+        // 双栏布局：左右协同约束对齐，底边严格水平平齐
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // 左栏：今日学习（占 0.50f）
+            Column(
+                modifier = Modifier
+                    .weight(0.50f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HomeSectionTitle(text = stringResource(R.string.title_today_learning))
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        HomeProgressBentoCard(
+                            progressFraction = progressFraction,
+                            showLoadingRing = showLoadingRing,
+                            currentProgress = currentProgress,
+                            dailyGoal = dailyGoal,
+                            primaryModeColor = primaryModeColor,
+                            surfaceColor = surfaceColor,
+                            textMain = textMain,
+                            textSub = textSub,
+                            textMuted = textMuted,
+                            isDark = isDark,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                        )
+
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            HomeReviewBentoCard(
+                                itemsDue = itemsDue,
+                                reviewedToday = reviewedToday,
+                                reviewColor = reviewColor,
+                                surfaceColor = surfaceColor,
+                                textMain = textMain,
+                                textSub = textSub,
+                                isDark = isDark,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                            HomeCompletionBentoCard(
+                                dailyCompletionRate = dailyCompletionRate,
+                                completionColor = completionColor,
+                                surfaceColor = surfaceColor,
+                                textMain = textMain,
+                                textSub = textSub,
+                                isDark = isDark,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                BentoStartButton(
+                    btnColor = primaryModeColor,
+                    currentProgress = currentProgress,
+                    isDark = isDark,
+                    onClick = onStartLearning
+                )
+            }
+
+            // 右栏：学习资源（占 0.50f）
+            Column(
+                modifier = Modifier
+                    .weight(0.50f)
+                    .fillMaxHeight(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HomeSectionTitle(text = stringResource(R.string.title_learning_resources))
+
+                HomeHeatmapBannerCard(
+                    heatmapColor = heatmapColor,
+                    surfaceColor = surfaceColor,
+                    dividerColor = dividerColor,
+                    textMain = textMain,
+                    textSub = textSub,
+                    isDark = isDark,
+                    onClick = onNavigateToHeatmap
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 110.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HomeSquareResourceItem(
+                        title = stringResource(R.string.menu_kana_chart_title),
+                        subtitle = stringResource(R.string.menu_kana_chart_subtitle),
+                        icon = Icons.Rounded.Translate,
+                        iconColor = kanaColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        isDark = isDark,
+                        onClick = onNavigateToKanaChart,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    HomeSquareResourceItem(
+                        title = stringResource(R.string.home_menu_verb_conjugation_title),
+                        subtitle = stringResource(R.string.home_menu_verb_conjugation_subtitle),
+                        icon = Icons.Rounded.Transform,
+                        iconColor = verbColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        isDark = isDark,
+                        onClick = onNavigateToVerbHandbook,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 110.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HomeSquareResourceItem(
+                        title = stringResource(R.string.menu_ai_workshop_title),
+                        subtitle = stringResource(R.string.menu_ai_workshop_subtitle),
+                        icon = Icons.Rounded.AutoAwesome,
+                        iconColor = aiWorkshopColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        isDark = isDark,
+                        onClick = onNavigateToAIWorkshop,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                    HomeSquareResourceItem(
+                        title = stringResource(R.string.home_menu_ai_reading_title),
+                        subtitle = stringResource(R.string.home_menu_ai_reading_subtitle),
+                        icon = Icons.Rounded.MenuBook,
+                        iconColor = aiReadingColor,
+                        surfaceColor = surfaceColor,
+                        textMain = textMain,
+                        textSub = textSub,
+                        isDark = isDark,
+                        onClick = onNavigateToAIReading,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 顶栏问候行
+ */
+@Composable
+private fun HomeGreetingHeader(
+    greeting: String,
+    subGreeting: String,
+    username: String,
+    avatarUrl: String?,
+    textMain: Color,
+    textSub: Color,
+    textMuted: Color,
+    onNavigateToProfile: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .graphicsLayer {}
+            .fillMaxWidth()
+            .padding(bottom = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(end = 16.dp)
+        ) {
+            Text(
+                text = greeting,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = NotoSerifJP
+                ),
+                color = textMain,
+                letterSpacing = (-0.5).sp,
+                modifier = Modifier.basicMarquee(),
+                maxLines = 1,
+                softWrap = false
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subGreeting,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp
+                ),
+                color = textSub,
+                maxLines = 1
+            )
+        }
+        AvatarImage(
+            username = username,
+            avatarPath = avatarUrl,
+            size = 44.dp,
+            borderWidth = 2.dp,
+            borderColor = textMuted.copy(alpha = 0.3f),
+            padding = 2.dp,
+            modifier = Modifier.clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onNavigateToProfile
+            )
         )
     }
 }
+
+/**
+ * 连续学习天数与学习模式控制卡片
+ */
+@Composable
+private fun HomeControlCard(
+    dailyStreak: Int,
+    learningMode: LearningMode,
+    isDark: Boolean,
+    onModeChanged: (LearningMode) -> Unit,
+    surfaceColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(surfaceColor, RoundedRectangle(24.dp))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val badgeBgColor = if (isDark) BentoColors.SegmentTrackDark else MaterialTheme.colorScheme.surfaceVariant
+            val textColor = MaterialTheme.colorScheme.onSurface
+
+            StreakBadgeWithEasterEgg(
+                streakDays = dailyStreak,
+                badgeBgColor = badgeBgColor,
+                textColor = textColor
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            val modeOptions = listOf(
+                stringResource(R.string.mode_word),
+                stringResource(R.string.mode_grammar)
+            )
+            val modeIndex = if (learningMode == LearningMode.Word) 0 else 1
+            BentoAnimatedSegmentedControl(
+                options = modeOptions,
+                selectedIndex = modeIndex,
+                isDark = isDark,
+                onOptionSelected = { index ->
+                    onModeChanged(if (index == 0) LearningMode.Word else LearningMode.Grammar)
+                }
+            )
+        }
+    }
+}
+
+/**
+ * 今日新学进度大卡片
+ */
+@Composable
+private fun HomeProgressBentoCard(
+    progressFraction: Float,
+    showLoadingRing: Boolean,
+    currentProgress: Int,
+    dailyGoal: Int,
+    primaryModeColor: Color,
+    surfaceColor: Color,
+    textMain: Color,
+    textSub: Color,
+    textMuted: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedRectangle(24.dp),
+        color = surfaceColor,
+        shadowElevation = 0.dp,
+        modifier = modifier
+            .softCardShadow(borderRadius = 24.dp, isDark = isDark)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .padding(vertical = 24.dp, horizontal = 16.dp)
+                .fillMaxSize(),
+            verticalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = stringResource(R.string.home_bento_learn_progress_title),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                color = textSub
+            )
+            Spacer(Modifier.height(16.dp))
+            Box(contentAlignment = Alignment.Center) {
+                NemoCircularProgress(
+                    progress = progressFraction,
+                    isLoading = showLoadingRing,
+                    modifier = Modifier.size(100.dp),
+                    color = primaryModeColor,
+                    trackColor = primaryModeColor.copy(alpha = if (isDark) 0.15f else 0.12f)
+                )
+
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = !showLoadingRing,
+                    enter = fadeIn() + scaleIn(initialScale = 0.8f),
+                    exit = fadeOut()
+                ) {
+                    Text(
+                        text = "$currentProgress",
+                        style = MaterialTheme.typography.headlineLarge.copy(
+                            fontFamily = Rubik,
+                            fontWeight = FontWeight.Bold
+                        ),
+                        color = textMain
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.home_bento_learn_goal_format, dailyGoal),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = textMuted
+            )
+        }
+    }
+}
+
+/**
+ * 待复习卡片
+ */
+@Composable
+private fun HomeReviewBentoCard(
+    itemsDue: Int,
+    reviewedToday: Int,
+    reviewColor: Color,
+    surfaceColor: Color,
+    textMain: Color,
+    textSub: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedRectangle(24.dp),
+        color = surfaceColor,
+        shadowElevation = 0.dp,
+        modifier = modifier
+            .softCardShadow(borderRadius = 24.dp, isDark = isDark)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxSize(),
+            verticalArrangement = Arrangement.Center
+        ) {
+            HomeSquircleIconBox(
+                icon = Icons.Rounded.Restore,
+                iconColor = reviewColor,
+                containerSize = 36.dp,
+                iconSize = 24.dp,
+                cornerRadius = 10.dp
+            )
+            Spacer(Modifier.height(12.dp))
+            val reviewTotal = reviewedToday + itemsDue
+
+            if (itemsDue > 0) {
+                Text(
+                    text = buildAnnotatedString {
+                        withStyle(
+                            SpanStyle(
+                                fontFamily = Rubik,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 30.sp
+                            )
+                        ) {
+                            append(reviewedToday.toString())
+                        }
+                        withStyle(
+                            SpanStyle(
+                                fontFamily = Rubik,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 20.sp,
+                                color = textSub
+                            )
+                        ) {
+                            append("/$reviewTotal")
+                        }
+                    },
+                    color = textMain
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.home_bento_review_empty),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = textMain
+                )
+            }
+            Text(
+                text = stringResource(R.string.home_bento_review_progress_title),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = textSub
+            )
+        }
+    }
+}
+
+/**
+ * 新学达成率卡片
+ */
+@Composable
+private fun HomeCompletionBentoCard(
+    dailyCompletionRate: Int,
+    completionColor: Color,
+    surfaceColor: Color,
+    textMain: Color,
+    textSub: Color,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedRectangle(24.dp),
+        color = surfaceColor,
+        shadowElevation = 0.dp,
+        modifier = modifier
+            .softCardShadow(borderRadius = 24.dp, isDark = isDark)
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxSize(),
+            verticalArrangement = Arrangement.Center
+        ) {
+            HomeSquircleIconBox(
+                icon = Icons.Rounded.CheckCircle,
+                iconColor = completionColor,
+                containerSize = 36.dp,
+                iconSize = 24.dp,
+                cornerRadius = 10.dp
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(
+                        SpanStyle(
+                            fontFamily = Rubik,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 30.sp
+                        )
+                    ) {
+                        append(dailyCompletionRate.toString())
+                    }
+                    withStyle(
+                        SpanStyle(
+                            fontFamily = Rubik,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = textSub
+                        )
+                    ) {
+                        append("%")
+                    }
+                },
+                color = textMain
+            )
+            Text(
+                text = stringResource(R.string.label_completion_rate),
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                ),
+                color = textSub
+            )
+        }
+    }
+}
+
+/**
+ * 热力图全宽大卡片
+ */
+@Composable
+private fun HomeHeatmapBannerCard(
+    heatmapColor: Color,
+    surfaceColor: Color,
+    dividerColor: Color,
+    textMain: Color,
+    textSub: Color,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .softCardShadow(borderRadius = 24.dp, isDark = isDark)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedRectangle(24.dp),
+        color = surfaceColor,
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                HomeSquircleIconBox(
+                    icon = Icons.Rounded.EmojiEvents,
+                    iconColor = heatmapColor,
+                    containerSize = 42.dp,
+                    iconSize = 28.dp,
+                    cornerRadius = 12.dp
+                )
+                Spacer(Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.title_heatmap),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        color = textMain
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.desc_heatmap),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = textSub
+                    )
+                }
+            }
+            Surface(
+                shape = CircleShape,
+                color = dividerColor
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                    contentDescription = null,
+                    tint = textSub,
+                    modifier = Modifier.padding(8.dp).size(20.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 学习资源网格卡片（五十音图、动词活用、AI工坊、AI阅读）
+ */
+@Composable
+private fun HomeSquareResourceItem(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    iconColor: Color,
+    surfaceColor: Color,
+    textMain: Color,
+    textSub: Color,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxHeight()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedRectangle(24.dp),
+        color = surfaceColor,
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .padding(16.dp)
+                .fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                HomeSquircleIconBox(
+                    icon = icon,
+                    iconColor = iconColor,
+                    containerSize = 36.dp,
+                    iconSize = 24.dp,
+                    cornerRadius = 10.dp
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                    contentDescription = null,
+                    tint = textSub.copy(alpha = 0.5f),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = textMain,
+                    maxLines = 1
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = textSub,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 平板竖屏专用的自适应横向5项紧凑资源卡片
+ */
+@Composable
+private fun HomeCompactResourceItem(
+    title: String,
+    icon: ImageVector,
+    iconColor: Color,
+    surfaceColor: Color,
+    textMain: Color,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier
+            .aspectRatio(1f)
+            .softCardShadow(borderRadius = 20.dp, isDark = isDark)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedRectangle(20.dp),
+        color = surfaceColor,
+        shadowElevation = 0.dp
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 4.dp, vertical = 8.dp)
+        ) {
+            HomeSquircleIconBox(
+                icon = icon,
+                iconColor = iconColor,
+                containerSize = 40.dp,
+                iconSize = 24.dp,
+                cornerRadius = 12.dp
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp
+                ),
+                color = textMain,
+                maxLines = 1
+            )
+        }
+    }
 }
 
 /**

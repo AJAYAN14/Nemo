@@ -69,7 +69,8 @@ fun CloudBackupHistoryScreen(
     isFromLogin: Boolean = false,
     onSkipRestore: (() -> Unit)? = null,
     onRestoreSuccess: (() -> Unit)? = null,
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -114,7 +115,8 @@ fun CloudBackupHistoryScreen(
         Box(
             modifier = Modifier
                 .layerBackdrop(backdrop)
-                .fillMaxSize()
+                .fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
         ) {
             // 如果是从登录页面首次进入且词库仍在同步中，展示全屏准备状态
             if (isFromLogin && isDictionaryPreparing && uiState.cloudBackupList.isEmpty()) {
@@ -163,7 +165,9 @@ fun CloudBackupHistoryScreen(
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .widthIn(max = 740.dp)
+                        .fillMaxSize(),
                     contentPadding = if (isFromLogin) {
                         PaddingValues(
                             start = 24.dp,
@@ -176,7 +180,7 @@ fun CloudBackupHistoryScreen(
                             start = 20.dp,
                             end = 20.dp,
                             top = statusBarHeight + 60.dp + 16.dp,
-                            bottom = navBarBottom + 24.dp
+                            bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
                         )
                     },
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -389,6 +393,7 @@ fun CloudBackupHistoryScreen(
                     backgroundColor = Color.Transparent,
                     backdrop = backdrop,
                     backButtonSize = 48.dp,
+                    showBackButton = !isEmbedded,
                     actions = {
                         FrostedLiquidGlassButton(
                             onClick = {

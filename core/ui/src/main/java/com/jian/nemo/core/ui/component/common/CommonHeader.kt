@@ -53,7 +53,8 @@ fun CommonHeader(
     actions: @Composable (RowScope.() -> Unit)? = null,
     backdrop: Backdrop? = null,
     backButtonSize: Dp = 48.dp,
-    chromaticAberration: Boolean = false
+    chromaticAberration: Boolean = false,
+    showBackButton: Boolean = true
 ) {
     Box(
         modifier = Modifier
@@ -64,6 +65,7 @@ fun CommonHeader(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .defaultMinSize(minHeight = backButtonSize + 12.dp)
                     .padding(horizontal = 20.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -73,22 +75,24 @@ fun CommonHeader(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f, fill = false)
                 ) {
-                    FrostedLiquidGlassButton(
-                        onClick = onBack,
-                        backdrop = backdrop,
-                        shape = CircleShape,
-                        hasLens = true,
-                        chromaticAberration = chromaticAberration,
-                        contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
-                        modifier = Modifier.size(backButtonSize)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
-                            contentDescription = stringResource(R.string.core_common_btn_back),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(backButtonSize * (26f / 48f))
-                        )
+                    if (showBackButton) {
+                        FrostedLiquidGlassButton(
+                            onClick = onBack,
+                            backdrop = backdrop,
+                            shape = CircleShape,
+                            hasLens = true,
+                            chromaticAberration = chromaticAberration,
+                            contentPadding = PaddingValues(0.dp),
+                            isInteractive = true,
+                            modifier = Modifier.size(backButtonSize)
+                        ) {
+                            Icon(
+                                painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
+                                contentDescription = stringResource(R.string.core_common_btn_back),
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(backButtonSize * (26f / 48f))
+                            )
+                        }
                     }
 
                     if (centerContent == null) {
@@ -98,7 +102,7 @@ fun CommonHeader(
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(start = 8.dp)
+                            modifier = Modifier.padding(start = if (showBackButton) 8.dp else 4.dp)
                         )
                     }
                 }

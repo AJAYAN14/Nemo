@@ -2,13 +2,20 @@ package com.jian.nemo.feature.settings
 
 import com.jian.nemo.core.designsystem.theme.screenBackground
 
+import android.content.res.Configuration
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
@@ -17,6 +24,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +33,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -51,6 +61,19 @@ import com.jian.nemo.feature.settings.components.*
 import java.text.SimpleDateFormat
 import java.util.*
 
+private enum class SettingsDetailDestination {
+    ACCOUNT,
+    CLOUD_BACKUP_HISTORY,
+    THEME,
+    ADVANCED_LEARNING,
+    AI_SETTINGS,
+    TTS_SETTINGS,
+    STORAGE_MANAGEMENT,
+    LIQUID_LAB,
+    CORNER_LAB,
+    ABOUT
+}
+
 /**
  * 设置界面 (V2 Clean & Visual)
  *
@@ -70,6 +93,7 @@ fun SettingsScreen(
     onNavigateToStorageManagement: () -> Unit,
     onNavigateToAbout: () -> Unit,
     onCheckUpdate: () -> Unit,
+    accountDetailContent: (@Composable () -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -220,363 +244,503 @@ fun SettingsScreen(
         AboutLogoCache.preload(appContext, targetLogoPx)
     }
 
+    val screenWidthDp = configuration.screenWidthDp.dp
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isTablet = screenWidthDp >= 600.dp
+    val isSplitLayout = isTablet && isLandscape
+    var selectedDetail by rememberSaveable { mutableStateOf<SettingsDetailDestination?>(null) }
+
+    val navigateOrSelect: (SettingsDetailDestination, () -> Unit) -> Unit = { destination, fallback ->
+        if (isSplitLayout) {
+            selectedDetail = destination
+        } else {
+            fallback()
+        }
+    }
+
+    val openAccountOrLogin = {
+        if (isSplitLayout && isLoggedIn && accountDetailContent != null) {
+            selectedDetail = SettingsDetailDestination.ACCOUNT
+        } else {
+            onNavigateToLogin()
+        }
+    }
+
+    val listContent: LazyListScope.() -> Unit = {
+        // 大标题
+        item {
+            ImmersiveSettingsHeader(title = stringResource(R.string.settings_title_screen))
+        }
+
+        // 账号与同步
+        item {
+            SettingsSectionTitle(stringResource(R.string.settings_section_title_account), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
+            PremiumCard {
+                if (isLoggedIn && currentUser != null) {
+                    UserProfileRow(
+                        username = currentUser.username,
+                        email = currentUser.email,
+                        avatarPath = avatarPath,
+                        isSelected = isSplitLayout && selectedDetail == SettingsDetailDestination.ACCOUNT,
+                        onClick = openAccountOrLogin
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 74.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                        thickness = 0.5.dp
+                    )
+                } else {
+                    SquircleSettingItem(
+                        icon = Icons.Rounded.Person,
+                        iconColor = SystemColors.Blue,
+                        title = stringResource(R.string.settings_item_title_login),
+                        subtitle = stringResource(R.string.settings_item_subtitle_login),
+                        onClick = onNavigateToLogin,
+                        showDivider = true
+                    )
+                }
+
+                SquircleSettingItem(
+                    icon = Icons.Rounded.CloudUpload,
+                    iconColor = SystemColors.Cyan,
+                    title = stringResource(R.string.settings_item_title_backup),
+                    subtitle = stringResource(R.string.settings_item_subtitle_backup),
+                    onClick = { viewModel.onEvent(SettingsEvent.BackupToCloud) },
+                    showDivider = true
+                )
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.CLOUD_BACKUP_HISTORY) {
+                    SquircleSettingItem(
+                        icon = Icons.Rounded.History,
+                        iconColor = SystemColors.Indigo,
+                        title = stringResource(R.string.settings_item_title_backup_history),
+                        subtitle = stringResource(R.string.settings_item_subtitle_backup_history),
+                        onClick = { navigateOrSelect(SettingsDetailDestination.CLOUD_BACKUP_HISTORY, onNavigateToCloudBackupHistory) },
+                        showDivider = false
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // 外观
+        item {
+            SettingsSectionTitle(stringResource(R.string.settings_section_title_appearance), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
+            PremiumCard {
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.THEME) {
+                    SquircleSettingItem(
+                        icon = Icons.Rounded.Palette,
+                        iconColor = SystemColors.Purple,
+                        title = stringResource(R.string.settings_theme_title_screen),
+                        subtitle = when (uiState.darkMode) {
+                            DarkModeOption.LIGHT -> stringResource(R.string.settings_theme_label_light)
+                            DarkModeOption.DARK -> stringResource(R.string.settings_theme_label_dark)
+                            DarkModeOption.AUTO -> stringResource(R.string.settings_theme_label_auto)
+                        },
+                        onClick = { navigateOrSelect(SettingsDetailDestination.THEME, onNavigateToThemeSettings) },
+                        showDivider = false
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // 学习
+        item {
+            SettingsSectionTitle(stringResource(R.string.settings_section_title_learning), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
+            PremiumCard {
+                SquircleSettingItem(
+                    icon = Icons.Rounded.TrackChanges,
+                    iconColor = SystemColors.Orange,
+                    title = stringResource(R.string.settings_item_title_daily_word_goal),
+                    subtitle = stringResource(R.string.settings_item_subtitle_daily_word_goal),
+                    onClickWithBounds = { bounds ->
+                        activeMenuType = "dailyGoal"
+                        popupMenuState = NemoPopupMenuState(
+                            isVisible = true,
+                            anchorBounds = bounds
+                        )
+                    },
+                    showDivider = true,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.settings_format_count_piece, uiState.dailyGoal),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 15.sp
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                )
+
+                SquircleSettingItem(
+                    icon = Icons.AutoMirrored.Rounded.MenuBook,
+                    iconColor = SystemColors.Green,
+                    title = stringResource(R.string.settings_item_title_daily_grammar_goal),
+                    subtitle = stringResource(R.string.settings_item_subtitle_daily_grammar_goal),
+                    onClickWithBounds = { bounds ->
+                        activeMenuType = "grammarGoal"
+                        popupMenuState = NemoPopupMenuState(
+                            isVisible = true,
+                            anchorBounds = bounds
+                        )
+                    },
+                    showDivider = true,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = stringResource(R.string.settings_format_count_item, uiState.grammarDailyGoal),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 15.sp
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                )
+
+                SquircleSettingItem(
+                    icon = Icons.Rounded.Timer,
+                    iconColor = SystemColors.Mint,
+                    title = stringResource(R.string.settings_item_title_day_reset),
+                    subtitle = stringResource(R.string.settings_item_subtitle_day_reset),
+                    onClickWithBounds = { bounds ->
+                        activeMenuType = "resetHour"
+                        popupMenuState = NemoPopupMenuState(
+                            isVisible = true,
+                            anchorBounds = bounds
+                        )
+                    },
+                    showDivider = true,
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "${uiState.learningDayResetHour}:00",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 15.sp
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                )
+
+                SquircleSettingItem(
+                    icon = Icons.Rounded.Shuffle,
+                    iconColor = SystemColors.Teal,
+                    title = stringResource(R.string.settings_item_title_random_extract),
+                    subtitle = if (uiState.isRandomNewContentEnabled) stringResource(R.string.settings_item_subtitle_random_extract_on) else stringResource(R.string.settings_item_subtitle_random_extract_off),
+                    onClick = { showRandomNewContentConfirmDialog = true },
+                    showDivider = true,
+                    trailing = {
+                        LiquidToggle(
+                            checked = uiState.isRandomNewContentEnabled,
+                            onCheckedChange = { next ->
+                                if (next != uiState.isRandomNewContentEnabled) {
+                                    showRandomNewContentConfirmDialog = true
+                                }
+                            },
+                            accentColor = MaterialTheme.colorScheme.primary,
+                            resetSignal = randomNewContentResetSignal
+                        )
+                    }
+                )
+
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.ADVANCED_LEARNING) {
+                    SquircleSettingItem(
+                        icon = Icons.Rounded.Memory,
+                        iconColor = SystemColors.Purple,
+                        title = stringResource(R.string.settings_item_title_algorithm),
+                        subtitle = stringResource(R.string.settings_item_subtitle_algorithm),
+                        onClick = { navigateOrSelect(SettingsDetailDestination.ADVANCED_LEARNING, onNavigateToAdvancedLearning) },
+                        showDivider = true,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    )
+                }
+
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.AI_SETTINGS) {
+                    SquircleSettingItem(
+                        icon = Icons.Rounded.SmartToy,
+                        iconColor = SystemColors.Blue,
+                        title = stringResource(R.string.settings_item_title_ai_workshop),
+                        subtitle = stringResource(R.string.settings_item_subtitle_ai_workshop),
+                        onClick = { navigateOrSelect(SettingsDetailDestination.AI_SETTINGS, onNavigateToAiSettings) },
+                        showDivider = false,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // 语音
+        item {
+            SettingsSectionTitle(stringResource(R.string.settings_section_title_voice), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
+            PremiumCard {
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.TTS_SETTINGS) {
+                    SquircleSettingItem(
+                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                        iconColor = SystemColors.Pink,
+                        title = stringResource(R.string.settings_item_title_tts),
+                        subtitle = stringResource(R.string.settings_item_subtitle_tts),
+                        onClick = { navigateOrSelect(SettingsDetailDestination.TTS_SETTINGS, onNavigateToTtsSettings) },
+                        showDivider = false
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // 数据
+        item {
+            SettingsSectionTitle(stringResource(R.string.settings_section_title_data), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
+            PremiumCard {
+                SquircleSettingItem(
+                    icon = Icons.Rounded.FileDownload,
+                    iconColor = SystemColors.Green,
+                    title = stringResource(R.string.settings_item_title_export),
+                    subtitle = stringResource(R.string.settings_item_subtitle_export),
+                    onClick = {
+                        viewModel.onEvent(SettingsEvent.RequestExport)
+                    },
+                    showDivider = true
+                )
+                SquircleSettingItem(
+                    icon = Icons.Rounded.FileUpload,
+                    iconColor = SystemColors.Orange,
+                    title = stringResource(R.string.settings_item_title_import),
+                    subtitle = stringResource(R.string.settings_item_subtitle_import),
+                    onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) },
+                    showDivider = true
+                )
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.STORAGE_MANAGEMENT) {
+                    SquircleSettingItem(
+                        icon = Icons.Rounded.Storage,
+                        iconColor = SystemColors.Cyan,
+                        title = stringResource(R.string.settings_item_title_storage),
+                        subtitle = stringResource(R.string.settings_item_subtitle_storage),
+                        onClick = { navigateOrSelect(SettingsDetailDestination.STORAGE_MANAGEMENT, onNavigateToStorageManagement) },
+                        showDivider = true
+                    )
+                }
+
+                SquircleSettingItem(
+                    icon = Icons.Rounded.Delete,
+                    iconColor = SystemColors.Red,
+                    title = stringResource(R.string.settings_item_title_reset),
+                    subtitle = stringResource(R.string.settings_item_subtitle_reset),
+                    onClick = {
+                        isResetting = false
+                        showConfirmDialog = true
+                    },
+                    showDivider = false
+                )
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+
+        // 实验室
+        val isLabAccessible = currentUser?.email?.equals("a.jian0629@gmail.com", ignoreCase = true) == true
+        if (isLabAccessible) {
+            item {
+                SettingsSectionTitle(stringResource(R.string.settings_section_title_lab), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
+                PremiumCard {
+                    SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.LIQUID_LAB) {
+                        SquircleSettingItem(
+                            icon = Icons.Rounded.Science,
+                            iconColor = SystemColors.Cyan,
+                            title = stringResource(R.string.settings_item_title_liquid_lab),
+                            subtitle = stringResource(R.string.settings_item_subtitle_liquid_lab),
+                            onClick = { navigateOrSelect(SettingsDetailDestination.LIQUID_LAB, onNavigateToLiquidLab) },
+                            showDivider = true
+                        )
+                    }
+                    SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.CORNER_LAB) {
+                        SquircleSettingItem(
+                            icon = Icons.Rounded.Category,
+                            iconColor = SystemColors.Indigo,
+                            title = stringResource(R.string.settings_item_title_corner_lab),
+                            subtitle = stringResource(R.string.settings_item_subtitle_corner_lab),
+                            onClick = { navigateOrSelect(SettingsDetailDestination.CORNER_LAB, onNavigateToCornerLab) },
+                            showDivider = false
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(24.dp))
+            }
+        }
+
+        // 关于
+        item {
+            SettingsSectionTitle(stringResource(R.string.settings_section_title_about), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
+            PremiumCard {
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.ABOUT) {
+                    SquircleSettingItem(
+                        icon = Icons.Rounded.Info,
+                        iconColor = SystemColors.Gray,
+                        title = stringResource(R.string.settings_about_title_screen),
+                        subtitle = stringResource(R.string.settings_format_about_subtitle, uiState.appVersion),
+                        onClick = { navigateOrSelect(SettingsDetailDestination.ABOUT, onNavigateToAbout) },
+                        showDivider = false,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+
     CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(backdrop),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = statusBarHeight + 16.dp,
-                    bottom = navigationBarHeight + 104.dp
-                )
-            ) {
-                // 大标题
-                item {
-                    ImmersiveSettingsHeader(title = stringResource(R.string.settings_title_screen))
-                }
-
-                // 账号与同步
-                item {
-                    SettingsSectionTitle(stringResource(R.string.settings_section_title_account), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-                    PremiumCard {
-                        if (isLoggedIn && currentUser != null) {
-                            // 用户信息 (Custom Squircle Implementation for Avatar)
-                            UserProfileRow(
-                                username = currentUser.username,
-                                email = currentUser.email,
-                                avatarPath = avatarPath,
-                                onClick = onNavigateToLogin
-                            )
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 74.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
-                                thickness = 0.5.dp
-                            )
-                        } else {
-                            // 未登录
-                            SquircleSettingItem(
-                                icon = Icons.Rounded.Person,
-                                iconColor = SystemColors.Blue,
-                                title = stringResource(R.string.settings_item_title_login),
-                                subtitle = stringResource(R.string.settings_item_subtitle_login),
-                                onClick = onNavigateToLogin,
-                                showDivider = true
-                            )
+            if (isSplitLayout) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .width(412.dp)
+                            .fillMaxHeight()
+                            .layerBackdrop(backdrop),
+                        contentPadding = PaddingValues(
+                            start = 20.dp,
+                            end = 16.dp,
+                            top = statusBarHeight + 16.dp,
+                            bottom = navigationBarHeight + 104.dp
+                        ),
+                        content = listContent
+                    )
+                    VerticalDivider(
+                        modifier = Modifier.fillMaxHeight(),
+                        thickness = 1.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                    ) {
+                        AnimatedContent(
+                            targetState = selectedDetail,
+                            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(140)) },
+                            label = "settingsSplitDetail"
+                        ) { detail ->
+                            when (detail) {
+                                null -> SettingsSplitEmptyState(
+                                    bottomPadding = navigationBarHeight + 104.dp
+                                )
+                                SettingsDetailDestination.ACCOUNT -> {
+                                    if (isLoggedIn && accountDetailContent != null) {
+                                        accountDetailContent()
+                                    } else {
+                                        ThemeSettingsScreen(
+                                            onBack = {},
+                                            viewModel = viewModel,
+                                            isEmbedded = true
+                                        )
+                                    }
+                                }
+                                SettingsDetailDestination.CLOUD_BACKUP_HISTORY -> CloudBackupHistoryScreen(
+                                    onNavigateBack = {},
+                                    viewModel = viewModel,
+                                    isEmbedded = true
+                                )
+                                SettingsDetailDestination.THEME -> ThemeSettingsScreen(
+                                    onBack = {},
+                                    viewModel = viewModel,
+                                    isEmbedded = true
+                                )
+                                SettingsDetailDestination.ADVANCED_LEARNING -> AdvancedLearningSettingsScreen(
+                                    onNavigateBack = {},
+                                    viewModel = viewModel,
+                                    isEmbedded = true
+                                )
+                                SettingsDetailDestination.AI_SETTINGS -> AISettingsScreen(
+                                    onNavigateBack = {},
+                                    isEmbedded = true
+                                )
+                                SettingsDetailDestination.TTS_SETTINGS -> TtsSettingsScreen(
+                                    onNavigateBack = {},
+                                    viewModel = viewModel,
+                                    isEmbedded = true
+                                )
+                                SettingsDetailDestination.STORAGE_MANAGEMENT -> StorageManagementScreen(
+                                    onNavigateBack = {},
+                                    isEmbedded = true
+                                )
+                                SettingsDetailDestination.LIQUID_LAB -> LiquidGlassLabScreen(
+                                    onNavigateBack = {},
+                                    isEmbedded = true
+                                )
+                                SettingsDetailDestination.CORNER_LAB -> CornerLabScreen(
+                                    onNavigateBack = {},
+                                    isEmbedded = true
+                                )
+                                SettingsDetailDestination.ABOUT -> AboutScreen(
+                                    onNavigateBack = {},
+                                    onCheckUpdate = onCheckUpdate,
+                                    isEmbedded = true
+                                )
+                            }
                         }
-
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.CloudUpload,
-                            iconColor = SystemColors.Cyan,
-                            title = stringResource(R.string.settings_item_title_backup),
-                            subtitle = stringResource(R.string.settings_item_subtitle_backup),
-                            onClick = { viewModel.onEvent(SettingsEvent.BackupToCloud) },
-                            showDivider = true
-                        )
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.History,
-                            iconColor = SystemColors.Indigo,
-                            title = stringResource(R.string.settings_item_title_backup_history),
-                            subtitle = stringResource(R.string.settings_item_subtitle_backup_history),
-                            onClick = onNavigateToCloudBackupHistory,
-                            showDivider = false
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                // 外观
-                item {
-                    SettingsSectionTitle(stringResource(R.string.settings_section_title_appearance), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-                    PremiumCard {
-                        // 主题外观
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Palette,
-                            iconColor = SystemColors.Purple,
-                            title = stringResource(R.string.settings_theme_title_screen),
-                            subtitle = when (uiState.darkMode) {
-                                DarkModeOption.LIGHT -> stringResource(R.string.settings_theme_label_light)
-                                DarkModeOption.DARK -> stringResource(R.string.settings_theme_label_dark)
-                                DarkModeOption.AUTO -> stringResource(R.string.settings_theme_label_auto)
-                            },
-                            onClick = onNavigateToThemeSettings,
-                            showDivider = false
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                // 学习
-                item {
-                    SettingsSectionTitle(stringResource(R.string.settings_section_title_learning), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-                    PremiumCard {
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.TrackChanges,
-                            iconColor = SystemColors.Orange,
-                            title = stringResource(R.string.settings_item_title_daily_word_goal),
-                            subtitle = stringResource(R.string.settings_item_subtitle_daily_word_goal),
-                            onClickWithBounds = { bounds ->
-                                activeMenuType = "dailyGoal"
-                                popupMenuState = NemoPopupMenuState(
-                                    isVisible = true,
-                                    anchorBounds = bounds
-                                )
-                            },
-                            showDivider = true,
-                            trailing = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = stringResource(R.string.settings_format_count_piece, uiState.dailyGoal),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 15.sp
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        )
-
-                        SquircleSettingItem(
-                            icon = Icons.AutoMirrored.Rounded.MenuBook,
-                            iconColor = SystemColors.Green,
-                            title = stringResource(R.string.settings_item_title_daily_grammar_goal),
-                            subtitle = stringResource(R.string.settings_item_subtitle_daily_grammar_goal),
-                            onClickWithBounds = { bounds ->
-                                activeMenuType = "grammarGoal"
-                                popupMenuState = NemoPopupMenuState(
-                                    isVisible = true,
-                                    anchorBounds = bounds
-                                )
-                            },
-                            showDivider = true,
-                            trailing = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = stringResource(R.string.settings_format_count_item, uiState.grammarDailyGoal),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 15.sp
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        )
-
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Timer,
-                            iconColor = SystemColors.Mint,
-                            title = stringResource(R.string.settings_item_title_day_reset),
-                            subtitle = stringResource(R.string.settings_item_subtitle_day_reset),
-                            onClickWithBounds = { bounds ->
-                                activeMenuType = "resetHour"
-                                popupMenuState = NemoPopupMenuState(
-                                    isVisible = true,
-                                    anchorBounds = bounds
-                                )
-                            },
-                            showDivider = true,
-                            trailing = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "${uiState.learningDayResetHour}:00",
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        fontSize = 15.sp
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                            }
-                        )
-
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Shuffle,
-                            iconColor = SystemColors.Teal,
-                            title = stringResource(R.string.settings_item_title_random_extract),
-                            subtitle = if (uiState.isRandomNewContentEnabled) stringResource(R.string.settings_item_subtitle_random_extract_on) else stringResource(R.string.settings_item_subtitle_random_extract_off),
-                            onClick = { showRandomNewContentConfirmDialog = true },
-                            showDivider = true,
-                            trailing = {
-                                LiquidToggle(
-                                    checked = uiState.isRandomNewContentEnabled,
-                                    onCheckedChange = { next ->
-                                        if (next != uiState.isRandomNewContentEnabled) {
-                                            showRandomNewContentConfirmDialog = true
-                                        }
-                                    },
-                                    accentColor = MaterialTheme.colorScheme.primary,
-                                    resetSignal = randomNewContentResetSignal
-                                )
-                            }
-                        )
-
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Memory,
-                            iconColor = SystemColors.Purple,
-                            title = stringResource(R.string.settings_item_title_algorithm),
-                            subtitle = stringResource(R.string.settings_item_subtitle_algorithm),
-                            onClick = onNavigateToAdvancedLearning,
-                            showDivider = true,
-                            trailing = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        )
-
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.SmartToy,
-                            iconColor = SystemColors.Blue,
-                            title = stringResource(R.string.settings_item_title_ai_workshop),
-                            subtitle = stringResource(R.string.settings_item_subtitle_ai_workshop),
-                            onClick = onNavigateToAiSettings,
-                            showDivider = false,
-                            trailing = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                // 语音
-                item {
-                    SettingsSectionTitle(stringResource(R.string.settings_section_title_voice), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-                    PremiumCard {
-                        SquircleSettingItem(
-                            icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                            iconColor = SystemColors.Pink,
-                            title = stringResource(R.string.settings_item_title_tts),
-                            subtitle = stringResource(R.string.settings_item_subtitle_tts),
-                            onClick = onNavigateToTtsSettings,
-                            showDivider = false
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                // 数据
-                item {
-                    SettingsSectionTitle(stringResource(R.string.settings_section_title_data), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-                    PremiumCard {
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.FileDownload,
-                            iconColor = SystemColors.Green,
-                            title = stringResource(R.string.settings_item_title_export),
-                            subtitle = stringResource(R.string.settings_item_subtitle_export),
-                            onClick = {
-                                viewModel.onEvent(SettingsEvent.RequestExport)
-                            },
-                            showDivider = true
-                        )
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.FileUpload,
-                            iconColor = SystemColors.Orange,
-                            title = stringResource(R.string.settings_item_title_import),
-                            subtitle = stringResource(R.string.settings_item_subtitle_import),
-                            onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) },
-                            showDivider = true
-                        )
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Storage,
-                            iconColor = SystemColors.Cyan,
-                            title = stringResource(R.string.settings_item_title_storage),
-                            subtitle = stringResource(R.string.settings_item_subtitle_storage),
-                            onClick = onNavigateToStorageManagement,
-                            showDivider = true
-                        )
-
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Delete,
-                            iconColor = SystemColors.Red,
-                            title = stringResource(R.string.settings_item_title_reset),
-                            subtitle = stringResource(R.string.settings_item_subtitle_reset),
-                            onClick = {
-                                isResetting = false
-                                showConfirmDialog = true
-                            },
-                            showDivider = false
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-                }
-
-                // 实验室
-                val isLabAccessible = currentUser?.email?.equals("a.jian0629@gmail.com", ignoreCase = true) == true
-                if (isLabAccessible) {
-                    item {
-                        SettingsSectionTitle(stringResource(R.string.settings_section_title_lab), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-                        PremiumCard {
-                            SquircleSettingItem(
-                                icon = Icons.Rounded.Science,
-                                iconColor = SystemColors.Cyan,
-                                title = stringResource(R.string.settings_item_title_liquid_lab),
-                                subtitle = stringResource(R.string.settings_item_subtitle_liquid_lab),
-                                onClick = onNavigateToLiquidLab,
-                                showDivider = true
-                            )
-                            SquircleSettingItem(
-                                icon = Icons.Rounded.Category,
-                                iconColor = SystemColors.Indigo,
-                                title = stringResource(R.string.settings_item_title_corner_lab),
-                                subtitle = stringResource(R.string.settings_item_subtitle_corner_lab),
-                                onClick = onNavigateToCornerLab,
-                                showDivider = false
-                            )
-                        }
-                        Spacer(modifier = Modifier.height(24.dp))
                     }
                 }
-
-                // 关于
-                item {
-                    SettingsSectionTitle(stringResource(R.string.settings_section_title_about), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-                    PremiumCard {
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Info,
-                            iconColor = SystemColors.Gray,
-                            title = stringResource(R.string.settings_about_title_screen),
-                            subtitle = stringResource(R.string.settings_format_about_subtitle, uiState.appVersion),
-                            onClick = onNavigateToAbout,
-                            showDivider = false,
-                            trailing = {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        )
-                    }
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .layerBackdrop(backdrop),
+                    contentAlignment = Alignment.TopCenter
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .then(if (isTablet) Modifier.widthIn(max = 728.dp) else Modifier)
+                            .fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = if (isTablet) 24.dp else 16.dp,
+                            end = if (isTablet) 24.dp else 16.dp,
+                            top = statusBarHeight + 16.dp,
+                            bottom = navigationBarHeight + 104.dp
+                        ),
+                        content = listContent
+                    )
                 }
             }
 
@@ -684,6 +848,25 @@ fun SettingsScreen(
     }
 }
 
+@Composable
+private fun SplitSelectableWrapper(
+    selected: Boolean,
+    content: @Composable () -> Unit
+) {
+    val bgColor = if (selected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+    } else {
+        Color.Transparent
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(bgColor)
+    ) {
+        content()
+    }
+}
+
 /**
  * 自定义 User Profile Row (模仿 SquircleSettingItem 但带头像)
  */
@@ -692,11 +875,16 @@ private fun UserProfileRow(
     username: String,
     email: String?,
     avatarPath: String?,
+    isSelected: Boolean = false,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(
+                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+                else Color.Transparent
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -734,6 +922,52 @@ private fun UserProfileRow(
             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
             modifier = Modifier.size(14.dp)
         )
+    }
+}
+
+@Composable
+private fun SettingsSplitEmptyState(
+    bottomPadding: Dp
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 32.dp)
+            .padding(bottom = bottomPadding),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.widthIn(max = 360.dp)
+        ) {
+            Surface(
+                shape = RoundedRectangle(28.dp),
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                modifier = Modifier.size(100.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(52.dp)
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.settings_split_empty_title),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = stringResource(R.string.settings_split_empty_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

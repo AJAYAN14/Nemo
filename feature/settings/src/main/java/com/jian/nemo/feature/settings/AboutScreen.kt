@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -291,7 +292,8 @@ private fun parade(): List<Party> {
 fun AboutScreen(
     onNavigateBack: () -> Unit,
     onCheckUpdate: () -> Unit,
-    viewModel: AboutViewModel = hiltViewModel()
+    viewModel: AboutViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -432,7 +434,8 @@ fun AboutScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
+                    .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled),
+                contentAlignment = Alignment.TopCenter
             ) {
                 Box(
                     modifier = Modifier
@@ -440,18 +443,25 @@ fun AboutScreen(
                         .background(backgroundColor)
                 )
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .widthIn(max = 732.dp)
+                        .fillMaxSize(),
                     contentPadding = PaddingValues(
                         top = statusBarTop + 60.dp + 8.dp,
-                        bottom = navBarBottom + 40.dp
+                        bottom = navBarBottom + if (isEmbedded) 104.dp else 40.dp
                     )
                 ) {
                     item {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                                .aspectRatio(3f / 4f)
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .widthIn(max = 460.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .aspectRatio(3f / 4f)
                                 .softCardShadow(borderRadius = 24.dp, isDark = isDark)
                                 .tiltOnPress(
                                     maxTilt = 12f,
@@ -467,6 +477,7 @@ fun AboutScreen(
                                 logoState = logoState,
                                 paperTextureCache = paperTextureCache
                             )
+                        }
                         }
                         Spacer(modifier = Modifier.height(16.dp))
                     }
@@ -772,7 +783,8 @@ fun AboutScreen(
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
                     backdrop = activeBackdrop,
-                    backButtonSize = 48.dp
+                    backButtonSize = 48.dp,
+                    showBackButton = !isEmbedded
                 )
             }
 

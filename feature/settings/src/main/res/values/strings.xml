@@ -497,4 +497,8 @@
     <string name="settings_adv_ladder_relearn_title">重学阶梯 (分)</string>
     <string name="settings_adv_memory_algo_title">记忆算法调校</string>
     <string name="settings_adv_btn_restore_defaults">恢复默认</string>
+
+    <!-- 平板分屏右侧空状态文案 -->
+    <string name="settings_split_empty_title">选择设置项</string>
+    <string name="settings_split_empty_desc">从左侧列表选择任意功能以查看或调整详细配置</string>
 </resources>

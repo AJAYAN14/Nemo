@@ -224,7 +224,7 @@ fun NemoBottomBar(
                 modifier = modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 24.dp),
-                contentAlignment = Alignment.CenterStart
+                contentAlignment = Alignment.Center
             ) {
                 LiquidBottomTabs(
                     selectedTabIndex = { activeTabIndex },
@@ -237,6 +237,9 @@ fun NemoBottomBar(
                     },
                     backdrop = backdrop,
                     tabsCount = tabsCount,
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth(),
                     enableBackdrop = enableBackdrop,
                     accentColor = themePrimary,
                     isDarkTheme = isDarkTheme,
@@ -287,11 +290,12 @@ fun NemoBottomBar(
                 modifier = modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 24.dp),
-                contentAlignment = Alignment.CenterStart
+                contentAlignment = Alignment.Center
             ) {
             // 外壳层：提供阴影和整体变换，不裁剪内容
             Box(
                 modifier = Modifier
+                    .widthIn(max = 420.dp)
                     .shadow(
                         elevation = 16.dp,
                         shape = Capsule(),
@@ -670,4 +674,175 @@ enum class BottomNavItem(
         titleRes = R.string.core_bottombar_tab_settings,
         icon = Icons.Rounded.AccountCircle
     )
+}
+
+/**
+ * 平板横屏左侧垂直悬浮液态玻璃胶囊导航栏
+ */
+@Composable
+fun NemoNavigationRail(
+    currentRoute: String?,
+    onNavigate: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    user: User? = null
+) {
+    if (!visible) return
+
+    val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5
+    val themePrimary = MaterialTheme.colorScheme.primary
+    val view = LocalView.current
+
+    val containerColor = if (isDarkTheme)
+        NemoBottomBarContainerDark.copy(alpha = 0.72f)
+    else
+        MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+
+    val borderColor = if (isDarkTheme)
+        Color.White.copy(alpha = 0.14f)
+    else
+        Color.Black.copy(alpha = 0.08f)
+
+    val selectedIndex = remember(currentRoute) {
+        BottomNavItem.entries.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
+    }
+
+    val offsetIndex = remember { Animatable(selectedIndex.toFloat()) }
+
+    LaunchedEffect(selectedIndex) {
+        offsetIndex.animateTo(
+            targetValue = selectedIndex.toFloat(),
+            animationSpec = spring(dampingRatio = 0.75f, stiffness = 380f)
+        )
+    }
+
+    @Suppress("NewApi")
+    val vibrancyEffect = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val cm = android.graphics.ColorMatrix()
+            cm.setSaturation(1.6f)
+            android.graphics.RenderEffect.createColorFilterEffect(
+                android.graphics.ColorMatrixColorFilter(cm)
+            ).asComposeRenderEffect()
+        } else null
+    }
+
+    val tabItemHeight = 56.dp
+    val railVerticalPadding = 10.dp
+    val railHorizontalPadding = 5.dp
+    val railWidth = 68.dp
+    val pillWidth = 58.dp
+
+    Box(
+        modifier = modifier.fillMaxHeight(),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .shadow(
+                    elevation = 20.dp,
+                    shape = Capsule(),
+                    clip = false,
+                    spotColor = Color.Black.copy(alpha = 0.16f),
+                    ambientColor = Color.Black.copy(alpha = 0.08f)
+                )
+                .width(railWidth)
+                .wrapContentHeight()
+        ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { renderEffect = vibrancyEffect }
+                    .background(containerColor, Capsule())
+                    .border(1.dp, borderColor, Capsule())
+            )
+
+            Box(
+                modifier = Modifier
+                    .padding(
+                        top = railVerticalPadding,
+                        start = railHorizontalPadding,
+                        end = railHorizontalPadding
+                    )
+                    .width(pillWidth)
+                    .height(tabItemHeight)
+                    .graphicsLayer {
+                        translationY = offsetIndex.value * tabItemHeight.toPx()
+                    }
+                    .clip(Capsule())
+                    .background(themePrimary)
+            )
+
+            Column(
+                modifier = Modifier
+                    .padding(vertical = railVerticalPadding, horizontal = railHorizontalPadding),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                BottomNavItem.entries.forEachIndexed { index, item ->
+                    val distance = abs(offsetIndex.value - index)
+                    val activeFraction = (1f - distance).coerceIn(0f, 1f)
+                    val tabTitle = stringResource(item.titleRes)
+
+                    val inactiveColor = if (isDarkTheme)
+                        Color.White.copy(alpha = 0.70f)
+                    else
+                        Color.Black.copy(alpha = 0.65f)
+
+                    val contentColor = androidx.compose.ui.graphics.lerp(
+                        inactiveColor,
+                        MaterialTheme.colorScheme.onPrimary,
+                        activeFraction
+                    )
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(tabItemHeight)
+                            .clip(Capsule())
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                    onNavigate(item.route)
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (item == BottomNavItem.SETTINGS && user != null) {
+                                AvatarImage(
+                                    username = user.username,
+                                    avatarPath = user.avatarUrl,
+                                    size = 22.dp,
+                                    borderWidth = 1.5.dp * activeFraction,
+                                    borderColor = Color.White.copy(alpha = 0.9f * activeFraction)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = item.icon,
+                                    contentDescription = tabTitle,
+                                    tint = contentColor,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Text(
+                                text = tabTitle,
+                                color = contentColor,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (activeFraction > 0.5f) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp
+                                ),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

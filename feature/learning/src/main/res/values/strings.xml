@@ -22,6 +22,7 @@
     <string name="app_subtitle">日语学习伴侣</string>
     <string name="greeting_home">你好，Nemo</string>
     <string name="title_learning_resources">学习资源</string>
+    <string name="title_today_learning">今日学习</string>
     <string name="title_heatmap">热力图</string>
     <string name="desc_heatmap">查看学习成就与活跃记录</string>
     <string name="menu_word_book_title">单词本</string>

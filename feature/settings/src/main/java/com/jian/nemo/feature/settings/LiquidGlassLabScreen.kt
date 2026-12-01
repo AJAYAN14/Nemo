@@ -71,7 +71,8 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun LiquidGlassLabScreen(
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    isEmbedded: Boolean = false
 ) {
     val backdrop = rememberLayerBackdrop()
 
@@ -102,7 +103,8 @@ fun LiquidGlassLabScreen(
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
-                backButtonSize = 48.dp
+                backButtonSize = 48.dp,
+                showBackButton = !isEmbedded
             )
 
             Box(

@@ -25,8 +25,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -54,45 +57,22 @@ private const val PRESS_SCALE = 0.97f
 fun AccountManagementScreen(
     onNavigateBack: () -> Unit,
     onLogoutSuccess: () -> Unit,
-    viewModel: AuthViewModel = hiltViewModel()
+    viewModel: AuthViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
-    val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
-
     val useDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
     val avatarPath = uiState.avatarPath
 
-    LaunchedEffect(uiState.error) {
-        uiState.error?.let { error ->
-            Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
-            viewModel.clearError()
-        }
-    }
-    LaunchedEffect(uiState.avatarError) {
-        uiState.avatarError?.let { failure ->
-            Toast.makeText(context, failure.toUserMessage(context), Toast.LENGTH_LONG).show()
-            viewModel.clearAvatarError()
-        }
-    }
-    LaunchedEffect(uiState.successMessage) {
-        uiState.successMessage?.let { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-            viewModel.clearSuccessMessage()
-        }
-    }
-
-    LaunchedEffect(uiState.isLoggedIn, uiState.isLoading, uiState.isAuthChecked) {
-        if (uiState.isAuthChecked && !uiState.isLoggedIn && !uiState.isLoading) {
-            onLogoutSuccess()
-        }
-    }
+    AccountManagementEffects(
+        uiState = uiState,
+        viewModel = viewModel,
+        onLogoutSuccess = onLogoutSuccess
+    )
 
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val cardBg = MaterialTheme.colorScheme.surface
-
     val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -110,102 +90,33 @@ fun AccountManagementScreen(
                     .verticalScroll(scrollState)
                     .padding(
                         top = statusBarTop + 60.dp + 16.dp,
-                        bottom = navBarBottom + 24.dp
-                    )
+                        bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
+                    ),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                ProfileHeaderSection(
-                    uiState = uiState,
-                    avatarPath = avatarPath,
-                    onEditAvatar = { viewModel.showDialog(UserDialogType.UPDATE_AVATAR) }
-                )
-
-                Spacer(modifier = Modifier.height(24.dp))
-
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
+                        .widthIn(max = 700.dp)
                 ) {
-                    // Group 1: Profile Settings
-                    PremiumSettingsGroup(
-                        title = stringResource(R.string.user_account_title_profile_section),
-                        cardBg = cardBg
-                    ) {
-                        PremiumSettingsItem(
-                            icon = Icons.Rounded.Badge,
-                            iconTint = if (useDarkTheme) SystemColors.BlueDark else SystemColors.Blue,
-                            title = stringResource(R.string.user_account_btn_change_username),
-                            onClick = { viewModel.showDialog(UserDialogType.UPDATE_USERNAME) }
-                        )
-                        if (uiState.user?.isOnlyGoogleIdentity != true) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(start = 74.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
-                                thickness = 0.5.dp
-                            )
-                            PremiumSettingsItem(
-                                icon = Icons.Rounded.Mail,
-                                iconTint = if (useDarkTheme) SystemColors.GreenDark else SystemColors.Green,
-                                title = stringResource(R.string.user_account_btn_change_email),
-                                onClick = { viewModel.showDialog(UserDialogType.UPDATE_EMAIL) }
-                            )
-                        }
-                    }
+                    ProfileHeaderSection(
+                        uiState = uiState,
+                        avatarPath = avatarPath,
+                        onEditAvatar = { viewModel.showDialog(UserDialogType.UPDATE_AVATAR) }
+                    )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                    // Group 2: Security Settings
-                    PremiumSettingsGroup(
-                        title = stringResource(R.string.user_account_title_security_section),
-                        cardBg = cardBg
-                    ) {
-                        PremiumSettingsItem(
-                            icon = Icons.Rounded.LockReset,
-                            iconTint = if (useDarkTheme) SystemColors.OrangeDark else SystemColors.Orange,
-                            title = stringResource(R.string.user_account_btn_reset_password),
-                            onClick = { viewModel.showDialog(UserDialogType.RESET_PASSWORD) }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    // Group 3: Danger Zone
-                    PremiumSettingsGroup(
-                        title = stringResource(R.string.user_account_title_danger_section),
-                        cardBg = cardBg
-                    ) {
-                        PremiumSettingsItem(
-                            icon = Icons.Rounded.DeleteForever,
-                            iconTint = if (useDarkTheme) SystemColors.RedDark else SystemColors.Red,
-                            title = stringResource(R.string.user_account_btn_delete_account),
-                            titleColor = MaterialTheme.colorScheme.error,
-                            onClick = { viewModel.showDialog(UserDialogType.DELETE_ACCOUNT) }
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(36.dp))
-
-                    ColoredLiquidGlassButton(
-                        onClick = { viewModel.showDialog(UserDialogType.LOGOUT_CONFIRM) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        tint = if (useDarkTheme) SystemColors.RedDark else SystemColors.Red,
-                        backdrop = null,
-                        shape = Capsule()
-                    ) {
-                        Text(
-                            text = stringResource(R.string.user_account_btn_logout),
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color.White
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(48.dp))
+                    AccountManagementSettingsGroups(
+                        uiState = uiState,
+                        cardBg = cardBg,
+                        useDarkTheme = useDarkTheme,
+                        viewModel = viewModel,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
                 }
             }
 
-            // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -227,12 +138,306 @@ fun AccountManagementScreen(
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
                     backdrop = backdrop,
-                    backButtonSize = 48.dp
+                    backButtonSize = 48.dp,
+                    showBackButton = !isEmbedded
                 )
             }
         }
-    }
 
+        AccountManagementDialogs(
+            uiState = uiState,
+            avatarPath = avatarPath,
+            useDarkTheme = useDarkTheme,
+            viewModel = viewModel
+        )
+    }
+}
+
+/**
+ * 平板端 Home 界面点击头像触发的居中悬浮账户管理卡片弹窗
+ */
+@Composable
+fun AccountManagementModalDialog(
+    onDismiss: () -> Unit,
+    onLogoutSuccess: () -> Unit,
+    viewModel: AuthViewModel = hiltViewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val scrollState = rememberScrollState()
+    val useDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val avatarPath = uiState.avatarPath
+    val backgroundColor = MaterialTheme.colorScheme.screenBackground
+    val cardBg = MaterialTheme.colorScheme.surface
+
+    AccountManagementEffects(
+        uiState = uiState,
+        viewModel = viewModel,
+        onLogoutSuccess = {
+            onDismiss()
+            onLogoutSuccess()
+        }
+    )
+
+    CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
+        Dialog(
+            onDismissRequest = onDismiss,
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                shape = RoundedRectangle(28.dp),
+                color = backgroundColor,
+                tonalElevation = 6.dp,
+                shadowElevation = 16.dp,
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (useDarkTheme) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth(0.92f)
+                    .widthIn(max = 440.dp)
+                    .heightIn(max = 680.dp)
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // 顶部栏：居中邮箱 + 右侧关闭按钮
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 48.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)
+                    ) {
+                        Text(
+                            text = uiState.user?.email ?: stringResource(R.string.user_account_label_not_logged_in),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.align(Alignment.CenterEnd)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(com.jian.nemo.core.ui.R.string.core_common_btn_close),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(scrollState)
+                            .padding(horizontal = 20.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        // 居中头像与编辑角标
+                        Box(
+                            contentAlignment = Alignment.BottomEnd,
+                            modifier = Modifier.clickable { viewModel.showDialog(UserDialogType.UPDATE_AVATAR) }
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = cardBg,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                                modifier = Modifier.size(84.dp)
+                            ) {
+                                Box(modifier = Modifier.padding(4.dp)) {
+                                    AvatarImage(
+                                        username = uiState.user?.username ?: stringResource(R.string.user_account_default_username),
+                                        avatarPath = avatarPath.takeIf { it.isNotEmpty() },
+                                        size = 76.dp,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .border(2.dp, backgroundColor, CircleShape)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.PhotoCamera,
+                                    contentDescription = stringResource(R.string.user_account_desc_edit_avatar),
+                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(5.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = uiState.user?.username ?: stringResource(R.string.user_account_default_username),
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (uiState.user?.isOnlyGoogleIdentity == true) {
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = GoogleIcon,
+                                    contentDescription = stringResource(R.string.user_account_desc_google_account),
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(20.dp))
+
+                        AccountManagementSettingsGroups(
+                            uiState = uiState,
+                            cardBg = cardBg,
+                            useDarkTheme = useDarkTheme,
+                            viewModel = viewModel
+                        )
+                    }
+                }
+            }
+        }
+
+        AccountManagementDialogs(
+            uiState = uiState,
+            avatarPath = avatarPath,
+            useDarkTheme = useDarkTheme,
+            viewModel = viewModel
+        )
+    }
+}
+
+@Composable
+private fun AccountManagementEffects(
+    uiState: AuthUiState,
+    viewModel: AuthViewModel,
+    onLogoutSuccess: () -> Unit
+) {
+    val context = LocalContext.current
+
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let { error ->
+            Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+            viewModel.clearError()
+        }
+    }
+    LaunchedEffect(uiState.avatarError) {
+        uiState.avatarError?.let { failure ->
+            Toast.makeText(context, failure.toUserMessage(context), Toast.LENGTH_LONG).show()
+            viewModel.clearAvatarError()
+        }
+    }
+    LaunchedEffect(uiState.successMessage) {
+        uiState.successMessage?.let { message ->
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            viewModel.clearSuccessMessage()
+        }
+    }
+    LaunchedEffect(uiState.isLoggedIn, uiState.isLoading, uiState.isAuthChecked) {
+        if (uiState.isAuthChecked && !uiState.isLoggedIn && !uiState.isLoading) {
+            onLogoutSuccess()
+        }
+    }
+}
+
+@Composable
+private fun AccountManagementSettingsGroups(
+    uiState: AuthUiState,
+    cardBg: Color,
+    useDarkTheme: Boolean,
+    viewModel: AuthViewModel,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        PremiumSettingsGroup(
+            title = stringResource(R.string.user_account_title_profile_section),
+            cardBg = cardBg
+        ) {
+            PremiumSettingsItem(
+                icon = Icons.Rounded.Badge,
+                iconTint = if (useDarkTheme) SystemColors.BlueDark else SystemColors.Blue,
+                title = stringResource(R.string.user_account_btn_change_username),
+                onClick = { viewModel.showDialog(UserDialogType.UPDATE_USERNAME) }
+            )
+            if (uiState.user?.isOnlyGoogleIdentity != true) {
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 74.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                    thickness = 0.5.dp
+                )
+                PremiumSettingsItem(
+                    icon = Icons.Rounded.Mail,
+                    iconTint = if (useDarkTheme) SystemColors.GreenDark else SystemColors.Green,
+                    title = stringResource(R.string.user_account_btn_change_email),
+                    onClick = { viewModel.showDialog(UserDialogType.UPDATE_EMAIL) }
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        PremiumSettingsGroup(
+            title = stringResource(R.string.user_account_title_security_section),
+            cardBg = cardBg
+        ) {
+            PremiumSettingsItem(
+                icon = Icons.Rounded.LockReset,
+                iconTint = if (useDarkTheme) SystemColors.OrangeDark else SystemColors.Orange,
+                title = stringResource(R.string.user_account_btn_reset_password),
+                onClick = { viewModel.showDialog(UserDialogType.RESET_PASSWORD) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        PremiumSettingsGroup(
+            title = stringResource(R.string.user_account_title_danger_section),
+            cardBg = cardBg
+        ) {
+            PremiumSettingsItem(
+                icon = Icons.Rounded.DeleteForever,
+                iconTint = if (useDarkTheme) SystemColors.RedDark else SystemColors.Red,
+                title = stringResource(R.string.user_account_btn_delete_account),
+                titleColor = MaterialTheme.colorScheme.error,
+                onClick = { viewModel.showDialog(UserDialogType.DELETE_ACCOUNT) }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(28.dp))
+
+        ColoredLiquidGlassButton(
+            onClick = { viewModel.showDialog(UserDialogType.LOGOUT_CONFIRM) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp),
+            tint = if (useDarkTheme) SystemColors.RedDark else SystemColors.Red,
+            backdrop = null,
+            shape = Capsule()
+        ) {
+            Text(
+                text = stringResource(R.string.user_account_btn_logout),
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White
+            )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun AccountManagementDialogs(
+    uiState: AuthUiState,
+    avatarPath: String,
+    useDarkTheme: Boolean,
+    viewModel: AuthViewModel
+) {
     when (uiState.activeDialog) {
         UserDialogType.RESET_PASSWORD -> {
             AccountResetPasswordDialog(
