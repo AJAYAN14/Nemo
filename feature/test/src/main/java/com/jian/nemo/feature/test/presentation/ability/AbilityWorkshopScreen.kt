@@ -76,7 +76,8 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 @Composable
 fun AbilityWorkshopScreen(
     onBack: () -> Unit,
-    onNavigateToGame: (String) -> Unit = {}
+    onNavigateToGame: (String) -> Unit = {},
+    isEmbedded: Boolean = false
 ) {
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val isTransitionSettled = rememberIsTransitionSettled()
@@ -98,7 +99,7 @@ fun AbilityWorkshopScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = statusBarTop + 60.dp + 16.dp,
-                bottom = navBarBottom + 24.dp
+                bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
             ),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
@@ -188,7 +189,8 @@ fun AbilityWorkshopScreen(
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
-                backButtonSize = 48.dp
+                backButtonSize = 48.dp,
+                showBackButton = !isEmbedded
             )
         }
     }

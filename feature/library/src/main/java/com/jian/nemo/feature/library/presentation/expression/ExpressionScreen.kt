@@ -136,7 +136,8 @@ private val ExpressionLevelOptions = listOf(
 fun ExpressionScreen(
     modifier: Modifier = Modifier,
     onNavigateBack: (() -> Unit)? = null,
-    viewModel: ExpressionViewModel = hiltViewModel()
+    viewModel: ExpressionViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -148,7 +149,8 @@ fun ExpressionScreen(
         onSelectCategory = viewModel::selectCategory,
         onSearchChange = viewModel::changeSearchQuery,
         onLevelSelect = viewModel::changeSelectedLevel,
-        modifier = modifier
+        modifier = modifier,
+        isEmbedded = isEmbedded
     )
 }
 
@@ -160,7 +162,8 @@ internal fun ExpressionContent(
     onSelectCategory: (ExpressionCategory?) -> Unit,
     onSearchChange: (String) -> Unit,
     onLevelSelect: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isEmbedded: Boolean = false
 ) {
     BackHandler(enabled = uiState.selectedCategory != null) {
         onSelectCategory(null)
@@ -207,7 +210,8 @@ internal fun ExpressionContent(
                         CategoryDashboard(
                             categories = uiState.categories,
                             onCategorySelect = onSelectCategory,
-                            onNavigateBack = onNavigateBack
+                            onNavigateBack = onNavigateBack,
+                            isEmbedded = isEmbedded
                         )
                     } else {
                         ExpressionBrowser(
@@ -216,7 +220,8 @@ internal fun ExpressionContent(
                             searchQuery = searchQuery,
                             onBack = { onSelectCategory(null) },
                             onSearchChange = onSearchChange,
-                            onLevelSelect = onLevelSelect
+                            onLevelSelect = onLevelSelect,
+                            isEmbedded = isEmbedded
                         )
                     }
                 }
@@ -229,7 +234,8 @@ internal fun ExpressionContent(
 fun CategoryDashboard(
     categories: List<ExpressionCategory>,
     onCategorySelect: (ExpressionCategory) -> Unit,
-    onNavigateBack: (() -> Unit)? = null
+    onNavigateBack: (() -> Unit)? = null,
+    isEmbedded: Boolean = false
 ) {
     val backdrop = rememberLayerBackdrop()
     val isTransitionSettled = rememberIsTransitionSettled()
@@ -258,8 +264,8 @@ fun CategoryDashboard(
             contentPadding = PaddingValues(
                 start = safeStart + 16.dp,
                 end = safeEnd + 16.dp,
-                top = if (onNavigateBack != null) statusBarTop + 60.dp + 16.dp else statusBarTop + 16.dp,
-                bottom = navBarBottom + 24.dp
+                top = if (onNavigateBack != null || isEmbedded) statusBarTop + 60.dp + 16.dp else statusBarTop + 16.dp,
+                bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
             )
         ) {
             items(
@@ -275,7 +281,7 @@ fun CategoryDashboard(
             }
         }
 
-        if (onNavigateBack != null) {
+        if (onNavigateBack != null || isEmbedded) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -297,10 +303,11 @@ fun CategoryDashboard(
             ) {
                 CommonHeader(
                     title = stringResource(R.string.lib_expression_title),
-                    onBack = onNavigateBack,
+                    onBack = onNavigateBack ?: {},
                     backgroundColor = Color.Transparent,
                     backdrop = activeBackdrop,
-                    backButtonSize = 48.dp
+                    backButtonSize = 48.dp,
+                    showBackButton = onNavigateBack != null && !isEmbedded
                 )
             }
         }
@@ -429,7 +436,8 @@ fun ExpressionBrowser(
     searchQuery: String,
     onBack: () -> Unit,
     onSearchChange: (String) -> Unit,
-    onLevelSelect: (String) -> Unit
+    onLevelSelect: (String) -> Unit,
+    isEmbedded: Boolean = false
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val themeColor = getCategoryColor(category.categoryKey, isDark)
@@ -439,6 +447,7 @@ fun ExpressionBrowser(
     val layoutDirection = LocalLayoutDirection.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottomInset = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
+    val contentBottomPadding = bottomInset + if (isEmbedded) 104.dp else 24.dp
     val horizontalSafeInsets = WindowInsets.displayCutout.union(WindowInsets.navigationBars).asPaddingValues()
     val safeStart = horizontalSafeInsets.calculateStartPadding(layoutDirection)
     val safeEnd = horizontalSafeInsets.calculateEndPadding(layoutDirection)
@@ -496,7 +505,7 @@ fun ExpressionBrowser(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(bottom = bottomInset + 24.dp),
+                        .padding(bottom = contentBottomPadding),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -511,7 +520,7 @@ fun ExpressionBrowser(
                         .fillMaxWidth()
                         .weight(1f),
                     verticalArrangement = Arrangement.spacedBy(20.dp),
-                    contentPadding = PaddingValues(bottom = bottomInset + 24.dp)
+                    contentPadding = PaddingValues(bottom = contentBottomPadding)
                 ) {
                     items(
                         items = uiState.filteredExpressions,

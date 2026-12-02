@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -131,13 +132,18 @@ fun SRSActionArea(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(bottom = 16.dp) // 仅保留基础内容间距，安全区域由父容器 Scaffold 统一处理
+            .padding(bottom = 16.dp), // 仅保留基础内容间距，安全区域由父容器 Scaffold 统一处理
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AnimatedContent(
             targetState = contentState,
             transitionSpec = {
                 fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
             },
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .widthIn(max = 480.dp)
+                .fillMaxWidth(),
             label = "actionAreaTransition"
         ) { state ->
             when (state) {

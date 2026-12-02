@@ -3,13 +3,15 @@ package com.jian.nemo.feature.learning.presentation.components.common
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
@@ -24,6 +26,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -108,6 +111,7 @@ fun NemoWhiteboard(
                 .pointerInput(wordId) {
                     detectDragGestures(
                         onDragStart = { offset ->
+                            isColorPaletteExpanded = false
                             currentPath = Path().apply {
                                 moveTo(offset.x, offset.y)
                             }
@@ -151,73 +155,85 @@ fun NemoWhiteboard(
             }
         }
 
-        // 顶部左侧工具栏 (退出/隐藏按钮，与清空按钮对称)
+        // 顶部左侧工具栏 (退出/隐藏按钮)
         if (onClose != null) {
-            Box(
+            WhiteboardActionButton(
+                icon = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.action_hide_whiteboard),
+                iconTint = iconTint,
+                backgroundColor = iconBtnBg,
+                onClick = onClose,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .padding(12.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(iconBtnBg)
-                    .clickable { onClose() },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.action_hide_whiteboard),
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+            )
         }
 
-        // 顶部工具栏 (清空按钮)
+        // 顶部右侧工具栏 (撤销最后一笔 + 清空按钮)
         if (paths.isNotEmpty() || currentPath != null) {
-            Box(
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(12.dp)
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(iconBtnBg)
-                    .clickable {
+                    .padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                WhiteboardActionButton(
+                    icon = Icons.AutoMirrored.Rounded.Undo,
+                    contentDescription = stringResource(R.string.action_undo_whiteboard),
+                    iconTint = iconTint,
+                    backgroundColor = iconBtnBg,
+                    onClick = {
+                        if (currentPath != null) {
+                            currentPath = null
+                        } else if (paths.isNotEmpty()) {
+                            paths.removeAt(paths.lastIndex)
+                        }
+                        drawTrigger++
+                    }
+                )
+                WhiteboardActionButton(
+                    icon = Icons.Rounded.DeleteOutline,
+                    contentDescription = stringResource(R.string.action_clear_whiteboard),
+                    iconTint = iconTint,
+                    backgroundColor = iconBtnBg,
+                    onClick = {
                         paths.clear()
                         currentPath = null
                         drawTrigger++
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = stringResource(R.string.action_clear_whiteboard),
-                    tint = iconTint,
-                    modifier = Modifier.size(20.dp)
+                    }
                 )
             }
         }
 
-        // 顶部工具栏 (折叠式颜色选择器：平时仅展示单色圆钮，点击展开可选列表)
+        // 顶部工具栏 (无涟漪折叠式颜色选择器：兼容平板电容笔轻点)
         Row(
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = 12.dp)
                 .animateContentSize(animationSpec = tween(250))
+                .clip(Capsule())
                 .background(toolbarBg, Capsule())
-                .clickable { isColorPaletteExpanded = !isColorPaletteExpanded }
-                .padding(horizontal = if (isColorPaletteExpanded) 10.dp else 4.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .whiteboardTap(key = isColorPaletteExpanded) {
+                    if (!isColorPaletteExpanded) {
+                        isColorPaletteExpanded = true
+                    }
+                }
+                .padding(
+                    horizontal = if (isColorPaletteExpanded) 10.dp else 6.dp,
+                    vertical = 4.dp
+                ),
+            horizontalArrangement = Arrangement.spacedBy(if (isColorPaletteExpanded) 6.dp else 0.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (!isColorPaletteExpanded) {
-                // 收起态：仅占用 32dp 的当前颜色微圆钮
                 Box(
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(36.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(20.dp)
+                            .size(22.dp)
                             .clip(CircleShape)
                             .background(currentColor)
                             .border(
@@ -228,24 +244,99 @@ fun NemoWhiteboard(
                     )
                 }
             } else {
-                // 展开态：展示全部笔刷颜色
                 penColors.forEach { color ->
                     val isSelected = currentColor == color
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .background(color)
-                            .border(
-                                width = if (isSelected) 3.dp else 1.dp,
-                                color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.1f),
-                                shape = CircleShape
-                            )
-                            .clickable {
+                            .whiteboardTap(key = color) {
                                 currentColor = color
                                 isColorPaletteExpanded = false
-                            }
-                    )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(color)
+                                .border(
+                                    width = if (isSelected) 3.dp else 1.dp,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.8f) else Color.Black.copy(alpha = 0.1f),
+                                    shape = CircleShape
+                                )
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WhiteboardActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    iconTint: Color,
+    backgroundColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .clip(CircleShape)
+            .background(backgroundColor)
+            .whiteboardTap(onTap = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = iconTint,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun Modifier.whiteboardTap(
+    key: Any? = Unit,
+    slopTolerancePx: Float = 48f,
+    onTap: () -> Unit
+): Modifier {
+    val latestOnTap by rememberUpdatedState(onTap)
+    return pointerInput(key) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            down.consume()
+            val startPos = down.position
+            var lastPos = startPos
+            var cancelled = false
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (change == null) {
+                    cancelled = true
+                    break
+                }
+                lastPos = change.position
+                if (!change.pressed) {
+                    change.consume()
+                    break
+                }
+                change.consume()
+            }
+            if (!cancelled) {
+                val dx = lastPos.x - startPos.x
+                val dy = lastPos.y - startPos.y
+                val insideBounds = lastPos.x >= -16f &&
+                    lastPos.x <= size.width + 16f &&
+                    lastPos.y >= -16f &&
+                    lastPos.y <= size.height + 16f
+                if (insideBounds || (dx * dx + dy * dy) <= slopTolerancePx * slopTolerancePx) {
+                    latestOnTap()
                 }
             }
         }

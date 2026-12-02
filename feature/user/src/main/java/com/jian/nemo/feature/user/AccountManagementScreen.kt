@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +34,7 @@ import androidx.compose.ui.window.DialogProperties
 import android.widget.Toast
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.designsystem.theme.SystemColors
@@ -42,6 +44,7 @@ import com.jian.nemo.core.ui.component.AvatarImage
 import com.jian.nemo.core.ui.component.avatar.AvatarEditDialog
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
+import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.core.ui.util.toUserMessage
@@ -164,6 +167,7 @@ fun AccountManagementModalDialog(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+    val haptic = LocalHapticFeedback.current
     val useDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val avatarPath = uiState.avatarPath
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
@@ -186,15 +190,14 @@ fun AccountManagementModalDialog(
             Surface(
                 shape = RoundedRectangle(28.dp),
                 color = backgroundColor,
-                tonalElevation = 6.dp,
                 shadowElevation = 16.dp,
                 border = BorderStroke(
                     width = 1.dp,
                     color = if (useDarkTheme) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.06f)
                 ),
                 modifier = Modifier
-                    .fillMaxWidth(0.92f)
                     .widthIn(max = 440.dp)
+                    .fillMaxWidth(0.92f)
                     .heightIn(max = 680.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -202,7 +205,7 @@ fun AccountManagementModalDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = 48.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)
+                            .padding(start = 60.dp, end = 12.dp, top = 12.dp, bottom = 4.dp)
                     ) {
                         Text(
                             text = uiState.user?.email ?: stringResource(R.string.user_account_label_not_logged_in),
@@ -212,14 +215,24 @@ fun AccountManagementModalDialog(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.align(Alignment.Center)
                         )
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.align(Alignment.CenterEnd)
+                        FrostedLiquidGlassButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onDismiss()
+                            },
+                            shape = CircleShape,
+                            hasLens = true,
+                            contentPadding = PaddingValues(0.dp),
+                            isInteractive = true,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .align(Alignment.CenterEnd)
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.Close,
+                                painter = painterResource(id = DesignR.drawable.ic_google_close_rounded_bold),
                                 contentDescription = stringResource(com.jian.nemo.core.ui.R.string.core_common_btn_close),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(34.dp)
                             )
                         }
                     }

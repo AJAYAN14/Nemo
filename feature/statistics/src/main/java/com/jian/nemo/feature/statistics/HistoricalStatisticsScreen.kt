@@ -63,7 +63,8 @@ fun HistoricalStatisticsScreen(
     onBack: () -> Unit,
     onNavigateToWordDetail: (Int) -> Unit,
     onNavigateToGrammarDetail: (Int) -> Unit,
-    viewModel: HistoricalStatisticsViewModel = hiltViewModel()
+    viewModel: HistoricalStatisticsViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val words = uiState.learnedWords
@@ -113,7 +114,7 @@ fun HistoricalStatisticsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = statusBarTop + 60.dp + 16.dp,
-                bottom = navBarBottom + 24.dp
+                bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
             ),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
@@ -192,7 +193,7 @@ fun HistoricalStatisticsScreen(
         LiquidScrollToTopButton(
             listState = listState,
             backdrop = backdrop,
-            bottomPadding = navBarBottom + 20.dp
+            bottomPadding = navBarBottom + if (isEmbedded) 104.dp else 20.dp
         )
 
         // 3. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
@@ -216,7 +217,8 @@ fun HistoricalStatisticsScreen(
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
-                backButtonSize = 48.dp
+                backButtonSize = 48.dp,
+                showBackButton = !isEmbedded
             )
         }
     }

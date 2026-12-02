@@ -210,4 +210,6 @@
     <string name="stats_breakdown_unit_word_default">词</string>
     <string name="stats_breakdown_all_completed">全等级已圆满达成</string>
     <string name="stats_breakdown_prediction_format">通关预计：%1$s</string>
+    <string name="stats_dashboard_split_empty_title">选择左侧数据或词库项目</string>
+    <string name="stats_dashboard_split_empty_desc">在这里查看学习统计、记忆曲线、日历记录与词库资料</string>
 </resources>

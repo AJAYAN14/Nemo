@@ -129,8 +129,9 @@ fun DailyAchievementShareDialog(
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(horizontal = 24.dp)
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,

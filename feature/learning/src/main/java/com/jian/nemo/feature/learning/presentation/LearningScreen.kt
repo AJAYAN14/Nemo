@@ -3,11 +3,14 @@ package com.jian.nemo.feature.learning.presentation
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.designsystem.theme.LearningPalette
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -92,6 +95,7 @@ import com.jian.nemo.feature.learning.presentation.components.dialogs.TypingPrac
 import com.jian.nemo.feature.learning.presentation.components.cards.GrammarLearningView
 import com.jian.nemo.feature.learning.presentation.components.cards.WordLearningView
 import com.jian.nemo.feature.learning.presentation.components.common.LearningStatusBar
+import com.jian.nemo.feature.learning.presentation.components.common.NemoWhiteboard
 import com.jian.nemo.feature.learning.presentation.components.guide.RatingGuideScreen
 import com.jian.nemo.feature.learning.presentation.components.srs.SRSActionArea
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -188,6 +192,15 @@ fun LearningScreen(
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val density = LocalDensity.current
     val configuration = LocalConfiguration.current
+    val isTabletLandscape = configuration.screenWidthDp >= 600 &&
+        configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    LaunchedEffect(isTabletLandscape) {
+        if (!isTabletLandscape && uiState.isWhiteboardEnabled) {
+            viewModel.onEvent(LearningEvent.ToggleWhiteboard(false))
+        }
+    }
+
     val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
     val statusBarTopPx = with(density) { statusBarTop.toPx() }
     val defaultAnchor = remember(screenWidthPx, statusBarTopPx) {
@@ -323,6 +336,7 @@ fun LearningScreen(
                                 uiState = uiState,
                                 onEvent = viewModel::onEvent,
                                 backgroundColor = backgroundColor,
+                                isTabletLandscape = isTabletLandscape,
                                 showShareDialog = showSharePosterDialog,
                                 onDismissShareDialog = { showSharePosterDialog = false },
                                 onShowAnswerBlocked = { remainingSec ->
@@ -478,8 +492,10 @@ fun LearningScreen(
                     isMenuExpanded = false
                     showAutoRevealDurationDialog = true
                 },
-                isWhiteboardEnabled = uiState.isWhiteboardEnabled,
-                onToggleWhiteboard = { viewModel.onEvent(LearningEvent.ToggleWhiteboard(it)) },
+                isWhiteboardEnabled = isTabletLandscape && uiState.isWhiteboardEnabled,
+                onToggleWhiteboard = if (isTabletLandscape) {
+                    { viewModel.onEvent(LearningEvent.ToggleWhiteboard(it)) }
+                } else null,
                 isDarkMode = uiState.isDarkMode,
                 onSelectDarkMode = { viewModel.onEvent(LearningEvent.SetDarkMode(it)) },
                 onCycleDarkMode = { viewModel.onEvent(LearningEvent.CycleDarkMode) }
@@ -601,6 +617,7 @@ fun LearningContent(
     uiState: LearningUiState,
     onEvent: (LearningEvent) -> Unit,
     backgroundColor: Color, // 显式指定 Color 类型
+    isTabletLandscape: Boolean = false,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
     onShowAnswerBlocked: (Int) -> Unit,
@@ -612,6 +629,7 @@ fun LearningContent(
             uiState = uiState,
             onEvent = onEvent,
             backgroundColor = backgroundColor, // 新增
+            isTabletLandscape = isTabletLandscape,
             showShareDialog = showShareDialog,
             onDismissShareDialog = onDismissShareDialog,
             onShowAnswerBlocked = onShowAnswerBlocked,
@@ -623,6 +641,7 @@ fun LearningContent(
             uiState = uiState,
             onEvent = onEvent,
             backgroundColor = backgroundColor, // 新增
+            isTabletLandscape = isTabletLandscape,
             showShareDialog = showShareDialog,
             onDismissShareDialog = onDismissShareDialog,
             onShowAnswerBlocked = onShowAnswerBlocked,
@@ -637,6 +656,7 @@ fun WordLearningContent(
     uiState: LearningUiState,
     onEvent: (LearningEvent) -> Unit,
     backgroundColor: Color, // 显式指定 Color 类型
+    isTabletLandscape: Boolean = false,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
     onShowAnswerBlocked: (Int) -> Unit,
@@ -679,8 +699,15 @@ fun WordLearningContent(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (uiState.currentWord != null) {
-            Box(modifier = Modifier.fillMaxSize()) {
+        val currentWord = uiState.currentWord
+        if (currentWord != null) {
+            TabletLandscapeWhiteboardLayout(
+                showWhiteboard = isTabletLandscape && uiState.isWhiteboardEnabled,
+                whiteboardKeyId = currentWord.id,
+                topContentPadding = topContentPadding,
+                onCloseWhiteboard = { onEvent(LearningEvent.ToggleWhiteboard(false)) }
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = uiState.currentWord to uiState.sessionProcessedCount,
                     transitionSpec = {
@@ -770,6 +797,7 @@ fun WordLearningContent(
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 16.dp)
                 )
+            }
             }
         } else if (uiState.status != LearningStatus.Loading && uiState.status != LearningStatus.Idle) {
             val finishTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp + 16.dp
@@ -891,6 +919,7 @@ fun GrammarLearningContent(
     uiState: LearningUiState,
     onEvent: (LearningEvent) -> Unit,
     backgroundColor: Color, // 显式指定 Color 类型
+    isTabletLandscape: Boolean = false,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
     onShowAnswerBlocked: (Int) -> Unit,
@@ -922,8 +951,15 @@ fun GrammarLearningContent(
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        if (uiState.currentGrammar != null) {
-            Box(modifier = Modifier.fillMaxSize()) {
+        val currentGrammar = uiState.currentGrammar
+        if (currentGrammar != null) {
+            TabletLandscapeWhiteboardLayout(
+                showWhiteboard = isTabletLandscape && uiState.isWhiteboardEnabled,
+                whiteboardKeyId = currentGrammar.id + 1_000_000,
+                topContentPadding = topContentPadding,
+                onCloseWhiteboard = { onEvent(LearningEvent.ToggleWhiteboard(false)) }
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(
                     targetState = uiState.currentGrammar to uiState.sessionProcessedCount,
                     transitionSpec = {
@@ -1009,6 +1045,7 @@ fun GrammarLearningContent(
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 16.dp)
                 )
+            }
             }
         } else if (uiState.status != LearningStatus.Loading && uiState.status != LearningStatus.Idle) {
             val finishTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp + 16.dp
@@ -1120,6 +1157,58 @@ fun GrammarLearningContent(
                     onBackClick = onBackClick,
                     topContentPadding = finishTopPadding
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TabletLandscapeWhiteboardLayout(
+    showWhiteboard: Boolean,
+    whiteboardKeyId: Int,
+    topContentPadding: androidx.compose.ui.unit.Dp,
+    onCloseWhiteboard: () -> Unit,
+    learningCardContent: @Composable () -> Unit
+) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val whiteboardWidth = maxWidth * 0.5f
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                learningCardContent()
+            }
+
+            AnimatedVisibility(
+                visible = showWhiteboard,
+                enter = fadeIn(animationSpec = tween(durationMillis = 220)) +
+                    expandHorizontally(
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
+                    ),
+                exit = fadeOut(animationSpec = tween(durationMillis = 180)) +
+                    shrinkHorizontally(
+                        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                    )
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .width(whiteboardWidth)
+                        .padding(
+                            top = topContentPadding,
+                            end = 24.dp,
+                            bottom = 16.dp
+                        )
+                ) {
+                    NemoWhiteboard(
+                        wordId = whiteboardKeyId,
+                        onClose = onCloseWhiteboard,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
             }
         }
     }

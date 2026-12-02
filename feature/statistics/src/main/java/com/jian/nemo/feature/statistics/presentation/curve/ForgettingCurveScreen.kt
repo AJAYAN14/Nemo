@@ -71,13 +71,15 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 @Composable
 fun ForgettingCurveScreen(
     onBack: () -> Unit,
-    viewModel: ForgettingCurveViewModel = hiltViewModel()
+    viewModel: ForgettingCurveViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val contentBottomPadding = navBarBottom + if (isEmbedded) 104.dp else 24.dp
 
     CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
         Box(
@@ -91,7 +93,7 @@ fun ForgettingCurveScreen(
                         .fillMaxSize()
                         .padding(
                             top = statusBarTop + 60.dp + 16.dp,
-                            bottom = navBarBottom + 24.dp
+                            bottom = contentBottomPadding
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -105,7 +107,7 @@ fun ForgettingCurveScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(
                         top = statusBarTop + 60.dp + 16.dp,
-                        bottom = navBarBottom + 24.dp
+                        bottom = contentBottomPadding
                     )
             ) {
 
@@ -176,7 +178,8 @@ fun ForgettingCurveScreen(
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
-                backButtonSize = 48.dp
+                backButtonSize = 48.dp,
+                showBackButton = !isEmbedded
             )
         }
     }

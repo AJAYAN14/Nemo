@@ -32,12 +32,15 @@ import com.jian.nemo.core.ui.modifier.softCardShadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.jian.nemo.core.domain.usecase.statistics.HeatmapDay
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 
 import com.jian.nemo.core.designsystem.theme.*
@@ -61,6 +64,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.text.TextStyle
+import kotlin.math.sin
 
 /**
  * 学习热力图与数据高光界面
@@ -71,135 +75,13 @@ fun ActivityHeatmapScreen(
     viewModel: ActivityHeatmapViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val backgroundColor = MaterialTheme.colorScheme.screenBackground
     var showShareSheet by remember { mutableStateOf(false) }
-    val backdrop = rememberLayerBackdrop()
-    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
-    CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(backgroundColor)
-        ) {
-        // 1. 底层滚动内容（被 backdrop 采样源录制）
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(backdrop),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = statusBarTop + 60.dp + 16.dp,
-                bottom = navBarBottom + 24.dp
-            ),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
-        ) {
-
-            item {
-                Column {
-                    HeatmapSectionTitle(stringResource(R.string.stats_heatmap_title_annual_review))
-                    if (uiState.isLoading) {
-                        Box(modifier = Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
-                            NemoChasingDotsLoader()
-                        }
-                    } else {
-                        LearningHeatmapCard(
-                            heatmapData = uiState.heatmapData,
-                            isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-                            cardColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) MaterialTheme.colorScheme.surfaceContainer else Color.White
-                        )
-                    }
-                }
-            }
-
-            item {
-                if (!uiState.isLoading) {
-                    Column {
-                        HeatmapSectionTitle(stringResource(R.string.stats_heatmap_title_memory_panorama))
-                        MemoryPanoramaCard(
-                            data = uiState.panoramaData,
-                            isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                        )
-                    }
-                }
-            }
-
-            if (!uiState.isLoading) {
-                item {
-                    Column {
-                        HeatmapSectionTitle(stringResource(R.string.stats_heatmap_title_data_highlights))
-                        RichStatsGrid(
-                            streak = uiState.streak,
-                            longestStreak = uiState.longestStreak,
-                            totalActiveDays = uiState.totalActiveDays,
-                            bestDayCount = uiState.bestDayCount,
-                            bestDayDate = uiState.bestDayDate,
-                            dailyAverage = uiState.dailyAverage,
-                            todayCount = uiState.todayCount
-                        )
-                    }
-                }
-
-                // 3. Motivational Footer
-                item {
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = 20.dp), contentAlignment = Alignment.Center) {
-                        Text(
-                            text = stringResource(R.string.stats_heatmap_banner_subtitle),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        )
-                    }
-                }
-            }
-        }
-
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.60f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0.10f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
-        ) {
-            CommonHeader(
-                title = stringResource(R.string.stats_heatmap_title_screen),
-                onBack = onBack,
-                backgroundColor = Color.Transparent,
-                backdrop = backdrop,
-                backButtonSize = 48.dp,
-                actions = {
-                    if (!uiState.isLoading) {
-                        FrostedLiquidGlassButton(
-                            onClick = { showShareSheet = true },
-                            backdrop = backdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = R.drawable.ic_share_ios),
-                                contentDescription = stringResource(R.string.stats_heatmap_cd_share),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                    }
-                }
-            )
-        }
-    }
-    }
+    ActivityHeatmapContent(
+        uiState = uiState,
+        onBack = onBack,
+        onShareClick = { showShareSheet = true }
+    )
 
     // 分享底板
     if (showShareSheet) {
@@ -207,6 +89,204 @@ fun ActivityHeatmapScreen(
             uiState = uiState,
             onDismiss = { showShareSheet = false }
         )
+    }
+}
+
+@Composable
+private fun ActivityHeatmapContent(
+    uiState: ActivityHeatmapUiState,
+    onBack: () -> Unit,
+    onShareClick: () -> Unit
+) {
+    val backgroundColor = MaterialTheme.colorScheme.screenBackground
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val cardColor = if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainer else Color.White
+    val backdrop = rememberLayerBackdrop()
+    val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(backgroundColor)
+        ) {
+            val isWideScreen = maxWidth >= 840.dp
+            val horizontalPadding = if (isWideScreen) 24.dp else 16.dp
+            val sectionSpacing = if (isWideScreen) 20.dp else 24.dp
+            val itemWidthModifier = if (isWideScreen) {
+                Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 1220.dp)
+            } else {
+                Modifier.fillMaxWidth()
+            }
+
+            // 1. 底层滚动内容（被 backdrop 采样源录制）
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                contentPadding = PaddingValues(
+                    start = horizontalPadding,
+                    end = horizontalPadding,
+                    top = statusBarTop + 60.dp + 16.dp,
+                    bottom = navBarBottom + 24.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(sectionSpacing)
+            ) {
+                item {
+                    Column(modifier = itemWidthModifier) {
+                        HeatmapSectionTitle(stringResource(R.string.stats_heatmap_title_annual_review))
+                        if (uiState.isLoading) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(200.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                NemoChasingDotsLoader()
+                            }
+                        } else {
+                            LearningHeatmapCard(
+                                heatmapData = uiState.heatmapData,
+                                isDarkTheme = isDarkTheme,
+                                cardColor = cardColor
+                            )
+                        }
+                    }
+                }
+
+                if (!uiState.isLoading) {
+                    if (isWideScreen) {
+                        // 平板横屏：记忆全景与数据高光组成等高 Bento 双栏
+                        item {
+                            Row(
+                                modifier = itemWidthModifier.height(IntrinsicSize.Max),
+                                horizontalArrangement = Arrangement.spacedBy(20.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    HeatmapSectionTitle(stringResource(R.string.stats_heatmap_title_memory_panorama))
+                                    MemoryPanoramaCard(
+                                        data = uiState.panoramaData,
+                                        isDarkTheme = isDarkTheme,
+                                        fillHeight = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxHeight()
+                                ) {
+                                    HeatmapSectionTitle(stringResource(R.string.stats_heatmap_title_data_highlights))
+                                    RichStatsGrid(
+                                        streak = uiState.streak,
+                                        longestStreak = uiState.longestStreak,
+                                        totalActiveDays = uiState.totalActiveDays,
+                                        bestDayCount = uiState.bestDayCount,
+                                        bestDayDate = uiState.bestDayDate,
+                                        dailyAverage = uiState.dailyAverage,
+                                        todayCount = uiState.todayCount,
+                                        fillHeight = true,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        item {
+                            Column(modifier = itemWidthModifier) {
+                                HeatmapSectionTitle(stringResource(R.string.stats_heatmap_title_memory_panorama))
+                                MemoryPanoramaCard(
+                                    data = uiState.panoramaData,
+                                    isDarkTheme = isDarkTheme
+                                )
+                            }
+                        }
+
+                        item {
+                            Column(modifier = itemWidthModifier) {
+                                HeatmapSectionTitle(stringResource(R.string.stats_heatmap_title_data_highlights))
+                                RichStatsGrid(
+                                    streak = uiState.streak,
+                                    longestStreak = uiState.longestStreak,
+                                    totalActiveDays = uiState.totalActiveDays,
+                                    bestDayCount = uiState.bestDayCount,
+                                    bestDayDate = uiState.bestDayDate,
+                                    dailyAverage = uiState.dailyAverage,
+                                    todayCount = uiState.todayCount
+                                )
+                            }
+                        }
+                    }
+
+                    // 3. Motivational Footer
+                    item {
+                        Box(
+                            modifier = itemWidthModifier.padding(top = if (isWideScreen) 4.dp else 20.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.stats_heatmap_banner_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                backgroundColor.copy(alpha = 0.60f),
+                                backgroundColor.copy(alpha = 0.35f),
+                                backgroundColor.copy(alpha = 0.10f),
+                                backgroundColor.copy(alpha = 0f)
+                            )
+                        )
+                    )
+                    .padding(bottom = 8.dp)
+            ) {
+                CommonHeader(
+                    title = stringResource(R.string.stats_heatmap_title_screen),
+                    onBack = onBack,
+                    backgroundColor = Color.Transparent,
+                    backdrop = backdrop,
+                    backButtonSize = 48.dp,
+                    actions = {
+                        if (!uiState.isLoading) {
+                            FrostedLiquidGlassButton(
+                                onClick = onShareClick,
+                                backdrop = backdrop,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(0.dp),
+                                isInteractive = true,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_share_ios),
+                                    contentDescription = stringResource(R.string.stats_heatmap_cd_share),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -219,11 +299,25 @@ private fun RichStatsGrid(
     bestDayCount: Int,
     bestDayDate: Long,
     dailyAverage: Int,
-    todayCount: Int
+    todayCount: Int,
+    fillHeight: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        val rowModifier = if (fillHeight) {
+            Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        } else {
+            Modifier.fillMaxWidth()
+        }
+        val itemHeightModifier = if (fillHeight) Modifier.fillMaxHeight() else Modifier
+
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = rowModifier,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Streak
@@ -234,7 +328,10 @@ private fun RichStatsGrid(
                 unit = stringResource(R.string.stats_heatmap_unit_days),
                 subLabel = stringResource(R.string.stats_heatmap_format_longest_streak, longestStreak),
                 color = SystemColors.Orange,
-                modifier = Modifier.weight(1f)
+                fillHeight = fillHeight,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(itemHeightModifier)
             )
 
             // Total Days
@@ -245,12 +342,15 @@ private fun RichStatsGrid(
                 unit = stringResource(R.string.stats_heatmap_unit_days),
                 subLabel = stringResource(R.string.stats_heatmap_label_unremitting),
                 color = NemoPrimary,
-                modifier = Modifier.weight(1f)
+                fillHeight = fillHeight,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(itemHeightModifier)
             )
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = rowModifier,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Best Day
@@ -266,7 +366,10 @@ private fun RichStatsGrid(
                 unit = stringResource(R.string.stats_heatmap_unit_items),
                 subLabel = dateStr,
                 color = SystemColors.Green,
-                modifier = Modifier.weight(1f)
+                fillHeight = fillHeight,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(itemHeightModifier)
             )
 
              // Daily Average
@@ -281,7 +384,10 @@ private fun RichStatsGrid(
                     stringResource(R.string.stats_heatmap_label_steady_progress)
                 },
                 color = SystemColors.Purple,
-                modifier = Modifier.weight(1f)
+                fillHeight = fillHeight,
+                modifier = Modifier
+                    .weight(1f)
+                    .then(itemHeightModifier)
             )
         }
     }
@@ -295,6 +401,7 @@ private fun RichStatItem(
     unit: String,
     subLabel: String,
     color: Color,
+    fillHeight: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -308,8 +415,10 @@ private fun RichStatItem(
             .softCardShadow(borderRadius = 22.dp, isDark = isDark)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .padding(16.dp),
+            verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp)
         ) {
             val iconStyle = LocalSettingIconStyle.current
             val isSoftTranslucent = (iconStyle == SettingIconStyle.SOFT_TRANSLUCENT)
@@ -419,7 +528,9 @@ private fun HeatmapSectionTitle(
 @Composable
 private fun MemoryPanoramaCard(
     data: MemoryPanoramaData,
-    isDarkTheme: Boolean
+    isDarkTheme: Boolean,
+    fillHeight: Boolean = false,
+    modifier: Modifier = Modifier
 ) {
     val containerColor = if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainer else Color.White
 
@@ -428,11 +539,17 @@ private fun MemoryPanoramaCard(
         shape = RoundedRectangle(26.dp),
         color = containerColor,
 
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .softCardShadow(borderRadius = 26.dp, isDark = isDarkTheme)
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(
+            modifier = Modifier
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .padding(24.dp),
+            verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.Top
+        ) {
+            Column {
             // Header: Icon and Title
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -544,53 +661,56 @@ private fun MemoryPanoramaCard(
                     LegendItem(bucket)
                 }
             }
+            }
 
-            Spacer(modifier = Modifier.height(24.dp))
-            
-            // Divider
-            HorizontalDivider(
-                modifier = Modifier.fillMaxWidth(),
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            )
+            Column {
+                Spacer(modifier = Modifier.height(24.dp))
 
-            Spacer(modifier = Modifier.height(24.dp))
+                // Divider
+                HorizontalDivider(
+                    modifier = Modifier.fillMaxWidth(),
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                )
 
-            // Grid Stats
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                data.buckets.forEach { bucket ->
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        EntranceCountUpText(
-                            targetValue = bucket.count,
-                            style = MaterialTheme.typography.headlineSmall.copy(
-                                fontFamily = Rubik,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = bucket.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                            letterSpacing = 1.sp
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${(bucket.ratio * 100).toInt()}%",
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                fontFamily = Rubik,
-                                fontWeight = FontWeight.Bold
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                        )
+                Spacer(modifier = Modifier.height(24.dp))
+
+                // Grid Stats
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    data.buckets.forEach { bucket ->
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            EntranceCountUpText(
+                                targetValue = bucket.count,
+                                style = MaterialTheme.typography.headlineSmall.copy(
+                                    fontFamily = Rubik,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = bucket.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                                letterSpacing = 1.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${(bucket.ratio * 100).toInt()}%",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontFamily = Rubik,
+                                    fontWeight = FontWeight.Bold
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                            )
+                        }
                     }
                 }
             }
@@ -634,11 +754,15 @@ private fun EntranceCountUpText(
     useGrouping: Boolean = true,
     marqueeMinLength: Int = 5
 ) {
-    val animatedProgress = remember { Animatable(0f) }
+    val isInPreview = LocalInspectionMode.current
+    val animatedProgress = remember { Animatable(if (isInPreview) 1f else 0f) }
     val arrivalScale = remember { Animatable(1f) }
 
-    LaunchedEffect(targetValue) {
-        if (targetValue > 0) {
+    LaunchedEffect(targetValue, isInPreview) {
+        if (isInPreview) {
+            animatedProgress.snapTo(1f)
+            arrivalScale.snapTo(1f)
+        } else if (targetValue > 0) {
             animatedProgress.snapTo(0f)
             arrivalScale.snapTo(1f)
             animatedProgress.animateTo(
@@ -694,5 +818,110 @@ private fun EntranceCountUpText(
                 }
             )
     )
+}
+
+@Composable
+private fun rememberPreviewHeatmapUiState(): ActivityHeatmapUiState {
+    val earlyLabel = stringResource(R.string.stats_heatmap_bucket_early)
+    val developingLabel = stringResource(R.string.stats_heatmap_bucket_developing)
+    val matureLabel = stringResource(R.string.stats_heatmap_bucket_mature)
+    val expertLabel = stringResource(R.string.stats_heatmap_bucket_expert)
+
+    return remember(earlyLabel, developingLabel, matureLabel, expertLabel) {
+        val endEpoch = 20789L
+        val startEpoch = endEpoch - 364L
+        val days = (0 until 365).map { offset ->
+            val seed = sin(offset * 12.9898 + 78.233) * 43758.5453
+            val rand = seed - kotlin.math.floor(seed)
+            val score = rand + if (offset > 260) 0.22 else if (offset > 150) 0.10 else 0.0
+            val level = when {
+                offset >= 347 -> if (score > 0.85) 4 else if (score > 0.6) 3 else if (score > 0.35) 2 else 1
+                score > 0.92 -> 4
+                score > 0.76 -> 3
+                score > 0.54 -> 2
+                score > 0.35 -> 1
+                else -> 0
+            }
+            val count = when (level) {
+                4 -> 78
+                3 -> 44
+                2 -> 22
+                1 -> 8
+                else -> 0
+            }
+            HeatmapDay(date = startEpoch + offset, count = count, level = level)
+        }
+        val activeDays = days.count { it.count > 0 }
+        val totalReviews = days.sumOf { it.count }
+
+        ActivityHeatmapUiState(
+            heatmapData = days,
+            panoramaData = MemoryPanoramaData(
+                totalCount = 1260,
+                buckets = listOf(
+                    PanoramaBucket("young_early", earlyLabel, 142, 0.11f, StabilityEarlyHex),
+                    PanoramaBucket("young_developing", developingLabel, 386, 0.31f, StabilityDevelopingHex),
+                    PanoramaBucket("mature", matureLabel, 478, 0.38f, StabilityMatureHex),
+                    PanoramaBucket("expert", expertLabel, 254, 0.20f, StabilityExpertHex)
+                )
+            ),
+            streak = 18,
+            longestStreak = 42,
+            totalActiveDays = activeDays,
+            bestDayCount = 98,
+            bestDayDate = endEpoch - 39L,
+            dailyAverage = if (activeDays > 0) totalReviews / activeDays else 0,
+            todayCount = 44,
+            isLoading = false
+        )
+    }
+}
+
+@Preview(
+    name = "Tablet Landscape Light",
+    showBackground = true,
+    device = "spec:width=1280dp,height=800dp,dpi=240"
+)
+@Composable
+private fun ActivityHeatmapTabletLandscapeLightPreview() {
+    NemoTheme(darkTheme = false) {
+        ActivityHeatmapContent(
+            uiState = rememberPreviewHeatmapUiState(),
+            onBack = {},
+            onShareClick = {}
+        )
+    }
+}
+
+@Preview(
+    name = "Tablet Landscape Dark",
+    showBackground = true,
+    device = "spec:width=1280dp,height=800dp,dpi=240"
+)
+@Composable
+private fun ActivityHeatmapTabletLandscapeDarkPreview() {
+    NemoTheme(darkTheme = true) {
+        ActivityHeatmapContent(
+            uiState = rememberPreviewHeatmapUiState(),
+            onBack = {},
+            onShareClick = {}
+        )
+    }
+}
+
+@Preview(
+    name = "Phone Portrait Light",
+    showBackground = true,
+    device = "spec:width=411dp,height=915dp,dpi=420"
+)
+@Composable
+private fun ActivityHeatmapPhonePortraitPreview() {
+    NemoTheme(darkTheme = false) {
+        ActivityHeatmapContent(
+            uiState = rememberPreviewHeatmapUiState(),
+            onBack = {},
+            onShareClick = {}
+        )
+    }
 }
 

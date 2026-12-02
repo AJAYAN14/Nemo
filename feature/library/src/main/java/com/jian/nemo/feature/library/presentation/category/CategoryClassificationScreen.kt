@@ -91,7 +91,8 @@ fun CategoryClassificationScreen(
     source: String = "practice",
     onNavigateBack: () -> Unit = {},
     onCategorySelected: (String, String) -> Unit = { _, _ -> },
-    viewModel: CategoryClassificationViewModel = hiltViewModel()
+    viewModel: CategoryClassificationViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val settingIconStyle by viewModel.settingIconStyle.collectAsStateWithLifecycle()
 
@@ -99,7 +100,8 @@ fun CategoryClassificationScreen(
         source = source,
         settingIconStyle = settingIconStyle,
         onNavigateBack = onNavigateBack,
-        onCategorySelected = onCategorySelected
+        onCategorySelected = onCategorySelected,
+        isEmbedded = isEmbedded
     )
 }
 
@@ -109,7 +111,8 @@ internal fun CategoryClassificationContent(
     settingIconStyle: SettingIconStyle,
     onNavigateBack: () -> Unit,
     onCategorySelected: (String, String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isEmbedded: Boolean = false
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isSoftTranslucent = settingIconStyle == SettingIconStyle.SOFT_TRANSLUCENT
@@ -206,7 +209,7 @@ internal fun CategoryClassificationContent(
                         start = safeStart + 16.dp,
                         end = safeEnd + 16.dp,
                         top = statusBarTop + 60.dp + 16.dp,
-                        bottom = navBarBottom + 24.dp
+                        bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
                     )
             ) {
                 SectionHeader(title = stringResource(R.string.lib_category_section_basic), delay = 0)
@@ -264,7 +267,8 @@ internal fun CategoryClassificationContent(
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
                     backdrop = activeBackdrop,
-                    backButtonSize = 48.dp
+                    backButtonSize = 48.dp,
+                    showBackButton = !isEmbedded
                 )
             }
         }

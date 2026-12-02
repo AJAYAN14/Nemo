@@ -87,6 +87,8 @@ import com.jian.nemo.feature.statistics.navigation.historicalStatisticsScreen
 import com.jian.nemo.feature.statistics.navigation.leechManagementScreen
 import com.jian.nemo.feature.statistics.navigation.forgettingCurveScreen
 import com.jian.nemo.feature.test.navigation.testScreen
+import com.jian.nemo.feature.test.navigation.navigateToTest
+import com.jian.nemo.feature.test.navigation.navigateToTypingTest
 import com.jian.nemo.feature.test.navigation.navigateToTestSettings
 import com.jian.nemo.feature.user.AccountManagementModalDialog
 import com.jian.nemo.feature.user.AccountManagementScreen
@@ -423,50 +425,111 @@ fun NemoNavHost(
             popEnterTransition = mainPopEnterTransition,
             popExitTransition = mainPopExitTransition
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        compositingStrategy = if (transition.currentState != transition.targetState) {
-                            CompositingStrategy.Offscreen
-                        } else {
-                            CompositingStrategy.Auto
+            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            compositingStrategy = if (transition.currentState != transition.targetState) {
+                                CompositingStrategy.Offscreen
+                            } else {
+                                CompositingStrategy.Auto
+                            }
                         }
-                    }
-            ) {
-                com.jian.nemo.feature.statistics.presentation.dashboard.ProgressDashboardScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                    onNavigateToCategoryPractice = {
-                        navController.navigate(NavDestination.categoryClassification("practice"))
-                    },
-                    onNavigateToLearningCalendar = {
-                        navController.navigate(NavDestination.LEARNING_CALENDAR)
-                    },
-                    onNavigateToStatistics = {
-                        navController.navigate(NavDestination.STATISTICS)
-                    },
-                    onNavigateToHistoricalStatistics = {
-                        navController.navigate(NavDestination.HISTORICAL_STATISTICS)
-                    },
-                    onNavigateToWordList = {
-                        navController.navigate(NavDestination.WORD_LIST)
-                    },
-                    onNavigateToGrammarList = {
-                        navController.navigate(NavDestination.GRAMMAR_LIST)
-                    },
-                    onNavigateToLibrary = {
-                        navController.navigate(NavDestination.LIBRARY)
-                    },
-                    onNavigateToCategoryVocabulary = {
-                        navController.navigate(NavDestination.categoryClassification("vocabulary"))
-                    },
-                    onNavigateToLeechManagement = {
-                        navController.navigate(NavDestination.LEECH_MANAGEMENT)
-                    },
-                    onNavigateToForgettingCurve = {
-                        navController.navigate(NavDestination.FORGETTING_CURVE)
-                    }
-                )
+                ) {
+                    com.jian.nemo.feature.statistics.presentation.dashboard.ProgressDashboardScreen(
+                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateToCategoryPractice = {
+                            navController.navigate(NavDestination.categoryClassification("practice"))
+                        },
+                        onNavigateToLearningCalendar = {
+                            navController.navigate(NavDestination.LEARNING_CALENDAR)
+                        },
+                        onNavigateToStatistics = {
+                            navController.navigate(NavDestination.STATISTICS)
+                        },
+                        onNavigateToHistoricalStatistics = {
+                            navController.navigate(NavDestination.HISTORICAL_STATISTICS)
+                        },
+                        onNavigateToWordList = {
+                            navController.navigate(NavDestination.WORD_LIST)
+                        },
+                        onNavigateToGrammarList = {
+                            navController.navigate(NavDestination.GRAMMAR_LIST)
+                        },
+                        onNavigateToLibrary = {
+                            navController.navigate(NavDestination.LIBRARY)
+                        },
+                        onNavigateToCategoryVocabulary = {
+                            navController.navigate(NavDestination.categoryClassification("vocabulary"))
+                        },
+                        onNavigateToLeechManagement = {
+                            navController.navigate(NavDestination.LEECH_MANAGEMENT)
+                        },
+                        onNavigateToForgettingCurve = {
+                            navController.navigate(NavDestination.FORGETTING_CURVE)
+                        },
+                        onNavigateToWordDetail = { wordId ->
+                            navController.navigate(NavDestination.wordDetail(wordId))
+                        },
+                        onNavigateToGrammarDetail = { grammarId ->
+                            navController.navigate(NavDestination.grammarDetail(grammarId))
+                        },
+                        externalDetailContent = { destination ->
+                            when (destination) {
+                                com.jian.nemo.feature.statistics.presentation.dashboard.ProgressDetailDestination.WORD_LIST -> {
+                                    com.jian.nemo.feature.library.presentation.list.WordListScreen(
+                                        onNavigateBack = {},
+                                        onNavigateToWordDetail = { wordId ->
+                                            navController.navigate(NavDestination.wordDetail(wordId))
+                                        },
+                                        isEmbedded = true
+                                    )
+                                }
+                                com.jian.nemo.feature.statistics.presentation.dashboard.ProgressDetailDestination.GRAMMAR_LIST -> {
+                                    com.jian.nemo.feature.library.presentation.list.GrammarListScreen(
+                                        onNavigateBack = {},
+                                        onNavigateToGrammarDetail = { grammarId ->
+                                            navController.navigate(NavDestination.grammarDetail(grammarId))
+                                        },
+                                        isEmbedded = true
+                                    )
+                                }
+                                com.jian.nemo.feature.statistics.presentation.dashboard.ProgressDetailDestination.CATEGORY_VOCABULARY -> {
+                                    com.jian.nemo.feature.library.presentation.category.CategoryClassificationScreen(
+                                        source = "vocabulary",
+                                        onNavigateBack = {},
+                                        onCategorySelected = { categoryId, categoryTitle ->
+                                            navController.navigate(
+                                                NavDestination.categoryWords(categoryId, categoryTitle)
+                                            )
+                                        },
+                                        isEmbedded = true
+                                    )
+                                }
+                                com.jian.nemo.feature.statistics.presentation.dashboard.ProgressDetailDestination.LIBRARY -> {
+                                    com.jian.nemo.feature.library.presentation.expression.ExpressionScreen(
+                                        onNavigateBack = {},
+                                        isEmbedded = true
+                                    )
+                                }
+                                com.jian.nemo.feature.statistics.presentation.dashboard.ProgressDetailDestination.CATEGORY_PRACTICE -> {
+                                    com.jian.nemo.feature.library.presentation.category.CategoryClassificationScreen(
+                                        source = "practice",
+                                        onNavigateBack = {},
+                                        onCategorySelected = { categoryId, categoryTitle ->
+                                            navController.navigate(
+                                                NavDestination.categoryCardBrowse(categoryId, categoryTitle)
+                                            )
+                                        },
+                                        isEmbedded = true
+                                    )
+                                }
+                                else -> Unit
+                            }
+                        }
+                    )
+                }
             }
         }
 
@@ -492,6 +555,61 @@ fun NemoNavHost(
                     },
                     onNavigateToAbilityWorkshop = {
                         navController.navigate(NavDestination.ABILITY_WORKSHOP)
+                    },
+                    onNavigateToTestExecution = { event ->
+                        when (event) {
+                            is com.jian.nemo.feature.test.presentation.settings.model.TestNavigationEvent.NavigateToTest -> {
+                                navController.navigateToTest(
+                                    level = event.level,
+                                    mode = event.mode,
+                                    questionType = event.questionType,
+                                    contentType = event.contentType,
+                                    source = event.source
+                                )
+                            }
+                            is com.jian.nemo.feature.test.presentation.settings.model.TestNavigationEvent.NavigateToTypingTest -> {
+                                navController.navigateToTypingTest(event.level)
+                            }
+                        }
+                    },
+                    onNavigateToAbilityGame = { gameType ->
+                        when (gameType) {
+                            "verb_conjugation" -> navController.navigate(NavDestination.VERB_CONJUGATION)
+                            "listening_comprehension" -> navController.navigate(NavDestination.LISTENING_COMPREHENSION)
+                            "word_cloze" -> navController.navigate(NavDestination.WORD_CLOZE)
+                        }
+                    },
+                    externalDetailContent = { destination ->
+                        when (destination) {
+                            com.jian.nemo.feature.test.presentation.dashboard.TestDetailDestination.MISTAKES -> {
+                                com.jian.nemo.feature.collection.mistakes.MistakesScreen(
+                                    onNavigateToWordMistakes = {
+                                        navController.navigate(WRONG_WORDS_ROUTE)
+                                    },
+                                    onNavigateToGrammarMistakes = {
+                                        navController.navigate(WRONG_GRAMMARS_ROUTE)
+                                    },
+                                    onNavigateBack = {},
+                                    isEmbedded = true
+                                )
+                            }
+                            com.jian.nemo.feature.test.presentation.dashboard.TestDetailDestination.FAVORITES -> {
+                                com.jian.nemo.feature.collection.favorites.FavoritesScreen(
+                                    onNavigateToWordFavorites = {
+                                        navController.navigate(FAVORITE_WORDS_ROUTE)
+                                    },
+                                    onNavigateToGrammarFavorites = {
+                                        navController.navigate(FAVORITE_QUESTIONS_ROUTE)
+                                    },
+                                    onWordClick = { wordId ->
+                                        navController.navigate(NavDestination.wordDetail(wordId))
+                                    },
+                                    onNavigateBack = {},
+                                    isEmbedded = true
+                                )
+                            }
+                            else -> Unit
+                        }
                     }
                 )
             }

@@ -1,16 +1,21 @@
 package com.jian.nemo.feature.collection.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.common.NemoLiquidMenuButton
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidMenuTrigger
+import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
 import com.jian.nemo.feature.collection.R
 import com.kyant.backdrop.Backdrop
@@ -155,13 +160,17 @@ fun CollectionActionButton(
 ) {
     val items = ActiveNativeCollectionMenuItems.value
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val iconColor = MaterialTheme.colorScheme.onSurface
 
     if (items.isNotEmpty()) {
+        val useComposeResting = content == null
         NemoNativeLiquidMenuTrigger(
             items = items,
             modifier = modifier,
             buttonSize = buttonSize,
             colorScheme = if (isDarkTheme) "dark" else "light",
+            restingInOverlay = !useComposeResting,
+            iconColor = iconColor.toArgb(),
             onSelect = { item, _ ->
                 ActiveNativeCollectionMenuActionHandler.value?.invoke(item.id)
             },
@@ -170,6 +179,32 @@ fun CollectionActionButton(
                 if (open != isExpanded) {
                     onClick()
                 }
+            },
+            contentWithOpen = if (useComposeResting) {
+                { openMenu ->
+                    FrostedLiquidGlassButton(
+                        onClick = openMenu,
+                        shape = CircleShape,
+                        backdrop = backdrop,
+                        hasLens = backdrop != null,
+                        chromaticAberration = false,
+                        contentPadding = PaddingValues(0.dp),
+                        isInteractive = true,
+                        modifier = Modifier.size(buttonSize)
+                    ) {
+                        Canvas(modifier = Modifier.size(buttonSize)) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val dotRadius = 3.6.dp.toPx()
+                            val spacing = 8.5.dp.toPx()
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx - spacing, cy))
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx, cy))
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx + spacing, cy))
+                        }
+                    }
+                }
+            } else {
+                null
             },
             content = content
         )

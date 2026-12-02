@@ -94,7 +94,8 @@ import kotlinx.coroutines.launch
 fun GrammarListScreen(
     onNavigateBack: () -> Unit,
     onNavigateToGrammarDetail: (Int) -> Unit,
-    viewModel: GrammarListViewModel = hiltViewModel()
+    viewModel: GrammarListViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
@@ -110,7 +111,8 @@ fun GrammarListScreen(
         onFilterSelected = viewModel::onFilterStateChanged,
         onLevelSelected = viewModel::onSelectedLevelChanged,
         onRefresh = viewModel::onRefresh,
-        onClearSyncMessage = viewModel::clearSyncMessage
+        onClearSyncMessage = viewModel::clearSyncMessage,
+        isEmbedded = isEmbedded
     )
 }
 
@@ -127,7 +129,8 @@ internal fun GrammarListContent(
     onLevelSelected: (String) -> Unit,
     onRefresh: () -> Unit,
     onClearSyncMessage: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isEmbedded: Boolean = false
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val isSoftTranslucent = iconStyle == SettingIconStyle.SOFT_TRANSLUCENT
@@ -207,7 +210,7 @@ internal fun GrammarListContent(
                             start = safeStart,
                             end = safeEnd,
                             top = statusBarTop + 128.dp + 16.dp,
-                            bottom = bottomInset + 24.dp
+                            bottom = bottomInset + if (isEmbedded) 104.dp else 24.dp
                         ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -313,14 +316,15 @@ internal fun GrammarListContent(
                 onSearchQueryChange = onSearchQueryChange,
                 searchPlaceholder = stringResource(R.string.lib_grammar_list_search_placeholder),
                 isDark = isDark,
-                backgroundColor = backgroundColor
+                backgroundColor = backgroundColor,
+                showBackButton = !isEmbedded
             )
 
             LibraryScrollToTopButton(
                 lazyListState = lazyListState,
                 backdrop = activeBackdrop,
                 isMenuExpanded = isMenuExpanded,
-                bottomPadding = bottomInset + 20.dp
+                bottomPadding = bottomInset + if (isEmbedded) 104.dp else 20.dp
             )
 
             val failedKeyword = stringResource(R.string.library_list_label_sync_failed_keyword)

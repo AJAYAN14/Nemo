@@ -3,10 +3,16 @@ package com.jian.nemo.feature.learning.presentation.components.cards
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,15 +20,19 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -32,18 +42,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -55,8 +71,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.designsystem.theme.NemoNeutralGray
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackground
@@ -95,6 +113,8 @@ import com.jian.nemo.feature.learning.presentation.components.common.LearnHeader
 import com.jian.nemo.feature.learning.presentation.components.common.LearnHeaderMoreMenuButton
 import com.jian.nemo.feature.learning.presentation.components.common.LearningStatusBar
 import com.jian.nemo.feature.learning.presentation.components.srs.SRSActionArea
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /**
  * 语法学习平面内容视图（支持多用法横向分段切换）
@@ -355,78 +375,24 @@ fun GrammarLearningView(
                     Spacer(modifier = Modifier.height(18.dp))
 
                     if (grammar.usages.size > 1) {
-                        val isScrollableTabs = grammar.usages.size > 3
-                        val tabRowModifier = if (isScrollableTabs) {
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedRectangle(12.dp))
-                                .background(segmentTrackColor)
-                                .horizontalScroll(rememberScrollState())
-                                .padding(4.dp)
-                        } else {
-                            Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedRectangle(12.dp))
-                                .background(segmentTrackColor)
-                                .padding(4.dp)
-                        }
-
-                        Row(
-                            modifier = tabRowModifier,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            grammar.usages.forEachIndexed { index, _ ->
-                                val isSelected = safeUsageIndex == index
-                                val labelNum = chineseNumbers.getOrNull(index) ?: (index + 1).toString()
-                                val tabTitle = stringResource(R.string.learn_grammar_card_label_usage_prefix, labelNum)
-                                val itemModifier = if (isScrollableTabs) {
-                                    Modifier
-                                        .clip(RoundedRectangle(8.dp))
-                                        .background(if (isSelected) segmentSelectedColor else Color.Transparent)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) {
-                                            if (safeUsageIndex != index) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                selectedUsageIndex = index
-                                            }
-                                        }
-                                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                                } else {
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(RoundedRectangle(8.dp))
-                                        .background(if (isSelected) segmentSelectedColor else Color.Transparent)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) {
-                                            if (safeUsageIndex != index) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                selectedUsageIndex = index
-                                            }
-                                        }
-                                        .padding(vertical = 8.dp)
-                                }
-
-                                Box(
-                                    modifier = itemModifier,
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = tabTitle,
-                                        color = if (isSelected) primaryTextColor else secondaryTextColor,
-                                        fontSize = (13f * labelScale).sp,
-                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                        GrammarUsageSegmentedControl(
+                            grammarId = grammar.id,
+                            usageCount = grammar.usages.size,
+                            selectedIndex = safeUsageIndex,
+                            chineseNumbers = chineseNumbers,
+                            labelScale = labelScale,
+                            isDarkTheme = isDarkTheme,
+                            primaryTextColor = primaryTextColor,
+                            secondaryTextColor = secondaryTextColor,
+                            trackColor = segmentTrackColor,
+                            selectedColor = segmentSelectedColor,
+                            onSelect = { index ->
+                                if (safeUsageIndex != index) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    selectedUsageIndex = index
                                 }
                             }
-                        }
+                        )
 
                         Spacer(modifier = Modifier.height(18.dp))
                     }
@@ -436,7 +402,36 @@ fun GrammarLearningView(
                         AnimatedContent(
                             targetState = safeUsageIndex to currentUsage,
                             transitionSpec = {
-                                fadeIn(animationSpec = tween(180)) togetherWith fadeOut(animationSpec = tween(120))
+                                val isForward = targetState.first >= initialState.first
+                                val enter = fadeIn(
+                                    animationSpec = tween(
+                                        durationMillis = 220,
+                                        easing = FastOutSlowInEasing
+                                    )
+                                ) + slideInHorizontally(
+                                    animationSpec = tween(
+                                        durationMillis = 240,
+                                        easing = FastOutSlowInEasing
+                                    )
+                                ) { width ->
+                                    val offset = (width * 0.12f).roundToInt()
+                                    if (isForward) offset else -offset
+                                }
+                                val exit = fadeOut(
+                                    animationSpec = tween(
+                                        durationMillis = 150,
+                                        easing = FastOutSlowInEasing
+                                    )
+                                ) + slideOutHorizontally(
+                                    animationSpec = tween(
+                                        durationMillis = 200,
+                                        easing = FastOutSlowInEasing
+                                    )
+                                ) { width ->
+                                    val offset = (width * 0.12f).roundToInt()
+                                    if (isForward) -offset else offset
+                                }
+                                (enter togetherWith exit).using(SizeTransform(clip = false))
                             },
                             label = "grammarUsageTabTransition"
                         ) { (usageIdx, usage) ->
@@ -455,6 +450,155 @@ fun GrammarLearningView(
                                 displaySettings = displaySettings
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GrammarUsageSegmentedControl(
+    grammarId: Int,
+    usageCount: Int,
+    selectedIndex: Int,
+    chineseNumbers: Array<String>,
+    labelScale: Float,
+    isDarkTheme: Boolean,
+    primaryTextColor: Color,
+    secondaryTextColor: Color,
+    trackColor: Color,
+    selectedColor: Color,
+    onSelect: (Int) -> Unit
+) {
+    val density = LocalDensity.current
+    val isScrollableTabs = usageCount > 3
+    val scrollState = rememberScrollState()
+    val itemBounds = remember(grammarId, usageCount) { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    var rowHeightPx by remember(grammarId, usageCount) { mutableIntStateOf(0) }
+    val indicatorX = remember(grammarId, usageCount) { Animatable(0f) }
+    val indicatorW = remember(grammarId, usageCount) { Animatable(0f) }
+    var hasSnapped by remember(grammarId, usageCount) { mutableStateOf(false) }
+
+    val maxBarWidth = when (usageCount) {
+        2 -> 260.dp
+        3 -> 360.dp
+        else -> 420.dp
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .widthIn(max = maxBarWidth)
+            .fillMaxWidth()
+            .clip(Capsule())
+            .background(trackColor)
+    ) {
+        val viewportWidthPx = with(density) { maxWidth.toPx() }
+        val targetBounds = itemBounds[selectedIndex]
+
+        LaunchedEffect(selectedIndex, targetBounds) {
+            if (targetBounds != null && targetBounds.second > 0f) {
+                if (!hasSnapped) {
+                    indicatorX.snapTo(targetBounds.first)
+                    indicatorW.snapTo(targetBounds.second)
+                    hasSnapped = true
+                } else {
+                    val spec = spring<Float>(
+                        dampingRatio = 0.82f,
+                        stiffness = 450f
+                    )
+                    launch { indicatorX.animateTo(targetBounds.first, spec) }
+                    launch { indicatorW.animateTo(targetBounds.second, spec) }
+                    if (isScrollableTabs && scrollState.maxValue > 0) {
+                        val centerOffset = (targetBounds.first + targetBounds.second / 2f - viewportWidthPx / 2f)
+                            .roundToInt()
+                            .coerceIn(0, scrollState.maxValue)
+                        launch { scrollState.animateScrollTo(centerOffset) }
+                    }
+                }
+            }
+        }
+
+        val innerScrollModifier = if (isScrollableTabs) {
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(scrollState)
+                .padding(4.dp)
+        } else {
+            Modifier
+                .fillMaxWidth()
+                .padding(4.dp)
+        }
+
+        Box(modifier = innerScrollModifier) {
+            if (hasSnapped && rowHeightPx > 0) {
+                val indicatorWidthDp = with(density) { indicatorW.value.toDp() }
+                val indicatorHeightDp = with(density) { rowHeightPx.toDp() }
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(indicatorX.value.roundToInt(), 0) }
+                        .width(indicatorWidthDp)
+                        .height(indicatorHeightDp)
+                        .shadow(
+                            elevation = if (isDarkTheme) 2.dp else 1.dp,
+                            shape = Capsule(),
+                            clip = false
+                        )
+                        .clip(Capsule())
+                        .background(selectedColor)
+                )
+            }
+
+            Row(
+                modifier = if (isScrollableTabs) Modifier else Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (index in 0 until usageCount) {
+                    val isSelected = selectedIndex == index
+                    val labelNum = chineseNumbers.getOrNull(index) ?: (index + 1).toString()
+                    val tabTitle = stringResource(R.string.learn_grammar_card_label_usage_prefix, labelNum)
+                    val textColor by animateColorAsState(
+                        targetValue = if (isSelected) primaryTextColor else secondaryTextColor,
+                        animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+                        label = "grammarUsageTabTextColor_$index"
+                    )
+
+                    val baseItemModifier = if (isScrollableTabs) {
+                        Modifier
+                    } else {
+                        Modifier.weight(1f)
+                    }
+
+                    Box(
+                        modifier = baseItemModifier
+                            .onGloballyPositioned { coords ->
+                                itemBounds[index] = coords.positionInParent().x to coords.size.width.toFloat()
+                                if (coords.size.height > rowHeightPx) {
+                                    rowHeightPx = coords.size.height
+                                }
+                            }
+                            .clip(Capsule())
+                            .background(if (!hasSnapped && isSelected) selectedColor else Color.Transparent)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { onSelect(index) }
+                            .padding(
+                                horizontal = if (isScrollableTabs) 14.dp else 8.dp,
+                                vertical = 8.dp
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = tabTitle,
+                            color = textColor,
+                            fontSize = (13f * labelScale).sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }

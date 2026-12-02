@@ -1,8 +1,19 @@
 package com.jian.nemo.feature.library.presentation.detail
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +26,7 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -50,6 +62,7 @@ import com.jian.nemo.core.ui.component.ContentReportDialog
 import com.jian.nemo.feature.library.R
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import kotlin.math.roundToInt
 
 /**
  * 语法详情界面 (UI/UX Pro Max)
@@ -296,11 +309,17 @@ private fun GrammarDetailContent(
                 val currentUsage = usages[safeIndex]
 
                 if (usages.size > 1) {
+                    val usageListState = rememberLazyListState()
+                    LaunchedEffect(safeIndex) {
+                        usageListState.animateScrollToItem(safeIndex)
+                    }
+
                     androidx.compose.foundation.lazy.LazyRow(
+                        state = usageListState,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         items(usages.size) { idx ->
                             val usageItem = usages[idx]
@@ -309,13 +328,29 @@ private fun GrammarDetailContent(
                                 ?: stringResource(R.string.lib_grammar_detail_usage_title, idx + 1)
                             val prefix = "§${(idx + 1).toString().padStart(2, '0')}"
 
+                            val chipContainerColor by animateColorAsState(
+                                targetValue = if (isSelected) accentColor.copy(alpha = if (isDark) 0.18f else 0.12f) else Color.Transparent,
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                label = "usageChipBg_$idx"
+                            )
+                            val chipBorderColor by animateColorAsState(
+                                targetValue = if (isSelected) accentColor.copy(alpha = 0.45f) else dividerColor,
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                label = "usageChipBorder_$idx"
+                            )
+                            val chipTextColor by animateColorAsState(
+                                targetValue = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                label = "usageChipText_$idx"
+                            )
+
                             Surface(
                                 onClick = { setSelectedUsageIndex(idx) },
                                 shape = Capsule(),
-                                color = if (isSelected) accentColor.copy(alpha = if (isDark) 0.18f else 0.12f) else Color.Transparent,
+                                color = chipContainerColor,
                                 border = BorderStroke(
                                     width = 1.dp,
-                                    color = if (isSelected) accentColor.copy(alpha = 0.45f) else dividerColor
+                                    color = chipBorderColor
                                 )
                             ) {
                                 Text(
@@ -323,7 +358,7 @@ private fun GrammarDetailContent(
                                     style = MaterialTheme.typography.labelMedium.copy(
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     ),
-                                    color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    color = chipTextColor,
                                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
                             }
@@ -331,94 +366,121 @@ private fun GrammarDetailContent(
                     }
                 }
 
-                // === 1.4 接续公式条 ===
-                if (currentUsage.connection.isNotBlank()) {
-                    Text(
-                        text = stringResource(R.string.lib_grammar_detail_section_connection),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = connectionColor
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FormulaConnectionBox(
-                        connectionText = currentUsage.connection.trim(),
-                        accentColor = connectionColor,
-                        isDark = isDark
-                    )
-                    Spacer(modifier = Modifier.height(20.dp))
-                }
-
-                // === 1.5 意味与语感 ===
-                if (currentUsage.explanation.isNotBlank()) {
-                    Text(
-                        text = stringResource(R.string.lib_grammar_detail_section_explanation),
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                        color = accentColor
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    com.jian.nemo.core.ui.component.text.FuriganaText(
-                        text = currentUsage.explanation,
-                        baseTextStyle = MaterialTheme.typography.bodyLarge.copy(
-                            fontWeight = FontWeight.Normal,
-                            fontSize = 16.sp,
-                            lineHeight = 27.sp
-                        ),
-                        baseTextColor = MaterialTheme.colorScheme.onSurface,
-                        furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.75f) else accentColor.copy(alpha = 0.65f),
-                        furiganaTextSize = 10.sp
-                    )
-                    Spacer(modifier = Modifier.height(20.dp))
-                }
-
-                // === 1.6 编者提醒（注意事项边注） ===
-                if (!currentUsage.notes.isNullOrBlank()) {
-                    EditorialNotesBox(
-                        notes = currentUsage.notes!!.trim(),
-                        notesColor = notesColor,
-                        isDark = isDark
-                    )
-                    Spacer(modifier = Modifier.height(22.dp))
-                }
-
-                // === 1.7 实战例句 ===
-                if (currentUsage.examples.isNotEmpty()) {
-                    HorizontalDivider(color = dividerColor)
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.lib_grammar_detail_section_examples),
-                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = stringResource(R.string.lib_grammar_detail_examples_count, currentUsage.examples.size),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    currentUsage.examples.forEachIndexed { exIndex, example ->
-                        GrammarExampleItem(
-                            sentence = example.sentence,
-                            translation = example.translation,
-                            source = example.source,
-                            isDark = isDark,
-                            playingAudioId = playingAudioId,
-                            onPlayAudio = onPlayAudio,
-                            grammarId = grammar.id,
-                            usageIndex = safeIndex,
-                            exampleIndex = exIndex,
-                            accentColor = accentColor
-                        )
-                        if (exIndex < currentUsage.examples.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(vertical = 4.dp),
-                                color = dividerColor.copy(alpha = 0.65f)
+                AnimatedContent(
+                    targetState = safeIndex to currentUsage,
+                    transitionSpec = {
+                        val isForward = targetState.first >= initialState.first
+                        val enter = fadeIn(
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                        ) + slideInHorizontally(
+                            animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing)
+                        ) { width ->
+                            val offset = (width * 0.12f).roundToInt()
+                            if (isForward) offset else -offset
+                        }
+                        val exit = fadeOut(
+                            animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+                        ) + slideOutHorizontally(
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
+                        ) { width ->
+                            val offset = (width * 0.12f).roundToInt()
+                            if (isForward) -offset else offset
+                        }
+                        (enter togetherWith exit).using(SizeTransform(clip = false))
+                    },
+                    label = "grammarDetailUsageTransition"
+                ) { (targetUsageIndex, targetUsage) ->
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // === 1.4 接续公式条 ===
+                        if (targetUsage.connection.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.lib_grammar_detail_section_connection),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = connectionColor
                             )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            FormulaConnectionBox(
+                                connectionText = targetUsage.connection.trim(),
+                                accentColor = connectionColor,
+                                isDark = isDark
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
+
+                        // === 1.5 意味与语感 ===
+                        if (targetUsage.explanation.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.lib_grammar_detail_section_explanation),
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                color = accentColor
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            com.jian.nemo.core.ui.component.text.FuriganaText(
+                                text = targetUsage.explanation,
+                                baseTextStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    fontWeight = FontWeight.Normal,
+                                    fontSize = 16.sp,
+                                    lineHeight = 27.sp
+                                ),
+                                baseTextColor = MaterialTheme.colorScheme.onSurface,
+                                furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.75f) else accentColor.copy(alpha = 0.65f),
+                                furiganaTextSize = 10.sp
+                            )
+                            Spacer(modifier = Modifier.height(20.dp))
+                        }
+
+                        // === 1.6 编者提醒（注意事项边注） ===
+                        if (!targetUsage.notes.isNullOrBlank()) {
+                            EditorialNotesBox(
+                                notes = targetUsage.notes!!.trim(),
+                                notesColor = notesColor,
+                                isDark = isDark
+                            )
+                            Spacer(modifier = Modifier.height(22.dp))
+                        }
+
+                        // === 1.7 实战例句 ===
+                        if (targetUsage.examples.isNotEmpty()) {
+                            HorizontalDivider(color = dividerColor)
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.lib_grammar_detail_section_examples),
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = stringResource(R.string.lib_grammar_detail_examples_count, targetUsage.examples.size),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            targetUsage.examples.forEachIndexed { exIndex, example ->
+                                GrammarExampleItem(
+                                    sentence = example.sentence,
+                                    translation = example.translation,
+                                    source = example.source,
+                                    isDark = isDark,
+                                    playingAudioId = playingAudioId,
+                                    onPlayAudio = onPlayAudio,
+                                    grammarId = grammar.id,
+                                    usageIndex = targetUsageIndex,
+                                    exampleIndex = exIndex,
+                                    accentColor = accentColor
+                                )
+                                if (exIndex < targetUsage.examples.lastIndex) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        color = dividerColor.copy(alpha = 0.65f)
+                                    )
+                                }
+                            }
                         }
                     }
                 }

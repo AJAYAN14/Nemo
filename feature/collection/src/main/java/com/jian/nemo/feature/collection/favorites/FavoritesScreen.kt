@@ -69,7 +69,8 @@ fun FavoritesScreen(
     onNavigateToWordFavorites: () -> Unit = {},
     onNavigateToGrammarFavorites: () -> Unit = {},
     onWordClick: (Int) -> Unit = {},
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val iconStyle by viewModel.iconStyle.collectAsState()
@@ -110,7 +111,7 @@ fun FavoritesScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = statusBarTop + 60.dp + 16.dp,
-                        bottom = navBarBottom + 24.dp
+                        bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
                     )
             ) {
                 // 收藏列表
@@ -147,6 +148,7 @@ fun FavoritesScreen(
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
                 backButtonSize = 48.dp,
+                showBackButton = !isEmbedded,
                 actions = {
                     if (uiState.favoriteWordsCount > 0 || uiState.favoriteGrammarsCount > 0) {
                         CollectionActionButton(

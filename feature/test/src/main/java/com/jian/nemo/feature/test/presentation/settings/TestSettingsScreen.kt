@@ -54,7 +54,8 @@ fun TestSettingsScreen(
     onBack: () -> Unit,
     onNavigate: (com.jian.nemo.feature.test.presentation.settings.model.TestNavigationEvent) -> Unit,
     viewModel: TestSettingsViewModel = hiltViewModel(),
-    starterViewModel: TestStarterViewModel = hiltViewModel()
+    starterViewModel: TestStarterViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val isGenerating by starterViewModel.isGenerating.collectAsState()
@@ -469,9 +470,30 @@ fun TestSettingsScreen(
         updateConfig { cfg -> cfg.copy(timeLimitMinutes = it) }
     }
 
+    val onStartTestClick: () -> Unit = {
+        val currentTime = System.currentTimeMillis()
+        if (currentTime - lastClickTime > 500) {
+            lastClickTime = currentTime
+            scope.launch {
+                when (testModeId) {
+                    "typing" -> starterViewModel.startTypingTest(config)
+                    "card_matching" -> starterViewModel.startMatchingTest(config)
+                    "sorting" -> starterViewModel.startSortingTest(config)
+                    "multiple_choice" -> starterViewModel.startMultipleChoiceTest(config)
+                    else -> starterViewModel.startTest(config, com.jian.nemo.core.domain.model.TestMode.RANDOM)
+                }
+            }
+        }
+    }
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.padding(bottom = if (isEmbedded) 104.dp else 0.dp)
+            )
+        },
         containerColor = backgroundColor
     ) { _ ->
         Box(
@@ -479,6 +501,16 @@ fun TestSettingsScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
+            LaunchedEffect(Unit) {
+                starterViewModel.navigationEvent.collect { event -> onNavigate(event) }
+            }
+
+            LaunchedEffect(Unit) {
+                starterViewModel.errorEvent.collect { error ->
+                    snackbarHostState.showSnackbar(error)
+                }
+            }
+
             // 1. 底层滚动内容（被 backdrop 采样源录制）
             Column(
                 modifier = Modifier
@@ -514,8 +546,8 @@ fun TestSettingsScreen(
                     onUpdateConfig = { viewModel.updateConfig(it) }
                 )
 
-                // 底部弹性占位：预留悬浮按钮与导航栏高度
-                Spacer(modifier = Modifier.height(navBarBottom + 96.dp))
+                // 底部弹性占位：预留悬浮按钮或悬浮导航栏高度
+                Spacer(modifier = Modifier.height(navBarBottom + if (isEmbedded) 104.dp else 96.dp))
             }
 
             // 2. 悬浮顶栏与液态玻璃按钮（带柔和多阶垂直渐变保护遮罩，读取 backdrop 物理透镜折射，对齐热力图）
@@ -540,75 +572,96 @@ fun TestSettingsScreen(
                     onBack = { if (isGenerating) starterViewModel.cancelGeneration() else onBack() },
                     backgroundColor = Color.Transparent,
                     backdrop = backdrop,
-                    backButtonSize = 48.dp
+                    backButtonSize = 48.dp,
+                    showBackButton = !isEmbedded,
+                    actions = if (isEmbedded) {
+                        {
+                            ColoredLiquidGlassButton(
+                                onClick = onStartTestClick,
+                                tint = MaterialTheme.colorScheme.primary,
+                                tintAlpha = 0.95f,
+                                backdrop = backdrop,
+                                isInteractive = !isGenerating,
+                                shape = RoundedRectangle(22.dp),
+                                contentPadding = PaddingValues(horizontal = 20.dp),
+                                modifier = Modifier.height(44.dp)
+                            ) {
+                                Row(
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (isGenerating) {
+                                        NemoChasingDotsLoader(size = 18.dp)
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = stringResource(R.string.test_common_btn_preparing),
+                                            fontSize = 14.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    } else {
+                                        Text(
+                                            text = stringResource(R.string.test_common_btn_start_test),
+                                            fontSize = 15.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else null
                 )
             }
 
-            // 3. 悬浮开始测试按钮 (带底部渐变保护遮罩与 navigationBarsPadding)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0f),
-                                backgroundColor.copy(alpha = 0.6f),
-                                backgroundColor.copy(alpha = 0.95f)
+            // 3. 非嵌入模式下保留底部悬浮开始测试按钮
+            if (!isEmbedded) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    backgroundColor.copy(alpha = 0f),
+                                    backgroundColor.copy(alpha = 0.6f),
+                                    backgroundColor.copy(alpha = 0.95f)
+                                )
                             )
                         )
-                    )
-                    .navigationBarsPadding()
-                    .padding(horizontal = 24.dp, vertical = 16.dp)
-            ) {
-                 LaunchedEffect(Unit) {
-                    starterViewModel.navigationEvent.collect { event -> onNavigate(event) }
-                }
-
-                LaunchedEffect(Unit) {
-                    starterViewModel.errorEvent.collect { error ->
-                        snackbarHostState.showSnackbar(error)
+                        .navigationBarsPadding()
+                        .padding(
+                            start = 24.dp,
+                            end = 24.dp,
+                            top = 16.dp,
+                            bottom = 16.dp
+                        )
+                ) {
+                    ColoredLiquidGlassButton(
+                        onClick = onStartTestClick,
+                        tint = MaterialTheme.colorScheme.primary,
+                        tintAlpha = 0.95f,
+                        backdrop = backdrop,
+                        isInteractive = !isGenerating,
+                        shape = RoundedRectangle(28.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (isGenerating) {
+                                NemoChasingDotsLoader(size = 24.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.test_common_btn_preparing), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            } else {
+                                Text(stringResource(R.string.test_common_btn_start_test), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            }
+                        }
                     }
                 }
-
-                 ColoredLiquidGlassButton(
-                     onClick = {
-                         val currentTime = System.currentTimeMillis()
-                         if (currentTime - lastClickTime > 500) {
-                             lastClickTime = currentTime
-                             scope.launch {
-                                 when (testModeId) {
-                                     "typing" -> starterViewModel.startTypingTest(config)
-                                     "card_matching" -> starterViewModel.startMatchingTest(config)
-                                     "sorting" -> starterViewModel.startSortingTest(config)
-                                     "multiple_choice" -> starterViewModel.startMultipleChoiceTest(config)
-                                     else -> starterViewModel.startTest(config, com.jian.nemo.core.domain.model.TestMode.RANDOM)
-                                 }
-                             }
-                         }
-                     },
-                     tint = MaterialTheme.colorScheme.primary,
-                     tintAlpha = 0.95f,
-                     backdrop = backdrop,
-                     isInteractive = !isGenerating,
-                     shape = RoundedRectangle(28.dp),
-                     modifier = Modifier
-                         .fillMaxWidth()
-                         .height(56.dp)
-                 ) {
-                     Row(
-                         horizontalArrangement = Arrangement.Center,
-                         verticalAlignment = Alignment.CenterVertically
-                     ) {
-                         if (isGenerating) {
-                             NemoChasingDotsLoader(size = 24.dp)
-                             Spacer(Modifier.width(8.dp))
-                             Text(stringResource(R.string.test_common_btn_preparing), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                         } else {
-                             Text(stringResource(R.string.test_common_btn_start_test), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                         }
-                     }
-                 }
             }
         }
     }

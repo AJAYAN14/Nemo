@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -238,18 +239,23 @@ fun LibraryLevelSelectionButton(
     modifier: Modifier = Modifier,
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
     buttonSize: Dp = 48.dp,
+    backdrop: Backdrop? = null,
     content: (@Composable () -> Unit)? = null
 ) {
     val items = rememberLibraryLevelMenuItems(
         selectedLevel = selectedLevel,
         countsByLevel = countsByLevel
     )
+    val iconColor = MaterialTheme.colorScheme.onSurface
+    val useComposeResting = content == null
 
     NemoNativeLiquidMenuTrigger(
         items = items,
         modifier = modifier,
         buttonSize = buttonSize,
         colorScheme = if (isDark) "dark" else "light",
+        restingInOverlay = !useComposeResting,
+        iconColor = iconColor.toArgb(),
         onSelect = { item, _ ->
             onLevelSelected(item.id)
             onExpandedChange(false)
@@ -259,6 +265,32 @@ fun LibraryLevelSelectionButton(
             if (open != isExpanded) {
                 onExpandedChange(open)
             }
+        },
+        contentWithOpen = if (useComposeResting) {
+            { openMenu ->
+                FrostedLiquidGlassButton(
+                    onClick = openMenu,
+                    shape = CircleShape,
+                    backdrop = backdrop,
+                    hasLens = backdrop != null,
+                    chromaticAberration = false,
+                    contentPadding = PaddingValues(0.dp),
+                    isInteractive = true,
+                    modifier = Modifier.size(buttonSize)
+                ) {
+                    Canvas(modifier = Modifier.size(buttonSize)) {
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val dotRadius = 3.6.dp.toPx()
+                        val spacing = 8.5.dp.toPx()
+                        drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx - spacing, cy))
+                        drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx, cy))
+                        drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx + spacing, cy))
+                    }
+                }
+            }
+        } else {
+            null
         },
         content = content
     )
@@ -551,7 +583,8 @@ fun CollapsibleLibraryHeader(
     searchPlaceholder: String,
     modifier: Modifier = Modifier,
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-    backgroundColor: Color = MaterialTheme.colorScheme.background
+    backgroundColor: Color = MaterialTheme.colorScheme.background,
+    showBackButton: Boolean = true
 ) {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -624,27 +657,29 @@ fun CollapsibleLibraryHeader(
                 }
             }
     ) {
-        Box(
-            modifier = Modifier
-                .padding(start = safeStart + 20.dp, top = statusBarTop + 6.dp)
-                .align(Alignment.TopStart)
-        ) {
-            FrostedLiquidGlassButton(
-                onClick = onBack,
-                backdrop = backdrop,
-                shape = CircleShape,
-                hasLens = backdrop != null,
-                chromaticAberration = false,
-                contentPadding = PaddingValues(0.dp),
-                isInteractive = true,
-                modifier = Modifier.size(48.dp)
+        if (showBackButton) {
+            Box(
+                modifier = Modifier
+                    .padding(start = safeStart + 20.dp, top = statusBarTop + 6.dp)
+                    .align(Alignment.TopStart)
             ) {
-                Icon(
-                    painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
-                    contentDescription = stringResource(com.jian.nemo.core.ui.R.string.core_common_btn_back),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(26.dp)
-                )
+                FrostedLiquidGlassButton(
+                    onClick = onBack,
+                    backdrop = backdrop,
+                    shape = CircleShape,
+                    hasLens = backdrop != null,
+                    chromaticAberration = false,
+                    contentPadding = PaddingValues(0.dp),
+                    isInteractive = true,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
+                        contentDescription = stringResource(com.jian.nemo.core.ui.R.string.core_common_btn_back),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
             }
         }
 
@@ -661,14 +696,19 @@ fun CollapsibleLibraryHeader(
                 onExpandedChange = onMenuExpandedChange,
                 onScrollToTop = onScrollToTop,
                 isDark = isDark,
-                buttonSize = 48.dp
+                buttonSize = 48.dp,
+                backdrop = backdrop
             )
         }
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = statusBarTop + 6.dp, start = safeStart + 76.dp, end = safeEnd + 76.dp)
+                .padding(
+                    top = statusBarTop + 6.dp,
+                    start = safeStart + if (showBackButton) 76.dp else 20.dp,
+                    end = safeEnd + 76.dp
+                )
                 .height(48.dp)
                 .graphicsLayer {
                     val p = collapseProgressState.value

@@ -601,7 +601,7 @@ fun SettingsScreen(
                 Row(modifier = Modifier.fillMaxSize()) {
                     LazyColumn(
                         modifier = Modifier
-                            .width(412.dp)
+                            .weight(0.42f)
                             .fillMaxHeight(),
                         contentPadding = PaddingValues(
                             start = 20.dp,
@@ -618,7 +618,7 @@ fun SettingsScreen(
                     )
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(0.58f)
                             .fillMaxHeight()
                     ) {
                         AnimatedContent(

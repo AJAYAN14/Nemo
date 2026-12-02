@@ -129,9 +129,9 @@ internal fun LevelBreakdownDialogCard(
 
     Surface(
             modifier = Modifier
-                .fillMaxWidth()
                 .padding(horizontal = 24.dp)
-                .widthIn(max = 350.dp),
+                .widthIn(max = 350.dp)
+                .fillMaxWidth(),
             shape = RoundedRectangle(24.dp),
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),

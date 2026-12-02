@@ -60,7 +60,8 @@ import java.util.Calendar
 @Composable
 fun LearningCalendarScreen(
     onNavigateBack: () -> Unit,
-    viewModel: LearningCalendarViewModel = hiltViewModel()
+    viewModel: LearningCalendarViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val selectedDate = uiState.selectedDate
@@ -86,7 +87,7 @@ fun LearningCalendarScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = statusBarTop + 60.dp + 16.dp,
-                bottom = navBarBottom + 24.dp
+                bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
             ),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
@@ -151,6 +152,7 @@ fun LearningCalendarScreen(
                 backgroundColor = Color.Transparent,
                 backdrop = backdrop,
                 backButtonSize = 48.dp,
+                showBackButton = !isEmbedded,
                 actions = {
                     FrostedLiquidGlassButton(
                         onClick = {

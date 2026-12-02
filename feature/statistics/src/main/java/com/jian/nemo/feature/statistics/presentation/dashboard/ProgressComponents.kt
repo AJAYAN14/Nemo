@@ -21,6 +21,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -28,6 +29,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
@@ -91,6 +93,58 @@ fun ImmersiveDashboardHeader(
     }
 }
 
+@Composable
+private fun rememberSummaryPageModels(
+    progress: Float,
+    masteredCount: Int,
+    todayLearned: Int,
+    dailyGoal: Int,
+    unmasteredCount: Int,
+    studyStreak: Int,
+    dueCount: Int,
+    totalStudyDays: Int,
+    weekStudyDays: Int
+): List<BentoPageModel> {
+    val todayProgress = when {
+        dailyGoal <= 0 -> 0
+        else -> ((todayLearned.toFloat() / dailyGoal) * 100).toInt()
+    }
+
+    val unitItems = stringResource(R.string.stats_dashboard_unit_items)
+    val unitDays = stringResource(R.string.stats_dashboard_unit_days)
+    val unitPercent = stringResource(R.string.stats_dashboard_unit_percent)
+
+    return listOf(
+        BentoPageModel(
+            title = stringResource(R.string.stats_dashboard_bento_title_daily_overview),
+            icon = Icons.Rounded.Today,
+            accentColor = SystemColors.Blue,
+            main = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_today_learned), todayLearned.toString(), unitItems),
+            topRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_due_review), dueCount.toString(), unitItems),
+            bottomRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_goal_rate), todayProgress.toString(), unitPercent),
+            visualType = BentoVisualType.Progress
+        ),
+        BentoPageModel(
+            title = stringResource(R.string.stats_dashboard_bento_title_learning_track),
+            icon = Icons.Rounded.Timeline,
+            accentColor = SystemColors.Green,
+            main = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_streak), studyStreak.toString(), unitDays),
+            topRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_mastered), masteredCount.toString(), unitItems),
+            bottomRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_unmastered), unmasteredCount.toString(), unitItems),
+            visualType = BentoVisualType.Dots
+        ),
+        BentoPageModel(
+            title = stringResource(R.string.stats_dashboard_bento_title_growth_overview),
+            icon = Icons.AutoMirrored.Rounded.TrendingUp,
+            accentColor = SystemColors.Orange,
+            main = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_total_progress), (progress * 100).toInt().toString(), unitPercent),
+            topRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_total_days), totalStudyDays.toString(), unitDays),
+            bottomRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_week_days), weekStudyDays.toString(), unitDays),
+            visualType = BentoVisualType.Bars
+        )
+    )
+}
+
 /**
  * 学习摘要卡片 (轮播概览)
  */
@@ -125,43 +179,16 @@ fun LearningSummaryCard(
         }
     }
 
-    val todayProgress = when {
-        dailyGoal <= 0 -> 0
-        else -> ((todayLearned.toFloat() / dailyGoal) * 100).toInt()
-    }
-
-    val unitItems = stringResource(R.string.stats_dashboard_unit_items)
-    val unitDays = stringResource(R.string.stats_dashboard_unit_days)
-    val unitPercent = stringResource(R.string.stats_dashboard_unit_percent)
-
-    val pageModels = listOf(
-        BentoPageModel(
-            title = stringResource(R.string.stats_dashboard_bento_title_daily_overview),
-            icon = Icons.Rounded.Today,
-            accentColor = SystemColors.Blue,
-            main = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_today_learned), todayLearned.toString(), unitItems),
-            topRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_due_review), dueCount.toString(), unitItems),
-            bottomRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_goal_rate), todayProgress.toString(), unitPercent),
-            visualType = BentoVisualType.Progress
-        ),
-        BentoPageModel(
-            title = stringResource(R.string.stats_dashboard_bento_title_learning_track),
-            icon = Icons.Rounded.Timeline,
-            accentColor = SystemColors.Green,
-            main = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_streak), studyStreak.toString(), unitDays),
-            topRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_mastered), masteredCount.toString(), unitItems),
-            bottomRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_unmastered), unmasteredCount.toString(), unitItems),
-            visualType = BentoVisualType.Dots
-        ),
-        BentoPageModel(
-            title = stringResource(R.string.stats_dashboard_bento_title_growth_overview),
-            icon = Icons.AutoMirrored.Rounded.TrendingUp,
-            accentColor = SystemColors.Orange,
-            main = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_total_progress), (progress * 100).toInt().toString(), unitPercent),
-            topRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_total_days), totalStudyDays.toString(), unitDays),
-            bottomRight = BentoMetric(stringResource(R.string.stats_dashboard_bento_label_week_days), weekStudyDays.toString(), unitDays),
-            visualType = BentoVisualType.Bars
-        )
+    val pageModels = rememberSummaryPageModels(
+        progress = progress,
+        masteredCount = masteredCount,
+        todayLearned = todayLearned,
+        dailyGoal = dailyGoal,
+        unmasteredCount = unmasteredCount,
+        studyStreak = studyStreak,
+        dueCount = dueCount,
+        totalStudyDays = totalStudyDays,
+        weekStudyDays = weekStudyDays
     )
 
     val actualPage = pagerState.currentPage % pageModels.size
@@ -188,6 +215,169 @@ fun LearningSummaryCard(
                 .align(Alignment.CenterHorizontally)
                 .padding(top = 10.dp)
         )
+    }
+}
+
+/**
+ * 平板竖屏 3 列展开式学习摘要行
+ */
+@Composable
+fun TabletLearningSummaryRow(
+    progress: Float,
+    masteredCount: Int,
+    todayLearned: Int,
+    dailyGoal: Int,
+    unmasteredCount: Int,
+    studyStreak: Int,
+    dueCount: Int,
+    totalStudyDays: Int,
+    weekStudyDays: Int,
+    modifier: Modifier = Modifier
+) {
+    val pageModels = rememberSummaryPageModels(
+        progress = progress,
+        masteredCount = masteredCount,
+        todayLearned = todayLearned,
+        dailyGoal = dailyGoal,
+        unmasteredCount = unmasteredCount,
+        studyStreak = studyStreak,
+        dueCount = dueCount,
+        totalStudyDays = totalStudyDays,
+        weekStudyDays = weekStudyDays
+    )
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Max),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        pageModels.forEach { model ->
+            TabletSummaryBentoColumn(
+                model = model,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        }
+    }
+}
+
+@Composable
+private fun TabletSummaryBentoColumn(
+    model: BentoPageModel,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val mainTileColor = if (isDark) model.accentColor.copy(alpha = 0.88f) else model.accentColor
+    val subTileColor = if (isDark) MaterialTheme.colorScheme.surfaceContainer else Color.White
+
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(126.dp),
+            shape = RoundedRectangle(24.dp),
+            color = mainTileColor
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Icon(
+                    imageVector = model.icon,
+                    contentDescription = null,
+                    tint = Color.White.copy(alpha = 0.15f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(64.dp)
+                        .offset(x = 8.dp, y = (-6).dp)
+                )
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.Bottom
+                ) {
+                    BentoVisualHint(model.visualType)
+                    Text(
+                        text = model.main.label,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 0.5.sp
+                        ),
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    StatValueRow(
+                        value = model.main.value,
+                        unit = model.main.unit,
+                        valueStyle = MaterialTheme.typography.displaySmall.copy(
+                            fontFamily = Rubik,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 36.sp,
+                            color = Color.White
+                        ),
+                        unitStyle = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White.copy(alpha = 0.62f)
+                        )
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(model.topRight, model.bottomRight).forEach { sub ->
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .softCardShadow(borderRadius = 24.dp, isDark = isDark),
+                    shape = RoundedRectangle(24.dp),
+                    color = subTileColor
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = sub.label,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.3.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        StatValueRow(
+                            value = sub.value,
+                            unit = sub.unit,
+                            valueStyle = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = Rubik,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp,
+                                color = MaterialTheme.colorScheme.onSurface
+                            ),
+                            unitStyle = MaterialTheme.typography.labelMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            )
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -474,6 +664,7 @@ fun PremiumCard(
 fun DataAndResourcesSection(
     isDarkTheme: Boolean,
     cardColor: Color,
+    selectedDestination: ProgressDetailDestination? = null,
     onCategoryPracticeClick: () -> Unit = {},
     onStatisticsClick: () -> Unit,
     onLearningCalendarClick: () -> Unit,
@@ -486,89 +677,32 @@ fun DataAndResourcesSection(
     onForgettingCurveClick: () -> Unit = {}
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        // 1. 统计与分析
         SectionTitle(stringResource(R.string.stats_dashboard_section_stats_analysis))
         PremiumCard {
-            Column(modifier = Modifier.padding(8.dp)) {
-                SquircleListItem(
-                    icon = Icons.Rounded.QueryStats,
-                    color = SystemColors.Red,
-                    title = stringResource(R.string.stats_dashboard_item_today_stats_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_today_stats_desc),
-                    onClick = onStatisticsClick,
-                    showDivider = true
-                )
-                SquircleListItem(
-                    icon = Icons.Rounded.Insights,
-                    color = SystemColors.Purple,
-                    title = stringResource(R.string.stats_dashboard_item_history_stats_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_history_stats_desc),
-                    onClick = onHistoricalStatisticsClick,
-                    showDivider = true
-                )
-                SquircleListItem(
-                    icon = Icons.AutoMirrored.Rounded.ShowChart,
-                    color = SystemColors.Green,
-                    title = stringResource(R.string.stats_dashboard_item_curve_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_curve_desc),
-                    onClick = onForgettingCurveClick,
-                    showDivider = true
-                )
-                SquircleListItem(
-                    icon = Icons.Rounded.CalendarMonth,
-                    color = SystemColors.Blue,
-                    title = stringResource(R.string.stats_dashboard_item_calendar_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_calendar_desc),
-                    onClick = onLearningCalendarClick,
-                    showDivider = false
-                )
-            }
+            StatsAnalysisCardContent(
+                selectedDestination = selectedDestination,
+                onStatisticsClick = onStatisticsClick,
+                onHistoricalStatisticsClick = onHistoricalStatisticsClick,
+                onForgettingCurveClick = onForgettingCurveClick,
+                onLearningCalendarClick = onLearningCalendarClick
+            )
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // 2. 资料与词库
         SectionTitle(stringResource(R.string.stats_dashboard_section_materials_lexicon))
         PremiumCard {
-            Column(modifier = Modifier.padding(8.dp)) {
-                SquircleListItem(
-                    icon = Icons.Rounded.SortByAlpha,
-                    color = SystemColors.Orange,
-                    title = stringResource(R.string.stats_dashboard_item_word_list_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_word_list_desc),
-                    onClick = onWordListClick,
-                    showDivider = true
-                )
-                SquircleListItem(
-                    icon = Icons.AutoMirrored.Rounded.MenuBook,
-                    color = SystemColors.Indigo,
-                    title = stringResource(R.string.stats_dashboard_item_grammar_list_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_grammar_list_desc),
-                    onClick = onGrammarListClick,
-                    showDivider = true
-                )
-                SquircleListItem(
-                    icon = Icons.Rounded.Category,
-                    color = SystemColors.Teal,
-                    title = stringResource(R.string.stats_dashboard_item_category_vocab_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_category_vocab_desc),
-                    onClick = onCategoryClassificationClick,
-                    showDivider = true
-                )
-                SquircleListItem(
-                    icon = Icons.Rounded.AutoAwesome,
-                    color = SystemColors.Mint,
-                    title = stringResource(R.string.stats_dashboard_item_authentic_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_authentic_desc),
-                    onClick = onLibraryClick,
-                    showDivider = false
-                )
-            }
+            MaterialsLexiconCardContent(
+                selectedDestination = selectedDestination,
+                onWordListClick = onWordListClick,
+                onGrammarListClick = onGrammarListClick,
+                onCategoryClassificationClick = onCategoryClassificationClick,
+                onLibraryClick = onLibraryClick
+            )
         }
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // 3. 强化与突破
         SectionTitle(stringResource(R.string.stats_dashboard_section_reinforce_breakthrough))
         PremiumCard {
             Column(modifier = Modifier.padding(8.dp)) {
@@ -578,7 +712,8 @@ fun DataAndResourcesSection(
                     title = stringResource(R.string.stats_dashboard_item_practice_title),
                     subtitle = stringResource(R.string.stats_dashboard_item_practice_desc),
                     onClick = onCategoryPracticeClick,
-                    showDivider = true
+                    showDivider = true,
+                    isSelected = selectedDestination == ProgressDetailDestination.CATEGORY_PRACTICE
                 )
                 SquircleListItem(
                     icon = Icons.Rounded.Whatshot,
@@ -586,10 +721,200 @@ fun DataAndResourcesSection(
                     title = stringResource(R.string.stats_dashboard_item_leech_title),
                     subtitle = stringResource(R.string.stats_dashboard_item_leech_desc),
                     onClick = onLeechManagementClick,
-                    showDivider = false
+                    showDivider = false,
+                    isSelected = selectedDestination == ProgressDetailDestination.LEECH_MANAGEMENT
                 )
             }
         }
+    }
+}
+
+/**
+ * 平板竖屏数据与资料卡片组（上方两列等高对称 + 底部横向双卡）
+ */
+@Composable
+fun TabletPortraitDataAndResourcesSection(
+    onCategoryPracticeClick: () -> Unit,
+    onStatisticsClick: () -> Unit,
+    onLearningCalendarClick: () -> Unit,
+    onHistoricalStatisticsClick: () -> Unit,
+    onWordListClick: () -> Unit,
+    onGrammarListClick: () -> Unit,
+    onLibraryClick: () -> Unit,
+    onCategoryClassificationClick: () -> Unit,
+    onLeechManagementClick: () -> Unit,
+    onForgettingCurveClick: () -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                SectionTitle(stringResource(R.string.stats_dashboard_section_stats_analysis))
+                PremiumCard(modifier = Modifier.weight(1f)) {
+                    StatsAnalysisCardContent(
+                        selectedDestination = null,
+                        onStatisticsClick = onStatisticsClick,
+                        onHistoricalStatisticsClick = onHistoricalStatisticsClick,
+                        onForgettingCurveClick = onForgettingCurveClick,
+                        onLearningCalendarClick = onLearningCalendarClick
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                SectionTitle(stringResource(R.string.stats_dashboard_section_materials_lexicon))
+                PremiumCard(modifier = Modifier.weight(1f)) {
+                    MaterialsLexiconCardContent(
+                        selectedDestination = null,
+                        onWordListClick = onWordListClick,
+                        onGrammarListClick = onGrammarListClick,
+                        onCategoryClassificationClick = onCategoryClassificationClick,
+                        onLibraryClick = onLibraryClick
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        SectionTitle(stringResource(R.string.stats_dashboard_section_reinforce_breakthrough))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            PremiumCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    SquircleListItem(
+                        icon = Icons.Rounded.SportsEsports,
+                        color = SystemColors.Cyan,
+                        title = stringResource(R.string.stats_dashboard_item_practice_title),
+                        subtitle = stringResource(R.string.stats_dashboard_item_practice_desc),
+                        onClick = onCategoryPracticeClick,
+                        showDivider = false
+                    )
+                }
+            }
+            PremiumCard(modifier = Modifier.weight(1f)) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    SquircleListItem(
+                        icon = Icons.Rounded.Whatshot,
+                        color = SystemColors.Red,
+                        title = stringResource(R.string.stats_dashboard_item_leech_title),
+                        subtitle = stringResource(R.string.stats_dashboard_item_leech_desc),
+                        onClick = onLeechManagementClick,
+                        showDivider = false
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatsAnalysisCardContent(
+    selectedDestination: ProgressDetailDestination?,
+    onStatisticsClick: () -> Unit,
+    onHistoricalStatisticsClick: () -> Unit,
+    onForgettingCurveClick: () -> Unit,
+    onLearningCalendarClick: () -> Unit
+) {
+    Column(modifier = Modifier.padding(8.dp)) {
+        SquircleListItem(
+            icon = Icons.Rounded.QueryStats,
+            color = SystemColors.Red,
+            title = stringResource(R.string.stats_dashboard_item_today_stats_title),
+            subtitle = stringResource(R.string.stats_dashboard_item_today_stats_desc),
+            onClick = onStatisticsClick,
+            showDivider = true,
+            isSelected = selectedDestination == ProgressDetailDestination.TODAY_STATS
+        )
+        SquircleListItem(
+            icon = Icons.Rounded.Insights,
+            color = SystemColors.Purple,
+            title = stringResource(R.string.stats_dashboard_item_history_stats_title),
+            subtitle = stringResource(R.string.stats_dashboard_item_history_stats_desc),
+            onClick = onHistoricalStatisticsClick,
+            showDivider = true,
+            isSelected = selectedDestination == ProgressDetailDestination.HISTORICAL_STATISTICS
+        )
+        SquircleListItem(
+            icon = Icons.AutoMirrored.Rounded.ShowChart,
+            color = SystemColors.Green,
+            title = stringResource(R.string.stats_dashboard_item_curve_title),
+            subtitle = stringResource(R.string.stats_dashboard_item_curve_desc),
+            onClick = onForgettingCurveClick,
+            showDivider = true,
+            isSelected = selectedDestination == ProgressDetailDestination.FORGETTING_CURVE
+        )
+        SquircleListItem(
+            icon = Icons.Rounded.CalendarMonth,
+            color = SystemColors.Blue,
+            title = stringResource(R.string.stats_dashboard_item_calendar_title),
+            subtitle = stringResource(R.string.stats_dashboard_item_calendar_desc),
+            onClick = onLearningCalendarClick,
+            showDivider = false,
+            isSelected = selectedDestination == ProgressDetailDestination.LEARNING_CALENDAR
+        )
+    }
+}
+
+@Composable
+private fun MaterialsLexiconCardContent(
+    selectedDestination: ProgressDetailDestination?,
+    onWordListClick: () -> Unit,
+    onGrammarListClick: () -> Unit,
+    onCategoryClassificationClick: () -> Unit,
+    onLibraryClick: () -> Unit
+) {
+    Column(modifier = Modifier.padding(8.dp)) {
+        SquircleListItem(
+            icon = Icons.Rounded.SortByAlpha,
+            color = SystemColors.Orange,
+            title = stringResource(R.string.stats_dashboard_item_word_list_title),
+            subtitle = stringResource(R.string.stats_dashboard_item_word_list_desc),
+            onClick = onWordListClick,
+            showDivider = true,
+            isSelected = selectedDestination == ProgressDetailDestination.WORD_LIST
+        )
+        SquircleListItem(
+            icon = Icons.AutoMirrored.Rounded.MenuBook,
+            color = SystemColors.Indigo,
+            title = stringResource(R.string.stats_dashboard_item_grammar_list_title),
+            subtitle = stringResource(R.string.stats_dashboard_item_grammar_list_desc),
+            onClick = onGrammarListClick,
+            showDivider = true,
+            isSelected = selectedDestination == ProgressDetailDestination.GRAMMAR_LIST
+        )
+        SquircleListItem(
+            icon = Icons.Rounded.Category,
+            color = SystemColors.Teal,
+            title = stringResource(R.string.stats_dashboard_item_category_vocab_title),
+            subtitle = stringResource(R.string.stats_dashboard_item_category_vocab_desc),
+            onClick = onCategoryClassificationClick,
+            showDivider = true,
+            isSelected = selectedDestination == ProgressDetailDestination.CATEGORY_VOCABULARY
+        )
+        SquircleListItem(
+            icon = Icons.Rounded.AutoAwesome,
+            color = SystemColors.Mint,
+            title = stringResource(R.string.stats_dashboard_item_authentic_title),
+            subtitle = stringResource(R.string.stats_dashboard_item_authentic_desc),
+            onClick = onLibraryClick,
+            showDivider = false,
+            isSelected = selectedDestination == ProgressDetailDestination.LIBRARY
+        )
     }
 }
 
@@ -618,7 +943,8 @@ fun SquircleListItem(
     title: String,
     subtitle: String,
     onClick: () -> Unit,
-    showDivider: Boolean = true
+    showDivider: Boolean = true,
+    isSelected: Boolean = false
 ) {
     val iconStyle = LocalSettingIconStyle.current
     val isSoftTranslucent = (iconStyle == SettingIconStyle.SOFT_TRANSLUCENT)
@@ -632,11 +958,18 @@ fun SquircleListItem(
         label = "listItemScale",
         animationSpec = tween(ANIMATION_DURATION)
     )
+    val selectedBgColor = if (isSelected) {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
+    } else {
+        Color.Transparent
+    }
 
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedRectangle(16.dp))
+                .background(selectedBgColor)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -669,19 +1002,27 @@ fun SquircleListItem(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                tint = if (isSelected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                },
                 modifier = Modifier.size(14.dp)
             )
         }

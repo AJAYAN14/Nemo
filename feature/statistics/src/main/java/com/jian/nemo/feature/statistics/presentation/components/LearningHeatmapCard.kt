@@ -22,6 +22,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -64,6 +65,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -217,13 +219,6 @@ private fun HeatmapContent(
     )
     val months = stringArrayResource(R.array.stats_heatmap_months)
 
-    // 方块与间距尺寸
-    val blockSize = 16.dp
-    val spacing = 4.dp
-    val blockSizePx = with(density) { blockSize.toPx() }
-    val spacingPx = with(density) { spacing.toPx() }
-    val stepPx = blockSizePx + spacingPx
-
     // 周一对齐填充
     val paddedData = remember(data) {
         if (data.isEmpty()) return@remember emptyList<HeatmapDay?>()
@@ -236,19 +231,7 @@ private fun HeatmapContent(
     }
 
     val totalDays = paddedData.size
-    val weeks = (totalDays + 6) / 7
-
-    val weekdayLabelWidth = 22.dp
-    val monthHeaderHeight = 20.dp
-    val totalWidth = (blockSize + spacing) * weeks + weekdayLabelWidth
-    val totalHeight = (blockSize + spacing) * 7 + monthHeaderHeight
-
-    // 自动滚动到最近日期
-    LaunchedEffect(scrollState.maxValue) {
-        if (scrollState.maxValue > 0) {
-            scrollState.scrollTo(scrollState.maxValue)
-        }
-    }
+    val weeks = ((totalDays + 6) / 7).coerceAtLeast(1)
 
     // 月份标签位置计算
     val monthLabels = remember(paddedData, months) {
@@ -274,15 +257,18 @@ private fun HeatmapContent(
     }
 
     // --- 对角线波前扩散入场动效驱动 (从左下角到右上角，微晶弹泡弹性生长) ---
-    val entranceProgress = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        entranceProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
-        )
+    val isInPreview = LocalInspectionMode.current
+    val entranceProgress = remember { Animatable(if (isInPreview) 1f else 0f) }
+    LaunchedEffect(isInPreview) {
+        if (!isInPreview) {
+            entranceProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
+            )
+        }
     }
 
-    // --- 方案一：Amicro 风格点阵正弦波呼吸驱动 ---
+    // --- 点阵正弦波呼吸驱动 ---
     val infiniteTransition = rememberInfiniteTransition(label = "HeatmapPulse")
     val pulseAlpha by infiniteTransition.animateFloat(
         initialValue = 0.82f,
@@ -303,299 +289,331 @@ private fun HeatmapContent(
         label = "WaveOffset"
     )
 
-    // --- 方案二：Jelly 果冻弹性指示器位置与形变 ---
+    // --- 果冻弹性指示器位置与形变 ---
     val indicatorX = remember { Animatable(-100f) }
     val indicatorY = remember { Animatable(-100f) }
     val indicatorScale = remember { Animatable(1f) }
     val indicatorAlpha = remember { Animatable(0f) }
     var lastInteractedIndex by remember { mutableIntStateOf(-1) }
 
-    // 当选中的日期变化时，弹性弹簧驱动指示器移动到目标方格
-    LaunchedEffect(selectedDay) {
-        if (selectedDay != null) {
-            val targetIdx = paddedData.indexOfFirst { it?.date == selectedDay.date }
-            if (targetIdx != -1) {
-                val col = targetIdx / 7
-                val row = targetIdx % 7
-                val targetX = col * stepPx
-                val targetY = with(density) { monthHeaderHeight.toPx() } + row * stepPx
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val weekdayLabelWidth = 22.dp
+        val monthHeaderHeight = 20.dp
+        val gridAvailableWidth = (maxWidth - weekdayLabelWidth).coerceAtLeast(0.dp)
+        val canFitSingleScreen = gridAvailableWidth / weeks >= 14.dp
 
-                if (indicatorAlpha.value < 0.1f) {
-                    indicatorX.snapTo(targetX)
-                    indicatorY.snapTo(targetY)
-                    indicatorAlpha.animateTo(1f, tween(180))
-                } else {
-                    // 具备果冻质感的阻尼回弹
-                    coroutineScope.launch {
-                        indicatorX.animateTo(
-                            targetValue = targetX,
-                            animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)
-                        )
-                    }
-                    coroutineScope.launch {
-                        indicatorY.animateTo(
-                            targetValue = targetY,
-                            animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)
-                        )
-                    }
-                }
-            }
+        val step = if (canFitSingleScreen) {
+            ((gridAvailableWidth - 2.dp) / weeks).coerceIn(14.dp, 26.dp)
         } else {
-            indicatorAlpha.animateTo(0f, tween(250))
+            20.dp
         }
-    }
-
-    Row(modifier = Modifier.fillMaxWidth()) {
-        val textPaint = remember(isDarkTheme) {
-            android.graphics.Paint().apply {
-                color = if (isDarkTheme) HeatmapSubtleTextDark.toArgb() else HeatmapSubtleTextLight.toArgb()
-                textSize = with(density) { 10.sp.toPx() }
-                isAntiAlias = true
-            }
+        val spacing = if (canFitSingleScreen) {
+            (step * 0.21f).coerceIn(3.dp, 5.5.dp)
+        } else {
+            4.dp
         }
-        val fontMetrics = remember(textPaint) { textPaint.fontMetrics }
+        val blockSize = step - spacing
+        val sizeScale = blockSize / 16.dp
 
-        // 1. 左侧星期标签
-        Canvas(
-            modifier = Modifier.size(width = weekdayLabelWidth, height = totalHeight)
-        ) {
-            val headerHeightPx = monthHeaderHeight.toPx()
-            weekdays.forEachIndexed { index, label ->
-                if (label.isNotEmpty()) {
-                    val centerY = headerHeightPx + index * stepPx + blockSizePx / 2f
-                    val baselineY = centerY - (fontMetrics.descent + fontMetrics.ascent) / 2f
-                    drawContext.canvas.nativeCanvas.drawText(
-                        label,
-                        0f,
-                        baselineY,
-                        textPaint
-                    )
-                }
+        val blockSizePx = with(density) { blockSize.toPx() }
+        val spacingPx = with(density) { spacing.toPx() }
+        val stepPx = blockSizePx + spacingPx
+        val headerHeightPx = with(density) { monthHeaderHeight.toPx() }
+
+        val gridWidth = step * weeks
+        val totalHeight = step * 7 + monthHeaderHeight
+
+        // 窄屏模式下自动滚动到最近日期
+        LaunchedEffect(scrollState.maxValue, canFitSingleScreen) {
+            if (!canFitSingleScreen && scrollState.maxValue > 0) {
+                scrollState.scrollTo(scrollState.maxValue)
             }
         }
 
-        // 2. 右侧热力图网格（支持横向滚动、连续滑动探针与果冻阻尼触感）
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalScroll(scrollState)
-        ) {
-            val headerHeightPx = with(density) { monthHeaderHeight.toPx() }
-            val primaryColor = MaterialTheme.colorScheme.primary
+        // 当选中的日期或自适应格距变化时，弹性弹簧驱动指示器移动到目标方格
+        LaunchedEffect(selectedDay, stepPx, headerHeightPx) {
+            if (selectedDay != null) {
+                val targetIdx = paddedData.indexOfFirst { it?.date == selectedDay.date }
+                if (targetIdx != -1) {
+                    val col = targetIdx / 7
+                    val row = targetIdx % 7
+                    val targetX = col * stepPx
+                    val targetY = headerHeightPx + row * stepPx
 
-            fun handleTouch(offset: Offset, isDrag: Boolean) {
-                val col = (offset.x / stepPx).toInt()
-                val row = ((offset.y - headerHeightPx) / stepPx).toInt()
-                val index = col * 7 + row
-                if (index in paddedData.indices && col >= 0 && row in 0..6) {
-                    val target = paddedData[index]
-                    if (target != null && index != lastInteractedIndex) {
-                        lastInteractedIndex = index
-                        onDaySelected(target)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-
-                        if (isDrag) {
-                            coroutineScope.launch {
-                                indicatorScale.animateTo(0.92f, spring(stiffness = Spring.StiffnessHigh))
-                            }
+                    if (indicatorAlpha.value < 0.1f) {
+                        indicatorX.snapTo(targetX)
+                        indicatorY.snapTo(targetY)
+                        indicatorAlpha.animateTo(1f, tween(180))
+                    } else {
+                        coroutineScope.launch {
+                            indicatorX.animateTo(
+                                targetValue = targetX,
+                                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)
+                            )
+                        }
+                        coroutineScope.launch {
+                            indicatorY.animateTo(
+                                targetValue = targetY,
+                                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow)
+                            )
                         }
                     }
                 }
+            } else {
+                indicatorAlpha.animateTo(0f, tween(250))
             }
+        }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (canFitSingleScreen && gridWidth < gridAvailableWidth) {
+                Arrangement.Center
+            } else {
+                Arrangement.Start
+            }
+        ) {
+            val labelTextSizeSp = (10f * sizeScale.coerceIn(1f, 1.15f)).sp
+            val textPaint = remember(isDarkTheme, labelTextSizeSp) {
+                android.graphics.Paint().apply {
+                    color = if (isDarkTheme) HeatmapSubtleTextDark.toArgb() else HeatmapSubtleTextLight.toArgb()
+                    textSize = with(density) { labelTextSizeSp.toPx() }
+                    isAntiAlias = true
+                }
+            }
+            val fontMetrics = remember(textPaint) { textPaint.fontMetrics }
+
+            // 1. 左侧星期标签
             Canvas(
-                modifier = Modifier
-                    .size(width = totalWidth - weekdayLabelWidth, height = totalHeight)
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onTap = { offset ->
-                                handleTouch(offset, isDrag = false)
-                            }
-                        )
-                    }
-                    .pointerInput(Unit) {
-                        detectDragGesturesAfterLongPress(
-                            onDragStart = { offset ->
-                                handleTouch(offset, isDrag = true)
-                            },
-                            onDrag = { change, _ ->
-                                change.consume()
-                                handleTouch(change.position, isDrag = true)
-                            },
-                            onDragEnd = {
-                                lastInteractedIndex = -1
-                                coroutineScope.launch {
-                                    indicatorScale.animateTo(1.0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium))
-                                }
-                            },
-                            onDragCancel = {
-                                lastInteractedIndex = -1
-                                coroutineScope.launch {
-                                    indicatorScale.animateTo(1.0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium))
-                                }
-                            }
-                        )
-                    }
+                modifier = Modifier.size(width = weekdayLabelWidth, height = totalHeight)
             ) {
-                val monthBaselineY = headerHeightPx / 2f - (fontMetrics.descent + fontMetrics.ascent) / 2f
+                weekdays.forEachIndexed { index, label ->
+                    if (label.isNotEmpty()) {
+                        val centerY = headerHeightPx + index * stepPx + blockSizePx / 2f
+                        val baselineY = centerY - (fontMetrics.descent + fontMetrics.ascent) / 2f
+                        drawContext.canvas.nativeCanvas.drawText(
+                            label,
+                            0f,
+                            baselineY,
+                            textPaint
+                        )
+                    }
+                }
+            }
 
-                // 绘制月份标签
-                monthLabels.forEach { (name, weekIndex) ->
-                    drawContext.canvas.nativeCanvas.drawText(
-                        name,
-                        weekIndex * stepPx,
-                        monthBaselineY,
-                        textPaint
-                    )
+            // 2. 右侧热力图网格（宽屏一屏完整铺满；窄屏支持横向滚动、连续滑动探针与果冻阻尼触感）
+            val gridContainerModifier = if (canFitSingleScreen) {
+                Modifier.width(gridWidth)
+            } else {
+                Modifier
+                    .weight(1f)
+                    .horizontalScroll(scrollState)
+            }
+
+            Box(modifier = gridContainerModifier) {
+                val primaryColor = MaterialTheme.colorScheme.primary
+
+                fun handleTouch(offset: Offset, isDrag: Boolean) {
+                    val col = (offset.x / stepPx).toInt()
+                    val row = ((offset.y - headerHeightPx) / stepPx).toInt()
+                    val index = col * 7 + row
+                    if (index in paddedData.indices && col >= 0 && row in 0..6) {
+                        val target = paddedData[index]
+                        if (target != null && index != lastInteractedIndex) {
+                            lastInteractedIndex = index
+                            onDaySelected(target)
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+
+                            if (isDrag) {
+                                coroutineScope.launch {
+                                    indicatorScale.animateTo(0.92f, spring(stiffness = Spring.StiffnessHigh))
+                                }
+                            }
+                        }
+                    }
                 }
 
-                // 绘制热力图单元格（集成对角线波前扩散入场 + Dither 点阵粒子与动态波浪微光）
-                val isEntering = entranceProgress.value < 1f
-                val currentProg = entranceProgress.value
-                val maxCol = (weeks - 1).coerceAtLeast(1)
-
-                paddedData.forEachIndexed { index, day ->
-                    if (day != null) {
-                        val col = index / 7
-                        val row = index % 7
-
-                        // 计算对角线入场比例 (从左下角 col=0, row=6 沿对角线扩散至右上角 col=weeks-1, row=0)
-                        var cellScale = 1.0f
-                        var cellEntranceAlpha = 1.0f
-                        if (isEntering) {
-                            val diagDist = (col.toFloat() / maxCol) * 0.82f + ((6 - row).toFloat() / 6f) * 0.18f
-                            val startTime = diagDist * 0.62f
-                            val window = 0.38f
-                            val localT = ((currentProg - startTime) / window).coerceIn(0f, 1f)
-
-                            if (localT <= 0f) {
-                                return@forEachIndexed // 尚未被波前扫到，暂不绘制
-                            }
-
-                            // 弹性微晶弹泡 (0 -> 1.15 -> 1.0)
-                            cellScale = if (localT < 0.5f) {
-                                (localT / 0.5f) * 1.15f
-                            } else {
-                                val settle = (localT - 0.5f) / 0.5f
-                                1.15f - settle * 0.15f
-                            }
-                            cellEntranceAlpha = (localT * 2.5f).coerceIn(0f, 1f)
+                Canvas(
+                    modifier = Modifier
+                        .size(width = gridWidth, height = totalHeight)
+                        .pointerInput(stepPx, headerHeightPx, paddedData.size) {
+                            detectTapGestures(
+                                onTap = { offset ->
+                                    handleTouch(offset, isDrag = false)
+                                }
+                            )
                         }
-
-                        val baseColor = getHeatmapColor(day.level, isDarkTheme)
-                        val centerX = col * stepPx + blockSizePx / 2f
-                        val centerY = headerHeightPx + row * stepPx + blockSizePx / 2f
-                        val drawBlockSize = blockSizePx * cellScale
-                        val drawTopLeft = Offset(centerX - drawBlockSize / 2f, centerY - drawBlockSize / 2f)
-                        val drawCornerRadius = CornerRadius(with(density) { (3.5 * cellScale).dp.toPx() })
-
-                        if (day.level == 0) {
-                            // 未打卡单元格：平滑微圆角纯净基底
-                            drawRoundRect(
-                                color = baseColor.copy(alpha = cellEntranceAlpha),
-                                topLeft = drawTopLeft,
-                                size = Size(drawBlockSize, drawBlockSize),
-                                cornerRadius = drawCornerRadius
+                        .pointerInput(stepPx, headerHeightPx, paddedData.size) {
+                            detectDragGesturesAfterLongPress(
+                                onDragStart = { offset ->
+                                    handleTouch(offset, isDrag = true)
+                                },
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    handleTouch(change.position, isDrag = true)
+                                },
+                                onDragEnd = {
+                                    lastInteractedIndex = -1
+                                    coroutineScope.launch {
+                                        indicatorScale.animateTo(1.0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium))
+                                    }
+                                },
+                                onDragCancel = {
+                                    lastInteractedIndex = -1
+                                    coroutineScope.launch {
+                                        indicatorScale.animateTo(1.0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium))
+                                    }
+                                }
                             )
-                        } else {
-                            // 活跃单元格：微波呼吸与入场透明度合成
-                            val wave = sin(col * 0.35f + row * 0.2f + waveOffset)
-                            val dynamicAlpha = ((pulseAlpha + wave * 0.08f).coerceIn(0.7f, 1.0f)) * cellEntranceAlpha
-                            val renderColor = baseColor.copy(alpha = dynamicAlpha)
+                        }
+                ) {
+                    val monthBaselineY = headerHeightPx / 2f - (fontMetrics.descent + fontMetrics.ascent) / 2f
 
-                            // 1. 底层饱满色块
-                            drawRoundRect(
-                                color = renderColor,
-                                topLeft = drawTopLeft,
-                                size = Size(drawBlockSize, drawBlockSize),
-                                cornerRadius = drawCornerRadius
-                            )
+                    // 绘制月份标签
+                    monthLabels.forEach { (name, weekIndex) ->
+                        drawContext.canvas.nativeCanvas.drawText(
+                            name,
+                            weekIndex * stepPx,
+                            monthBaselineY,
+                            textPaint
+                        )
+                    }
 
-                            // 2. Dither 微型粒子点阵渲染（等比缩放）
-                            val glowColor = if (isDarkTheme) DotGlowDark else DotGlowLight
+                    // 绘制热力图单元格（集成对角线波前扩散入场 + Dither 点阵粒子与动态波浪微光）
+                    val isEntering = entranceProgress.value < 1f
+                    val currentProg = entranceProgress.value
+                    val maxCol = (weeks - 1).coerceAtLeast(1)
 
-                            when (day.level) {
-                                1 -> {
-                                    // Level 1: 中心单点微光核
-                                    drawCircle(
-                                        color = glowColor.copy(alpha = 0.45f * dynamicAlpha),
-                                        radius = with(density) { (1.2 * cellScale).dp.toPx() },
-                                        center = Offset(centerX, centerY)
-                                    )
+                    paddedData.forEachIndexed { index, day ->
+                        if (day != null) {
+                            val col = index / 7
+                            val row = index % 7
+
+                            // 计算对角线入场比例 (从左下角 col=0, row=6 沿对角线扩散至右上角 col=weeks-1, row=0)
+                            var cellScale = 1.0f
+                            var cellEntranceAlpha = 1.0f
+                            if (isEntering) {
+                                val diagDist = (col.toFloat() / maxCol) * 0.82f + ((6 - row).toFloat() / 6f) * 0.18f
+                                val startTime = diagDist * 0.62f
+                                val window = 0.38f
+                                val localT = ((currentProg - startTime) / window).coerceIn(0f, 1f)
+
+                                if (localT <= 0f) {
+                                    return@forEachIndexed
                                 }
-                                2 -> {
-                                    // Level 2: 2x2 微型对角点阵
-                                    val offset2 = with(density) { (2.4 * cellScale).dp.toPx() }
-                                    val dotRadius = with(density) { (1.1 * cellScale).dp.toPx() }
-                                    val alpha2 = 0.55f * dynamicAlpha
-                                    drawCircle(glowColor.copy(alpha = alpha2), dotRadius, Offset(centerX - offset2, centerY - offset2))
-                                    drawCircle(glowColor.copy(alpha = alpha2), dotRadius, Offset(centerX + offset2, centerY + offset2))
-                                }
-                                3 -> {
-                                    // Level 3: 四角对称发光核 + 中心主光点
-                                    val offset3 = with(density) { (3.0 * cellScale).dp.toPx() }
-                                    val dotRadius = with(density) { (1.1 * cellScale).dp.toPx() }
-                                    val centerRadius = with(density) { (1.6 * cellScale).dp.toPx() }
-                                    val alpha3 = 0.7f * dynamicAlpha
-                                    drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX - offset3, centerY - offset3))
-                                    drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX + offset3, centerY - offset3))
-                                    drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX - offset3, centerY + offset3))
-                                    drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX + offset3, centerY + offset3))
-                                    drawCircle(glowColor.copy(alpha = 0.85f * dynamicAlpha), centerRadius, Offset(centerX, centerY))
-                                }
-                                4 -> {
-                                    // Level 4: 炽热高能态（3x3 紧凑矩阵 + 中心光晕扩散）
-                                    val offset4 = with(density) { (3.2 * cellScale).dp.toPx() }
-                                    val dotRadius = with(density) { (1.2 * cellScale).dp.toPx() }
-                                    val centerRadius = with(density) { (2.0 * cellScale).dp.toPx() }
-                                    val alpha4 = 0.85f * dynamicAlpha
 
-                                    // 中心光晕外圈
-                                    drawCircle(
-                                        color = glowColor.copy(alpha = 0.25f * dynamicAlpha),
-                                        radius = with(density) { (4.5 * cellScale).dp.toPx() },
-                                        center = Offset(centerX, centerY)
-                                    )
-                                    // 点阵分布
-                                    listOf(-offset4, 0f, offset4).forEach { dx ->
-                                        listOf(-offset4, 0f, offset4).forEach { dy ->
-                                            val r = if (dx == 0f && dy == 0f) centerRadius else dotRadius
-                                            drawCircle(glowColor.copy(alpha = alpha4), r, Offset(centerX + dx, centerY + dy))
+                                cellScale = if (localT < 0.5f) {
+                                    (localT / 0.5f) * 1.15f
+                                } else {
+                                    val settle = (localT - 0.5f) / 0.5f
+                                    1.15f - settle * 0.15f
+                                }
+                                cellEntranceAlpha = (localT * 2.5f).coerceIn(0f, 1f)
+                            }
+
+                            val baseColor = getHeatmapColor(day.level, isDarkTheme)
+                            val centerX = col * stepPx + blockSizePx / 2f
+                            val centerY = headerHeightPx + row * stepPx + blockSizePx / 2f
+                            val drawBlockSize = blockSizePx * cellScale
+                            val drawTopLeft = Offset(centerX - drawBlockSize / 2f, centerY - drawBlockSize / 2f)
+                            val particleScale = sizeScale * cellScale
+                            val drawCornerRadius = CornerRadius(with(density) { (3.5f * particleScale).dp.toPx() })
+
+                            if (day.level == 0) {
+                                drawRoundRect(
+                                    color = baseColor.copy(alpha = cellEntranceAlpha),
+                                    topLeft = drawTopLeft,
+                                    size = Size(drawBlockSize, drawBlockSize),
+                                    cornerRadius = drawCornerRadius
+                                )
+                            } else {
+                                val wave = sin(col * 0.35f + row * 0.2f + waveOffset)
+                                val dynamicAlpha = ((pulseAlpha + wave * 0.08f).coerceIn(0.7f, 1.0f)) * cellEntranceAlpha
+                                val renderColor = baseColor.copy(alpha = dynamicAlpha)
+
+                                drawRoundRect(
+                                    color = renderColor,
+                                    topLeft = drawTopLeft,
+                                    size = Size(drawBlockSize, drawBlockSize),
+                                    cornerRadius = drawCornerRadius
+                                )
+
+                                val glowColor = if (isDarkTheme) DotGlowDark else DotGlowLight
+
+                                when (day.level) {
+                                    1 -> {
+                                        drawCircle(
+                                            color = glowColor.copy(alpha = 0.45f * dynamicAlpha),
+                                            radius = with(density) { (1.2f * particleScale).dp.toPx() },
+                                            center = Offset(centerX, centerY)
+                                        )
+                                    }
+                                    2 -> {
+                                        val offset2 = with(density) { (2.4f * particleScale).dp.toPx() }
+                                        val dotRadius = with(density) { (1.1f * particleScale).dp.toPx() }
+                                        val alpha2 = 0.55f * dynamicAlpha
+                                        drawCircle(glowColor.copy(alpha = alpha2), dotRadius, Offset(centerX - offset2, centerY - offset2))
+                                        drawCircle(glowColor.copy(alpha = alpha2), dotRadius, Offset(centerX + offset2, centerY + offset2))
+                                    }
+                                    3 -> {
+                                        val offset3 = with(density) { (3.0f * particleScale).dp.toPx() }
+                                        val dotRadius = with(density) { (1.1f * particleScale).dp.toPx() }
+                                        val centerRadius = with(density) { (1.6f * particleScale).dp.toPx() }
+                                        val alpha3 = 0.7f * dynamicAlpha
+                                        drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX - offset3, centerY - offset3))
+                                        drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX + offset3, centerY - offset3))
+                                        drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX - offset3, centerY + offset3))
+                                        drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX + offset3, centerY + offset3))
+                                        drawCircle(glowColor.copy(alpha = 0.85f * dynamicAlpha), centerRadius, Offset(centerX, centerY))
+                                    }
+                                    4 -> {
+                                        val offset4 = with(density) { (3.2f * particleScale).dp.toPx() }
+                                        val dotRadius = with(density) { (1.2f * particleScale).dp.toPx() }
+                                        val centerRadius = with(density) { (2.0f * particleScale).dp.toPx() }
+                                        val alpha4 = 0.85f * dynamicAlpha
+
+                                        drawCircle(
+                                            color = glowColor.copy(alpha = 0.25f * dynamicAlpha),
+                                            radius = with(density) { (4.5f * particleScale).dp.toPx() },
+                                            center = Offset(centerX, centerY)
+                                        )
+                                        listOf(-offset4, 0f, offset4).forEach { dx ->
+                                            listOf(-offset4, 0f, offset4).forEach { dy ->
+                                                val r = if (dx == 0f && dy == 0f) centerRadius else dotRadius
+                                                drawCircle(glowColor.copy(alpha = alpha4), r, Offset(centerX + dx, centerY + dy))
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                // 绘制果冻弹性指示器（Jelly Indicator）
-                if (indicatorAlpha.value > 0.01f) {
-                    val ix = indicatorX.value
-                    val iy = indicatorY.value
-                    val scale = indicatorScale.value
-                    val alpha = indicatorAlpha.value
+                    // 绘制果冻弹性指示器（Jelly Indicator）
+                    if (indicatorAlpha.value > 0.01f) {
+                        val ix = indicatorX.value
+                        val iy = indicatorY.value
+                        val scale = indicatorScale.value
+                        val alpha = indicatorAlpha.value
 
-                    val scaledBlockSize = blockSizePx * scale
-                    val pad = (blockSizePx - scaledBlockSize) / 2f
-                    val expand = with(density) { 2.5.dp.toPx() }
+                        val scaledBlockSize = blockSizePx * scale
+                        val pad = (blockSizePx - scaledBlockSize) / 2f
+                        val expand = with(density) { (2.5f * sizeScale).dp.toPx() }
 
-                    // 外圈果冻光环
-                    drawRoundRect(
-                        color = primaryColor.copy(alpha = 0.25f * alpha),
-                        topLeft = Offset(ix + pad - expand, iy + pad - expand),
-                        size = Size(scaledBlockSize + expand * 2, scaledBlockSize + expand * 2),
-                        cornerRadius = CornerRadius(with(density) { 5.dp.toPx() })
-                    )
+                        drawRoundRect(
+                            color = primaryColor.copy(alpha = 0.25f * alpha),
+                            topLeft = Offset(ix + pad - expand, iy + pad - expand),
+                            size = Size(scaledBlockSize + expand * 2, scaledBlockSize + expand * 2),
+                            cornerRadius = CornerRadius(with(density) { (5f * sizeScale).dp.toPx() })
+                        )
 
-                    // 内圈精准高亮边框
-                    drawRoundRect(
-                        color = primaryColor.copy(alpha = 0.9f * alpha),
-                        topLeft = Offset(ix + pad, iy + pad),
-                        size = Size(scaledBlockSize, scaledBlockSize),
-                        cornerRadius = CornerRadius(with(density) { 3.5.dp.toPx() }),
-                        style = Stroke(width = with(density) { 1.8.dp.toPx() })
-                    )
+                        drawRoundRect(
+                            color = primaryColor.copy(alpha = 0.9f * alpha),
+                            topLeft = Offset(ix + pad, iy + pad),
+                            size = Size(scaledBlockSize, scaledBlockSize),
+                            cornerRadius = CornerRadius(with(density) { (3.5f * sizeScale).dp.toPx() }),
+                            style = Stroke(width = with(density) { 1.8.dp.toPx() })
+                        )
+                    }
                 }
             }
         }

@@ -1517,6 +1517,7 @@ private fun JapaneseInputGuideDialog(
         
         Surface(
             modifier = Modifier
+                .widthIn(max = 520.dp)
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.82f)
                 .padding(16.dp)

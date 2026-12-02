@@ -83,7 +83,8 @@ fun LeechManagementScreen(
     onBack: () -> Unit,
     onNavigateToWordDetail: (Int) -> Unit = {},
     onNavigateToGrammarDetail: (Int) -> Unit = {},
-    viewModel: LeechManagementViewModel = hiltViewModel()
+    viewModel: LeechManagementViewModel = hiltViewModel(),
+    isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -120,7 +121,7 @@ fun LeechManagementScreen(
                     .layerBackdrop(backdrop)
                     .padding(
                         top = statusBarTop + 60.dp + 16.dp,
-                        bottom = navBarBottom + 24.dp
+                        bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
                     )
             ) {
                 // Floating Liquid Pill Tabs
@@ -227,7 +228,8 @@ fun LeechManagementScreen(
                     onBack = onBack,
                     backgroundColor = Color.Transparent,
                     backdrop = backdrop,
-                    backButtonSize = 48.dp
+                    backButtonSize = 48.dp,
+                    showBackButton = !isEmbedded
                 )
             }
 
@@ -235,7 +237,7 @@ fun LeechManagementScreen(
                 hostState = snackbarHostState,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = navBarBottom + 16.dp)
+                    .padding(bottom = navBarBottom + if (isEmbedded) 104.dp else 16.dp)
             )
         }
     }
