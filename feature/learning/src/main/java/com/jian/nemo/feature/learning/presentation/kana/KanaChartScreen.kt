@@ -21,16 +21,19 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -117,6 +120,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp.Companion.Hairline
@@ -142,8 +146,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tanh
 
-private val KanaCardCornerRadius = 14.dp
+private val KanaCardCornerRadius = 16.dp
 private val KanaCardShape = RoundedRectangle(KanaCardCornerRadius)
+
+private val VowelColumnHeaders = listOf("a", "i", "u", "e", "o")
+private val YoonColumnHeaders = listOf("ya", "", "yu", "", "yo")
+private val SeionRowLabels = listOf("あ", "か", "さ", "た", "な", "は", "ま", "や", "ら", "わ", "ん")
+private val DakuonRowLabels = listOf("が", "ざ", "だ", "ば", "ぱ")
+private val YoonRowLabels = listOf("き", "し", "ち", "に", "ひ", "み", "り", "ぎ", "じ", "び", "ぴ")
 
 private data class KanaCell(
     val hiragana: String,
@@ -256,124 +266,190 @@ fun KanaChartScreen(
         { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
     ) {
-        Column(
+        val isWideTablet = maxWidth >= 840.dp
+        val isMediumTablet = maxWidth >= 600.dp && !isWideTablet
+
+        Box(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
-                .background(backgroundColor)
+                .background(backgroundColor),
+            contentAlignment = Alignment.TopCenter
         ) {
-            AnimatedContent(
-                targetState = currentSection,
-                transitionSpec = {
-                    val oldIndex = sectionOrder[initialState] ?: 0
-                    val newIndex = sectionOrder[targetState] ?: 0
-                    if (newIndex > oldIndex) {
-                        (slideInHorizontally { width -> width } + fadeIn()).togetherWith(slideOutHorizontally { width -> -width } + fadeOut())
-                    } else {
-                        (slideInHorizontally { width -> -width } + fadeIn()).togetherWith(slideOutHorizontally { width -> width } + fadeOut())
-                    }
-                },
-                label = "kanaPagination"
-            ) { section ->
-                val (data, titleRes, descRes) = when (section) {
-                    "dakuon" -> Triple(dakuonData, R.string.kana_section_dakuon, R.string.kana_desc_dakuon)
-                    "yoon" -> Triple(yoonData, R.string.kana_section_yoon, R.string.kana_desc_yoon)
-                    else -> Triple(seionData, R.string.kana_section_seion, null)
-                }
-                val rows = remember(data) { data.chunked(5) }
-                val scrollState = rememberScrollState()
+            if (isWideTablet) {
+                val leftScrollState = rememberScrollState()
+                val rightScrollState = rememberScrollState()
+                val seionAccent = if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
+                val dakuonAccent = if (isDark) SystemColors.GreenDark else SystemColors.Green
+                val yoonAccent = if (isDark) SystemColors.PurpleDark else SystemColors.Purple
 
-                val cardSurfaceColor = if (isDark) colorScheme.surfaceContainer else Color.White
-
-                Column(
+                Row(
                     modifier = Modifier
+                        .widthIn(max = 1120.dp)
                         .fillMaxSize()
-                        .verticalScroll(scrollState)
-                        .padding(horizontal = 16.dp)
+                        .padding(horizontal = 24.dp),
+                    horizontalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
-                    Spacer(modifier = Modifier.height(statusBarTop + 60.dp + 16.dp))
-
-                    SectionTitle(
-                        text = stringResource(titleRes),
-                        accentColor = accentColor,
-                        textMain = textMain,
-                        modifier = Modifier.padding(
-                            top = 8.dp,
-                            bottom = if (descRes != null) 4.dp else 8.dp
-                        )
-                    )
-
-                    if (descRes != null) {
-                        SectionSubtitle(
-                            text = stringResource(descRes),
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(leftScrollState)
+                    ) {
+                        Spacer(modifier = Modifier.height(statusBarTop + 60.dp + 16.dp))
+                        KanaSectionBlock(
+                            data = seionData,
+                            titleRes = R.string.kana_section_seion,
+                            descRes = null,
+                            columnHeaders = VowelColumnHeaders,
+                            rowLabels = SeionRowLabels,
+                            accentColor = seionAccent,
+                            textMain = textMain,
                             textSub = textSub,
-                            modifier = Modifier.padding(bottom = 8.dp)
+                            isDark = isDark,
+                            isKatakana = isKatakana,
+                            playingAudioId = playingAudioId,
+                            playingCardBorder = playingCardBorder,
+                            kanaStyleNormal = kanaStyleNormal,
+                            kanaStyleLong = kanaStyleLong,
+                            romajiStyle = romajiStyle,
+                            textMeasurer = textMeasurer,
+                            density = density,
+                            layoutDirection = layoutDirection,
+                            onSpeak = onSpeakAction,
+                            onHaptic = onHapticAction
                         )
+                        Spacer(modifier = Modifier.height(20.dp))
+                        KanaSectionBlock(
+                            data = dakuonData,
+                            titleRes = R.string.kana_section_dakuon,
+                            descRes = R.string.kana_desc_dakuon,
+                            columnHeaders = VowelColumnHeaders,
+                            rowLabels = DakuonRowLabels,
+                            accentColor = dakuonAccent,
+                            textMain = textMain,
+                            textSub = textSub,
+                            isDark = isDark,
+                            isKatakana = isKatakana,
+                            playingAudioId = playingAudioId,
+                            playingCardBorder = playingCardBorder,
+                            kanaStyleNormal = kanaStyleNormal,
+                            kanaStyleLong = kanaStyleLong,
+                            romajiStyle = romajiStyle,
+                            textMeasurer = textMeasurer,
+                            density = density,
+                            layoutDirection = layoutDirection,
+                            onSpeak = onSpeakAction,
+                            onHaptic = onHapticAction
+                        )
+                        Spacer(modifier = Modifier.height(navBarBottom + 24.dp))
                     }
 
-                    Surface(
-                        shape = RoundedRectangle(24.dp),
-                        color = cardSurfaceColor,
-                        tonalElevation = 0.dp,
-                        shadowElevation = 0.dp,
+                    Column(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .softCardShadow(borderRadius = 24.dp, isDark = isDark)
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rightScrollState)
+                    ) {
+                        Spacer(modifier = Modifier.height(statusBarTop + 60.dp + 16.dp))
+                        KanaSectionBlock(
+                            data = yoonData,
+                            titleRes = R.string.kana_section_yoon,
+                            descRes = R.string.kana_desc_yoon,
+                            columnHeaders = YoonColumnHeaders,
+                            rowLabels = YoonRowLabels,
+                            accentColor = yoonAccent,
+                            textMain = textMain,
+                            textSub = textSub,
+                            isDark = isDark,
+                            isKatakana = isKatakana,
+                            playingAudioId = playingAudioId,
+                            playingCardBorder = playingCardBorder,
+                            kanaStyleNormal = kanaStyleNormal,
+                            kanaStyleLong = kanaStyleLong,
+                            romajiStyle = romajiStyle,
+                            textMeasurer = textMeasurer,
+                            density = density,
+                            layoutDirection = layoutDirection,
+                            onSpeak = onSpeakAction,
+                            onHaptic = onHapticAction
+                        )
+                        Spacer(modifier = Modifier.height(navBarBottom + 24.dp))
+                    }
+                }
+            } else {
+                AnimatedContent(
+                    targetState = currentSection,
+                    transitionSpec = {
+                        val oldIndex = sectionOrder[initialState] ?: 0
+                        val newIndex = sectionOrder[targetState] ?: 0
+                        if (newIndex > oldIndex) {
+                            (slideInHorizontally { width -> width } + fadeIn()).togetherWith(slideOutHorizontally { width -> -width } + fadeOut())
+                        } else {
+                            (slideInHorizontally { width -> -width } + fadeIn()).togetherWith(slideOutHorizontally { width -> width } + fadeOut())
+                        }
+                    },
+                    label = "kanaPagination",
+                    modifier = Modifier.fillMaxSize()
+                ) { section ->
+                    val (data, titleRes, descRes) = when (section) {
+                        "dakuon" -> Triple(dakuonData, R.string.kana_section_dakuon, R.string.kana_desc_dakuon)
+                        "yoon" -> Triple(yoonData, R.string.kana_section_yoon, R.string.kana_desc_yoon)
+                        else -> Triple(seionData, R.string.kana_section_seion, null)
+                    }
+                    val (colHeaders, rLabels) = when (section) {
+                        "dakuon" -> VowelColumnHeaders to DakuonRowLabels
+                        "yoon" -> YoonColumnHeaders to YoonRowLabels
+                        else -> VowelColumnHeaders to SeionRowLabels
+                    }
+                    val scrollState = rememberScrollState()
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(scrollState),
+                        contentAlignment = Alignment.TopCenter
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .then(
+                                    if (isMediumTablet) {
+                                        Modifier.widthIn(max = 660.dp).fillMaxWidth()
+                                    } else {
+                                        Modifier.fillMaxWidth()
+                                    }
+                                )
+                                .padding(horizontal = 16.dp)
                         ) {
-                            rows.forEachIndexed { rowIndex, row ->
-                                val rowColor = getCategoryRowColor(rowIndex, isDark)
-                                val rowBorder = remember(rowColor, isDark) {
-                                    BorderStroke(1.dp, rowColor.copy(alpha = if (isDark) 0.30f else 0.12f))
-                                }
-                                val placeholderBorder = remember(rowColor, isDark) {
-                                    BorderStroke(1.dp, rowColor.copy(alpha = if (isDark) 0.40f else 0.25f))
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    row.forEach { cell ->
-                                        val kanaText = if (cell == null) "" else if (isKatakana) cell.katakana.orEmpty() else cell.hiragana
-                                        val cardAudioId = if (cell == null || cell.isEmpty || cell.isPlaceholder) "" else "kana_${kanaText.hashCode()}"
-                                        val isPlaying = playingAudioId != null && cardAudioId.isNotEmpty() && playingAudioId == cardAudioId
-                                        KanaCard(
-                                            modifier = Modifier.weight(1f),
-                                            cell = cell,
-                                            isKatakana = isKatakana,
-                                            rowColor = rowColor,
-                                            isDark = isDark,
-                                            isPlaying = isPlaying,
-                                            cardAudioId = cardAudioId,
-                                            defaultBorder = if (cell?.isPlaceholder == true) placeholderBorder else rowBorder,
-                                            playingBorder = playingCardBorder,
-                                            kanaStyleNormal = kanaStyleNormal,
-                                            kanaStyleLong = kanaStyleLong,
-                                            romajiStyle = romajiStyle,
-                                            textMeasurer = textMeasurer,
-                                            density = density,
-                                            layoutDirection = layoutDirection,
-                                            onSpeak = onSpeakAction,
-                                            onHaptic = onHapticAction
-                                        )
-                                    }
-                                    repeat(5 - row.size) {
-                                        Spacer(modifier = Modifier.weight(1f))
-                                    }
-                                }
-                            }
+                            Spacer(modifier = Modifier.height(statusBarTop + 60.dp + 16.dp))
+                            KanaSectionBlock(
+                                data = data,
+                                titleRes = titleRes,
+                                descRes = descRes,
+                                columnHeaders = colHeaders,
+                                rowLabels = rLabels,
+                                accentColor = accentColor,
+                                textMain = textMain,
+                                textSub = textSub,
+                                isDark = isDark,
+                                isKatakana = isKatakana,
+                                playingAudioId = playingAudioId,
+                                playingCardBorder = playingCardBorder,
+                                kanaStyleNormal = kanaStyleNormal,
+                                kanaStyleLong = kanaStyleLong,
+                                romajiStyle = romajiStyle,
+                                textMeasurer = textMeasurer,
+                                density = density,
+                                layoutDirection = layoutDirection,
+                                onSpeak = onSpeakAction,
+                                onHaptic = onHapticAction
+                            )
+                            Spacer(modifier = Modifier.height(88.dp))
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(88.dp))
                 }
             }
         }
@@ -442,66 +518,216 @@ fun KanaChartScreen(
             )
         }
 
-        // 3. 底部悬浮液态玻璃分段切换栏（单手操作舒适区，读取 backdrop 产生透镜折射）
-        Row(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = navBarBottom + 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            val sections = listOf(
-                Triple("seion", stringResource(R.string.kana_quick_nav_seion), if (isDark) SystemColors.IndigoDark else SystemColors.Indigo),
-                Triple("dakuon", stringResource(R.string.kana_quick_nav_dakuon), if (isDark) SystemColors.GreenDark else SystemColors.Green),
-                Triple("yoon", stringResource(R.string.kana_quick_nav_yoon), if (isDark) SystemColors.PurpleDark else SystemColors.Purple)
-            )
-            sections.forEach { (sectionKey, label, sectionColor) ->
-                val isSelected = currentSection == sectionKey
-                val activeThemeColor = sectionColor
+        // 3. 底部悬浮液态玻璃分段切换栏（仅在单栏模式下显示）
+        if (!isWideTablet) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = navBarBottom + 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val sections = listOf(
+                    Triple("seion", stringResource(R.string.kana_quick_nav_seion), if (isDark) SystemColors.IndigoDark else SystemColors.Indigo),
+                    Triple("dakuon", stringResource(R.string.kana_quick_nav_dakuon), if (isDark) SystemColors.GreenDark else SystemColors.Green),
+                    Triple("yoon", stringResource(R.string.kana_quick_nav_yoon), if (isDark) SystemColors.PurpleDark else SystemColors.Purple)
+                )
+                sections.forEach { (sectionKey, label, sectionColor) ->
+                    val isSelected = currentSection == sectionKey
+                    val activeThemeColor = sectionColor
 
-                val selectedSurface = if (isDark) {
-                    activeThemeColor.copy(alpha = 0.35f)
-                } else {
-                    Color.White
-                }
-                val unselectedSurface = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.35f)
+                    val selectedSurface = if (isDark) {
+                        activeThemeColor.copy(alpha = 0.35f)
+                    } else {
+                        Color.White
+                    }
+                    val unselectedSurface = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.35f)
 
-                val textFg = if (isSelected) {
-                    if (isDark) Color.White else activeThemeColor
-                } else {
-                    if (isDark) Color.White.copy(alpha = 0.7f) else colorScheme.onSurfaceVariant
-                }
+                    val textFg = if (isSelected) {
+                        if (isDark) Color.White else activeThemeColor
+                    } else {
+                        if (isDark) Color.White.copy(alpha = 0.7f) else colorScheme.onSurfaceVariant
+                    }
 
-                FrostedLiquidGlassButton(
-                    onClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        currentSection = sectionKey
-                    },
-                    backdrop = backdrop,
-                    surfaceColor = if (isSelected) selectedSurface else unselectedSurface,
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    isInteractive = true,
-                    modifier = Modifier.height(46.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    FrostedLiquidGlassButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            currentSection = sectionKey
+                        },
+                        backdrop = backdrop,
+                        surfaceColor = if (isSelected) selectedSurface else unselectedSurface,
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        isInteractive = true,
+                        modifier = Modifier.height(46.dp)
                     ) {
-                        if (isSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(textFg)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (isSelected) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(textFg)
+                                )
+                            }
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                ),
+                                color = textFg
                             )
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KanaSectionBlock(
+    data: List<KanaCell?>,
+    titleRes: Int,
+    descRes: Int?,
+    columnHeaders: List<String>,
+    rowLabels: List<String>,
+    accentColor: Color,
+    textMain: Color,
+    textSub: Color,
+    isDark: Boolean,
+    isKatakana: Boolean,
+    playingAudioId: String?,
+    playingCardBorder: BorderStroke,
+    kanaStyleNormal: TextStyle,
+    kanaStyleLong: TextStyle,
+    romajiStyle: TextStyle,
+    textMeasurer: TextMeasurer,
+    density: Density,
+    layoutDirection: LayoutDirection,
+    onSpeak: (String, String) -> Unit,
+    onHaptic: () -> Unit
+) {
+    val rows = remember(data) { data.chunked(5) }
+    val cardSurfaceColor = if (isDark) MaterialTheme.colorScheme.surfaceContainer else Color.White
+    val dividerColor = if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+    val zebraColor = if (isDark) Color.White.copy(alpha = 0.03f) else Color.Black.copy(alpha = 0.025f)
+    val transparentBorder = remember { BorderStroke(0.dp, Color.Transparent) }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionTitle(
+            text = stringResource(titleRes),
+            accentColor = accentColor,
+            textMain = textMain,
+            modifier = Modifier.padding(
+                top = 8.dp,
+                bottom = if (descRes != null) 4.dp else 8.dp
+            )
+        )
+
+        if (descRes != null) {
+            SectionSubtitle(
+                text = stringResource(descRes),
+                textSub = textSub,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
+        }
+
+        Surface(
+            shape = RoundedRectangle(24.dp),
+            color = cardSurfaceColor,
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp,
+            modifier = Modifier
+                .fillMaxWidth()
+                .softCardShadow(borderRadius = 24.dp, isDark = isDark)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Spacer(modifier = Modifier.width(28.dp))
+                    columnHeaders.forEach { header ->
                         Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge.copy(
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-                            ),
-                            color = textFg
+                            text = header,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textSub,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 4.dp)
+                        .height(1.dp)
+                        .background(dividerColor)
+                )
+
+                rows.forEachIndexed { rowIndex, row ->
+                    val rowColor = getCategoryRowColor(rowIndex, isDark)
+                    val rowBg = if (rowIndex % 2 == 1) zebraColor else Color.Transparent
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedRectangle(14.dp))
+                            .background(rowBg)
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = rowLabels.getOrElse(rowIndex) { "" },
+                            style = MaterialTheme.typography.labelLarge,
+                            fontFamily = NotoSerifJP,
+                            fontWeight = FontWeight.Bold,
+                            color = rowColor,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(28.dp)
+                        )
+                        row.forEach { cell ->
+                            val kanaText = if (cell == null) "" else if (isKatakana) cell.katakana.orEmpty() else cell.hiragana
+                            val cardAudioId = if (cell == null || cell.isEmpty || cell.isPlaceholder) "" else "kana_${kanaText.hashCode()}"
+                            val isPlaying = playingAudioId != null && cardAudioId.isNotEmpty() && playingAudioId == cardAudioId
+                            KanaCard(
+                                modifier = Modifier.weight(1f),
+                                cell = cell,
+                                isKatakana = isKatakana,
+                                rowColor = rowColor,
+                                textMain = textMain,
+                                textSub = textSub,
+                                isPlaying = isPlaying,
+                                cardAudioId = cardAudioId,
+                                defaultBorder = transparentBorder,
+                                playingBorder = playingCardBorder,
+                                kanaStyleNormal = kanaStyleNormal,
+                                kanaStyleLong = kanaStyleLong,
+                                romajiStyle = romajiStyle,
+                                textMeasurer = textMeasurer,
+                                density = density,
+                                layoutDirection = layoutDirection,
+                                onSpeak = onSpeak,
+                                onHaptic = onHaptic
+                            )
+                        }
+                        repeat(5 - row.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
                     }
                 }
             }
@@ -601,7 +827,8 @@ private fun KanaCard(
     cell: KanaCell?,
     isKatakana: Boolean,
     rowColor: Color,
-    isDark: Boolean,
+    textMain: Color,
+    textSub: Color,
     isPlaying: Boolean,
     cardAudioId: String,
     defaultBorder: BorderStroke,
@@ -615,30 +842,8 @@ private fun KanaCard(
     onSpeak: (String, String) -> Unit,
     onHaptic: () -> Unit
 ) {
-    if (cell == null || (isKatakana && cell.katakana == null)) {
-        Spacer(modifier = modifier)
-        return
-    }
-
-    if (cell.isEmpty) {
-        val emptyBorderColor = rowColor.copy(alpha = if (isDark) 0.35f else 0.25f)
-        Box(
-            modifier = modifier
-                .aspectRatio(1f)
-                .drawWithCache {
-                    val stroke = Stroke(
-                        width = 2.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(16f, 16f), 0f)
-                    )
-                    onDrawBehind {
-                        drawRoundRect(
-                            color = emptyBorderColor,
-                            style = stroke,
-                            cornerRadius = CornerRadius(KanaCardCornerRadius.toPx())
-                        )
-                    }
-                }
-        )
+    if (cell == null || cell.isEmpty || (isKatakana && cell.katakana == null)) {
+        Spacer(modifier = modifier.aspectRatio(1f))
         return
     }
 
@@ -658,17 +863,24 @@ private fun KanaCard(
     val interactive: Boolean
     val speakText: String
     if (cell.isPlaceholder) {
-        bgColor = rowColor.copy(alpha = if (isDark) 0.15f else 0.10f)
-        textColor = if (isDark) Color.White.copy(alpha = 0.50f) else rowColor.copy(alpha = 0.70f)
-        subTextColor = if (isDark) Color.White.copy(alpha = 0.35f) else rowColor.copy(alpha = 0.50f)
+        bgColor = Color.Transparent
+        textColor = textMain.copy(alpha = 0.28f)
+        subTextColor = textSub.copy(alpha = 0.28f)
         activeBorder = defaultBorder
         interactive = false
         speakText = ""
-    } else {
+    } else if (isPlaying) {
         bgColor = rowColor
         textColor = Color.White
-        subTextColor = Color.White.copy(alpha = 0.85f)
-        activeBorder = if (isPlaying) playingBorder else defaultBorder
+        subTextColor = Color.White.copy(alpha = 0.88f)
+        activeBorder = playingBorder
+        interactive = true
+        speakText = remember(cell, isKatakana) { cell.speakText(isKatakana) }
+    } else {
+        bgColor = Color.Transparent
+        textColor = textMain
+        subTextColor = textSub
+        activeBorder = defaultBorder
         interactive = true
         speakText = remember(cell, isKatakana) { cell.speakText(isKatakana) }
     }

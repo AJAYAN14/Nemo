@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
@@ -817,12 +818,15 @@ private fun OverallStatisticsDashboard(
     val reviewWords = words.count { it.source == StatisticSource.REVIEWED }
     val newGrammars = grammars.count { it.source == StatisticSource.LEARNED }
     val reviewGrammars = grammars.count { it.source == StatisticSource.REVIEWED }
+    val wordUnit = stringResource(R.string.stats_screen_unit_word)
+    val grammarUnit = stringResource(R.string.stats_screen_unit_grammar)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatCard(
                 title = stringResource(R.string.stats_screen_stat_new_words),
                 count = newWords,
+                unit = wordUnit,
                 color = SystemColors.Blue,
                 icon = Icons.Rounded.DoneAll,
                 modifier = Modifier.weight(1f)
@@ -830,6 +834,7 @@ private fun OverallStatisticsDashboard(
             StatCard(
                 title = stringResource(R.string.stats_screen_stat_review_words),
                 count = reviewWords,
+                unit = wordUnit,
                 color = SystemColors.Green,
                 icon = Icons.Rounded.Layers,
                 modifier = Modifier.weight(1f)
@@ -839,6 +844,7 @@ private fun OverallStatisticsDashboard(
             StatCard(
                 title = stringResource(R.string.stats_screen_stat_new_grammars),
                 count = newGrammars,
+                unit = grammarUnit,
                 color = SystemColors.Orange,
                 icon = Icons.AutoMirrored.Rounded.MenuBook,
                 modifier = Modifier.weight(1f)
@@ -846,6 +852,7 @@ private fun OverallStatisticsDashboard(
             StatCard(
                 title = stringResource(R.string.stats_screen_stat_review_grammars),
                 count = reviewGrammars,
+                unit = grammarUnit,
                 color = SystemColors.Indigo,
                 icon = Icons.Rounded.History,
                 modifier = Modifier.weight(1f)
@@ -858,52 +865,72 @@ private fun OverallStatisticsDashboard(
 private fun StatCard(
     title: String,
     count: Int,
+    unit: String,
     color: Color,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     modifier: Modifier = Modifier
 ) {
     val iconStyle = LocalSettingIconStyle.current
     val isSoftTranslucent = (iconStyle == SettingIconStyle.SOFT_TRANSLUCENT)
-    val containerBgColor = if (isSoftTranslucent) color.copy(alpha = 0.15f) else color
-    val iconTint = if (isSoftTranslucent) color else Color.White
-
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerColor = if (isDark) color.copy(alpha = 0.12f) else color.copy(alpha = 0.06f)
+    val iconBgColor = if (isSoftTranslucent) {
+        color.copy(alpha = if (isDark) 0.18f else 0.12f)
+    } else {
+        color
+    }
+    val iconTint = if (isSoftTranslucent) color else Color.White
+    val countColor = if (count > 0) color else MaterialTheme.colorScheme.onSurface
 
     Surface(
-        shape = RoundedRectangle(16.dp),
-        color = containerColor,
-        modifier = modifier
+        shape = RoundedRectangle(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        modifier = modifier.softCardShadow(borderRadius = 24.dp, isDark = isDark)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .background(containerBgColor, RoundedRectangle(10.dp)),
-                contentAlignment = Alignment.Center
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(24.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelMedium,
+                    style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Box(
+                    modifier = Modifier
+                        .size(32.dp)
+                        .background(iconBgColor, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
                     text = count.toString(),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = countColor,
+                    modifier = Modifier.alignByBaseline()
+                )
+                Text(
+                    text = unit,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.alignByBaseline()
                 )
             }
         }

@@ -945,7 +945,7 @@ private fun TabletLandscapeHomeLayout(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .defaultMinSize(minHeight = 140.dp),
+                        .defaultMinSize(minHeight = 150.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     HomeSquareResourceItem(
@@ -982,7 +982,7 @@ private fun TabletLandscapeHomeLayout(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .defaultMinSize(minHeight = 140.dp),
+                        .defaultMinSize(minHeight = 150.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     HomeSquareResourceItem(

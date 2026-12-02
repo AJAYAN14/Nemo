@@ -372,7 +372,7 @@ class SettingsViewModel @Inject constructor(
             
             // 云端备份事件
             is SettingsEvent.BackupToCloud -> backupToCloud()
-            is SettingsEvent.ShowCloudBackupList -> loadCloudBackups()
+            is SettingsEvent.ShowCloudBackupList -> loadCloudBackups(showRefreshToast = event.showRefreshToast)
             is SettingsEvent.SelectRestoreFile -> {
                 if (!_uiState.value.isDictionaryReady) {
                     _uiState.update { it.copy(toastMessage = application.getString(R.string.settings_toast_dictionary_preparing)) }
@@ -449,21 +449,25 @@ class SettingsViewModel @Inject constructor(
             } finally {
                 _uiState.update { it.copy(isCloudSyncing = false) }
                 // 备份后刷新列表
-                loadCloudBackups()
+                loadCloudBackups(showRefreshToast = false)
             }
         }
     }
 
-    private fun loadCloudBackups() {
+    private fun loadCloudBackups(showRefreshToast: Boolean = true) {
         viewModelScope.launch {
             _uiState.update { it.copy(isCloudSyncing = true) }
             try {
                 val backups = cloudBackupManager.listBackups()
-                _uiState.update { 
+                _uiState.update {
                     it.copy(
                         cloudBackupList = backups,
-                        toastMessage = application.getString(R.string.settings_toast_backup_list_refreshed)
-                    ) 
+                        toastMessage = if (showRefreshToast) {
+                            application.getString(R.string.settings_toast_backup_list_refreshed)
+                        } else {
+                            it.toastMessage
+                        }
+                    )
                 }
             } catch (e: Exception) {
                 Log.e("SettingsViewModel", "Load cloud backups failed", e)

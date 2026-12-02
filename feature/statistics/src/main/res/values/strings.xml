@@ -143,10 +143,12 @@
     <string name="stats_screen_empty_grammars_subtitle">完成语法学习后会在此展示</string>
     <string name="stats_screen_btn_collapse">收起</string>
     <string name="stats_screen_btn_expand_format">展开查看更多 (剩余 %1$d 项)</string>
-    <string name="stats_screen_stat_new_words">今日新学 (词)</string>
-    <string name="stats_screen_stat_review_words">今日复习 (词)</string>
-    <string name="stats_screen_stat_new_grammars">今日新学 (语法)</string>
-    <string name="stats_screen_stat_review_grammars">今日复习 (语法)</string>
+    <string name="stats_screen_stat_new_words">新学单词</string>
+    <string name="stats_screen_stat_review_words">复习单词</string>
+    <string name="stats_screen_stat_new_grammars">新学语法</string>
+    <string name="stats_screen_stat_review_grammars">复习语法</string>
+    <string name="stats_screen_unit_word">词</string>
+    <string name="stats_screen_unit_grammar">条</string>
 
     <!-- 热力图与历史统计补充 -->
     <string name="stats_heatmap_banner_subtitle">每一天都在进步，保持连胜！</string>

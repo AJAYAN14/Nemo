@@ -82,7 +82,8 @@ fun CloudBackupHistoryScreen(
     val statusError = stringResource(R.string.settings_backup_status_error)
     val statusImportSuccess = stringResource(R.string.settings_backup_status_import_success)
 
-    LaunchedEffect(uiState.toastMessage) {
+    LaunchedEffect(uiState.toastMessage, isEmbedded) {
+        if (isEmbedded) return@LaunchedEffect
         uiState.toastMessage?.let {
             val isSuccess = !it.contains(statusFailed) && !it.contains(statusError)
             val isRestoreSuccess = isSuccess && it.contains(statusImportSuccess)
@@ -97,7 +98,7 @@ fun CloudBackupHistoryScreen(
     }
 
     LaunchedEffect(Unit) {
-        viewModel.onEvent(SettingsEvent.ShowCloudBackupList)
+        viewModel.onEvent(SettingsEvent.ShowCloudBackupList(showRefreshToast = false))
     }
 
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -146,7 +147,7 @@ fun CloudBackupHistoryScreen(
                         textAlign = TextAlign.Center
                     )
                 }
-            } else if (uiState.isLoading || uiState.isCloudSyncing) {
+            } else if ((uiState.isLoading || uiState.isCloudSyncing) && uiState.cloudBackupList.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -365,7 +366,7 @@ fun CloudBackupHistoryScreen(
                         FrostedLiquidGlassButton(
                             onClick = {
                                 if (!isRefreshing) {
-                                    viewModel.onEvent(SettingsEvent.ShowCloudBackupList)
+                                    viewModel.onEvent(SettingsEvent.ShowCloudBackupList(showRefreshToast = true))
                                 }
                             },
                             backdrop = backdrop,
@@ -398,7 +399,7 @@ fun CloudBackupHistoryScreen(
                         FrostedLiquidGlassButton(
                             onClick = {
                                 if (!isRefreshing) {
-                                    viewModel.onEvent(SettingsEvent.ShowCloudBackupList)
+                                    viewModel.onEvent(SettingsEvent.ShowCloudBackupList(showRefreshToast = true))
                                 }
                             },
                             backdrop = backdrop,
@@ -450,15 +451,17 @@ fun CloudBackupHistoryScreen(
             }
         }
 
-        NemoSnackbar(
-            message = snackbarMessage,
-            visible = snackbarVisible,
-            type = snackbarType,
-            onDismiss = { snackbarVisible = false },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = statusBarHeight + 8.dp)
-        )
+        if (!isEmbedded) {
+            NemoSnackbar(
+                message = snackbarMessage,
+                visible = snackbarVisible,
+                type = snackbarType,
+                onDismiss = { snackbarVisible = false },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = statusBarHeight + 8.dp)
+            )
+        }
     }
 }
 

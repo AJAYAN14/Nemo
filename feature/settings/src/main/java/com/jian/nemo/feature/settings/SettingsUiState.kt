@@ -199,7 +199,7 @@ sealed interface SettingsEvent {
 
     // 云端备份事件
     data object BackupToCloud : SettingsEvent
-    data object ShowCloudBackupList : SettingsEvent
+    data class ShowCloudBackupList(val showRefreshToast: Boolean = true) : SettingsEvent
     data class SelectRestoreFile(val fileName: String) : SettingsEvent
     data object CancelRestore : SettingsEvent
     data class RestoreFromCloud(val fileName: String, val strategy: ImportStrategy) : SettingsEvent

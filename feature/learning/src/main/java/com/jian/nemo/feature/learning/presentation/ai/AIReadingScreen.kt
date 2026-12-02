@@ -4,6 +4,8 @@ import androidx.compose.animation.*
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -25,6 +27,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,14 +36,18 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.jian.nemo.core.designsystem.theme.*
 import com.jian.nemo.core.domain.model.AIReadingArticle
+import com.jian.nemo.core.domain.model.AIReadingHistory
 import com.jian.nemo.core.domain.model.ReadingQuestion
 import com.jian.nemo.core.domain.model.ReadingVocabulary
 import androidx.compose.ui.tooling.preview.Preview
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.NemoRoundCheckbox
+import android.content.res.Configuration
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import androidx.compose.ui.platform.LocalConfiguration
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Brush
@@ -321,251 +328,553 @@ private fun ConfigScreen(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.5f
-    val iconStyle = LocalSettingIconStyle.current
-    val isSoftTranslucent = (iconStyle == SettingIconStyle.SOFT_TRANSLUCENT)
-    val surfaceColor = if (isDark) colorScheme.surfaceContainer else Color.White
-    val borderColor = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.15f) else NemoNeutrals.Gray100
+    val context = LocalContext.current
 
     val levels = remember { listOf("N5", "N4", "N3", "N2", "N1") }
-
-    // 精选的 6 个核心阅读主题（极简克制、纯粹意象副标、充裕留白）
-    val themes = listOf(
-        ThemeCardInfo(
+    val topics = listOf(
+        ReadingTopicInfo(
             name = stringResource(R.string.learning_ai_reading_theme_daily_life_title),
-            subtitle = stringResource(R.string.learning_ai_reading_theme_daily_life_subtitle),
-            icon = Icons.Rounded.Park,
-            accent = if (isDark) SystemColors.GreenDark else SystemColors.Green
+            jpTitle = "日常のひとこま",
+            lead = "清晨电车、便利店与下班后的街角烟火。",
+            illustrationRes = R.drawable.illu_reading_daily
         ),
-        ThemeCardInfo(
+        ReadingTopicInfo(
             name = stringResource(R.string.learning_ai_reading_theme_traditional_culture_title),
-            subtitle = stringResource(R.string.learning_ai_reading_theme_traditional_culture_subtitle),
-            icon = Icons.Rounded.Landscape,
-            accent = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
+            jpTitle = "和の伝統美",
+            lead = "茶室一隅、四季祭典与器物里的静谧美学。",
+            illustrationRes = R.drawable.illu_reading_tradition
         ),
-        ThemeCardInfo(
+        ReadingTopicInfo(
             name = stringResource(R.string.learning_ai_reading_theme_folk_tales_title),
-            subtitle = stringResource(R.string.learning_ai_reading_theme_folk_tales_subtitle),
-            icon = Icons.Rounded.AutoAwesome,
-            accent = if (isDark) SystemColors.PurpleDark else SystemColors.Purple
+            jpTitle = "昔話と伝承",
+            lead = "山野狐影、古老传说与口耳相传的寓言。",
+            illustrationRes = R.drawable.illu_reading_folk
         ),
-        ThemeCardInfo(
+        ReadingTopicInfo(
             name = stringResource(R.string.learning_ai_reading_theme_cuisine_title),
-            subtitle = stringResource(R.string.learning_ai_reading_theme_cuisine_subtitle),
-            icon = Icons.Rounded.Restaurant,
-            accent = if (isDark) SystemColors.CyanDark else SystemColors.Cyan
+            jpTitle = "四季の味覚",
+            lead = "深夜拉面摊、旬味小菜与东京街巷的风土。",
+            illustrationRes = R.drawable.illu_reading_cuisine
         ),
-        ThemeCardInfo(
+        ReadingTopicInfo(
             name = stringResource(R.string.learning_ai_reading_theme_scenery_title),
-            subtitle = stringResource(R.string.learning_ai_reading_theme_scenery_subtitle),
-            icon = Icons.Rounded.Explore,
-            accent = if (isDark) SystemColors.PinkDark else SystemColors.Pink
+            jpTitle = "列島紀行",
+            lead = "京都石板路、镰仓海风与沿途的风景手记。",
+            illustrationRes = R.drawable.illu_reading_scenery
         ),
-        ThemeCardInfo(
+        ReadingTopicInfo(
             name = stringResource(R.string.learning_ai_reading_theme_business_title),
-            subtitle = stringResource(R.string.learning_ai_reading_theme_business_subtitle),
-            icon = Icons.Rounded.BusinessCenter,
-            accent = if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
+            jpTitle = "ビジネスと敬語",
+            lead = "会议纪要、邮件往来与职场里的分寸敬语。",
+            illustrationRes = R.drawable.illu_reading_business
         )
     )
 
+    val selectedTopic = topics.find { it.name == uiState.readingTheme } ?: topics.first()
+    val levelDetail = remember(uiState.difficulty, context) {
+        when (uiState.difficulty) {
+            "N5" -> LevelDetail(context.getString(R.string.learn_reading_level_n5_tag), context.getString(R.string.learn_reading_level_n5_desc))
+            "N4" -> LevelDetail(context.getString(R.string.learn_reading_level_n4_tag), context.getString(R.string.learn_reading_level_n4_desc))
+            "N3" -> LevelDetail(context.getString(R.string.learn_reading_level_n3_tag), context.getString(R.string.learn_reading_level_n3_desc))
+            "N2" -> LevelDetail(context.getString(R.string.learn_reading_level_n2_tag), context.getString(R.string.learn_reading_level_n2_desc))
+            "N1" -> LevelDetail(context.getString(R.string.learn_reading_level_n1_tag), context.getString(R.string.learn_reading_level_n1_desc))
+            else -> LevelDetail(context.getString(R.string.learn_reading_level_adaptive_tag), context.getString(R.string.learn_reading_level_adaptive_desc))
+        }
+    }
+
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp.dp
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isTablet = screenWidthDp >= 600.dp
+    val isTabletLandscape = isTablet && isLandscape
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        // 顶部弹性占位：未滑动时避开顶栏，滑动时无阻碍滑入顶栏遮罩
-        Spacer(Modifier.height(statusBarTop + 60.dp + 12.dp))
+    val surfaceColor = colorScheme.surfaceContainer
+    val borderColor = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.2f) else colorScheme.outlineVariant
 
-        // 卡片 1: 级别选择 (现代化流体物理滑块 + 动态能力注解)
+    val levelSection: @Composable () -> Unit = {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .softShadow(
-                    color = if (isDark) LearningPalette.ShadowDark else LearningPalette.ShadowLight,
-                    borderRadius = 26.dp,
-                    blurRadius = 18.dp,
-                    offsetY = 4.dp
-                ),
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedRectangle(22.dp),
             color = surfaceColor,
-            shape = RoundedRectangle(26.dp),
             border = BorderStroke(1.dp, borderColor)
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val levelIconColor = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
-                        val levelContainerBg = if (isSoftTranslucent) levelIconColor.copy(alpha = 0.15f) else levelIconColor
-                        val levelIconTint = if (isSoftTranslucent) levelIconColor else Color.White
-
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .background(levelContainerBg, RoundedRectangle(8.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.School,
-                                contentDescription = null,
-                                tint = levelIconTint,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.learn_reading_select_level),
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (isDark) colorScheme.onSurface else BentoColors.TextMain
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_reading_level_subtitle),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextMuted
-                            )
-                        }
-                    }
-
-                    // 当前选中的微胶囊标头
-                    val levelAccent = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
-                    Surface(
-                        shape = RoundedRectangle(20.dp),
-                        color = levelAccent.copy(alpha = 0.12f)
-                    ) {
+                    Text(
+                        text = stringResource(R.string.learn_reading_select_level),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = colorScheme.onSurface
+                    )
+                    AnimatedContent(
+                        targetState = levelDetail.scope,
+                        transitionSpec = {
+                            fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                        },
+                        label = "levelScopeText"
+                    ) { scopeText ->
                         Text(
-                            text = uiState.difficulty,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold),
-                            color = levelAccent
+                            text = scopeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
-
-                // 物理流体胶囊滑块动效
                 FluidLevelSegmentedPicker(
                     levels = levels,
                     selectedLevel = uiState.difficulty,
                     onSelectLevel = { onEvent(AIReadingEvent.UpdateDifficulty(it)) },
                     isDark = isDark
                 )
-
-                Spacer(Modifier.height(14.dp))
-
-                // 动态能力梯度注解条 (AnimatedContent)
-                LevelCapabilityCard(
-                    selectedLevel = uiState.difficulty,
-                    isDark = isDark
-                )
             }
         }
+    }
 
-        // 主题选择标题行 (去框悬浮流)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp, vertical = 2.dp)
+    val topicSection: @Composable (Int) -> Unit = { columns ->
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedRectangle(22.dp),
+            color = surfaceColor,
+            border = BorderStroke(1.dp, borderColor)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val themeIconColor = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
-                val themeContainerBg = if (isSoftTranslucent) themeIconColor.copy(alpha = 0.15f) else themeIconColor
-                val themeIconTint = if (isSoftTranslucent) themeIconColor else Color.White
-
-                Box(
-                    modifier = Modifier
-                        .size(30.dp)
-                        .background(themeContainerBg, RoundedRectangle(8.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
-                        contentDescription = null,
-                        tint = themeIconTint,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Column {
-                    Text(
-                        text = stringResource(R.string.learn_reading_select_theme),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (isDark) colorScheme.onSurface else BentoColors.TextMain
-                    )
-                    Text(
-                        text = stringResource(R.string.learn_reading_theme_subtitle),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextMuted
-                    )
-                }
-            }
-
-            // 计数与提示微胶囊
-            Surface(
-                shape = RoundedRectangle(20.dp),
-                color = if (isDark) colorScheme.surfaceContainerHigh else Color.White.copy(alpha = 0.85f),
-                border = BorderStroke(1.dp, borderColor)
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.learn_reading_theme_count),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Medium),
-                    color = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub
+                    text = stringResource(R.string.learn_reading_select_theme),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = colorScheme.onSurface
                 )
+
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (i in topics.indices step columns) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            for (col in 0 until columns) {
+                                val idx = i + col
+                                if (idx < topics.size) {
+                                    val topic = topics[idx]
+                                    ThemeCapsuleChip(
+                                        title = topic.name,
+                                        isSelected = uiState.readingTheme == topic.name,
+                                        onClick = { onEvent(AIReadingEvent.UpdateTheme(topic.name)) },
+                                        isDark = isDark,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                } else {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
 
-        // 2列流光 Bento 网格 (直接悬浮在底色上，由各卡片独立的 softShadow 形成立体浮空感)
-        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            for (i in themes.indices step 2) {
+    if (isTabletLandscape) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 1120.dp)
+                    .padding(
+                        top = statusBarTop + 60.dp + 12.dp,
+                        bottom = navBarBottom + 24.dp,
+                        start = 28.dp,
+                        end = 28.dp
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
+                    ReadingEditorialCoverCard(
+                        difficulty = uiState.difficulty,
+                        lengthTag = levelDetail.tag,
+                        topic = selectedTopic,
+                        isDark = isDark,
+                        fillHeight = true,
+                        showIllustration = true,
+                        onStartReading = { onEvent(AIReadingEvent.GenerateArticle) }
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    levelSection()
+                    topicSection(2)
+                    RecentReadingCard(
+                        history = uiState.readingHistory,
+                        isDark = isDark,
+                        onSelectHistory = { onEvent(AIReadingEvent.LoadHistoryArticle(it)) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                    )
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (isTablet) 32.dp else 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(statusBarTop + 60.dp + 12.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (isTablet) Modifier.widthIn(max = 600.dp) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                ReadingEditorialCoverCard(
+                    difficulty = uiState.difficulty,
+                    lengthTag = levelDetail.tag,
+                    topic = selectedTopic,
+                    isDark = isDark,
+                    fillHeight = false,
+                    showIllustration = false,
+                    onStartReading = { onEvent(AIReadingEvent.GenerateArticle) }
+                )
+                levelSection()
+                topicSection(3)
+            }
+
+            Spacer(Modifier.height(navBarBottom + 24.dp))
+        }
+    }
+}
+
+@Composable
+private fun ReadingEditorialCoverCard(
+    difficulty: String,
+    lengthTag: String,
+    topic: ReadingTopicInfo,
+    isDark: Boolean,
+    fillHeight: Boolean,
+    showIllustration: Boolean,
+    onStartReading: () -> Unit
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val borderColor = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.2f) else colorScheme.outlineVariant
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier.heightIn(min = 310.dp))
+            .softShadow(
+                color = if (isDark) LearningPalette.ShadowDark else LearningPalette.ShadowLight,
+                borderRadius = 26.dp,
+                blurRadius = 18.dp,
+                offsetY = 4.dp
+            ),
+        shape = RoundedRectangle(26.dp),
+        color = colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    ThemeBentoItem(
-                        info = themes[i],
-                        isSelected = uiState.readingTheme == themes[i].name,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onEvent(AIReadingEvent.UpdateTheme(themes[i].name)) }
+                    Text(
+                        text = "NEMO READING · $difficulty",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 1.2.sp
+                        ),
+                        color = colorScheme.onSurfaceVariant
                     )
-                    if (i + 1 < themes.size) {
-                        ThemeBentoItem(
-                            info = themes[i + 1],
-                            isSelected = uiState.readingTheme == themes[i + 1].name,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onEvent(AIReadingEvent.UpdateTheme(themes[i + 1].name)) }
+                    Surface(
+                        shape = CircleShape,
+                        color = colorScheme.primaryContainer
+                    ) {
+                        Text(
+                            text = lengthTag,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = colorScheme.primary
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(if (showIllustration) 22.dp else 28.dp))
+
+                AnimatedContent(
+                    targetState = topic,
+                    transitionSpec = {
+                        (fadeIn(animationSpec = tween(220, delayMillis = 30)) +
+                            slideInVertically(animationSpec = tween(220)) { it / 6 })
+                            .togetherWith(
+                                fadeOut(animationSpec = tween(140)) +
+                                    slideOutVertically(animationSpec = tween(140)) { -it / 8 }
+                            )
+                    },
+                    label = "readingCoverTopic"
+                ) { item ->
+                    Column {
+                        Text(
+                            text = item.jpTitle,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.5.sp
+                            ),
+                            color = colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = item.name,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = colorScheme.onSurface
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = item.lead,
+                            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 20.sp),
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            if (showIllustration && fillHeight) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AnimatedContent(
+                        targetState = topic.illustrationRes,
+                        transitionSpec = {
+                            fadeIn(animationSpec = tween(240)) togetherWith fadeOut(animationSpec = tween(160))
+                        },
+                        label = "readingCoverIllustration"
+                    ) { resId ->
+                        Image(
+                            painter = painterResource(resId),
+                            contentDescription = topic.name,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 220.dp)
+                        )
+                    }
+                }
+            }
+
+            Column {
+                if (!showIllustration || !fillHeight) {
+                    Spacer(Modifier.height(24.dp))
+                }
+                HorizontalDivider(color = borderColor)
+                Spacer(Modifier.height(18.dp))
+                LiquidButton(
+                    onClick = onStartReading,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    backgroundColor = colorScheme.primary,
+                    shape = CircleShape,
+                    isInteractive = true
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.learn_reading_btn_start_training),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
             }
         }
-
-        Spacer(Modifier.height(8.dp))
-
-        // 当前选中的主题信息与主色协同
-        val selectedThemeInfo = themes.find { it.name == uiState.readingTheme } ?: themes.first()
-        val ctaAccentColor = selectedThemeInfo.accent
-
-        // 底部高光主按钮 (Specular Action Button)
-        SpecularCtaButton(
-            onClick = { onEvent(AIReadingEvent.GenerateArticle) },
-            text = stringResource(R.string.learn_reading_btn_start_training),
-            accentColor = ctaAccentColor
-        )
-
-        Spacer(Modifier.height(navBarBottom + 24.dp))
     }
 }
+
+@Composable
+private fun RecentReadingCard(
+    history: List<AIReadingHistory>,
+    isDark: Boolean,
+    onSelectHistory: (AIReadingHistory) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val borderColor = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.2f) else colorScheme.outlineVariant
+    val recentItems = remember(history) { history.take(3) }
+
+    Surface(
+        modifier = modifier,
+        shape = RoundedRectangle(22.dp),
+        color = colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, borderColor)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(18.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "最近阅读",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = colorScheme.onSurface
+                )
+                if (recentItems.isNotEmpty()) {
+                    Text(
+                        text = "${history.size} 篇",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            if (recentItems.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.MenuBook,
+                            contentDescription = null,
+                            tint = colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Text(
+                            text = "暂无阅读历史",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            } else {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    recentItems.forEach { item ->
+                        Surface(
+                            onClick = { onSelectHistory(item) },
+                            shape = RoundedRectangle(14.dp),
+                            color = if (isDark) colorScheme.surfaceContainerHigh else colorScheme.background,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = colorScheme.primaryContainer
+                                ) {
+                                    Text(
+                                        text = item.level,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                        color = colorScheme.primary
+                                    )
+                                }
+                                Text(
+                                    text = item.title,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (item.isSubmitted) {
+                                    Text(
+                                        text = stringResource(R.string.learn_reading_status_completed),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                    contentDescription = null,
+                                    tint = colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class ReadingTopicInfo(
+    val name: String,
+    val jpTitle: String,
+    val lead: String,
+    val illustrationRes: Int
+)
+
+private data class LevelDetail(val tag: String, val scope: String)
 
 /**
  * 物理流体胶囊指示器，支持滑动吸附与平滑阻尼动效
@@ -579,7 +888,9 @@ private fun FluidLevelSegmentedPicker(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val trackBg = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else BentoColors.BgBase
+    val colorScheme = MaterialTheme.colorScheme
+    val trackBg = if (isDark) colorScheme.surfaceContainerHigh else colorScheme.surfaceVariant
+    val indicatorBg = if (isDark) colorScheme.surfaceContainerHighest else Color.White
     val selectedIndex = remember(selectedLevel, levels) {
         val idx = levels.indexOf(selectedLevel)
         if (idx >= 0) idx else 0
@@ -588,18 +899,12 @@ private fun FluidLevelSegmentedPicker(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .background(trackBg, RoundedRectangle(16.dp))
-            .border(
-                width = 1.dp,
-                color = if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f) else NemoNeutrals.Gray100,
-                shape = RoundedRectangle(16.dp)
-            )
+            .height(44.dp)
+            .background(trackBg, CircleShape)
             .padding(4.dp)
     ) {
         val segmentWidth = maxWidth / levels.size.coerceAtLeast(1)
 
-        // 物理弹簧滑动位移
         val indicatorOffset by animateDpAsState(
             targetValue = segmentWidth * selectedIndex,
             animationSpec = spring(
@@ -609,33 +914,23 @@ private fun FluidLevelSegmentedPicker(
             label = "fluidCapsuleOffset"
         )
 
-        val indicatorColor = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
-        val indicatorBrush = Brush.verticalGradient(
-            colors = listOf(
-                indicatorColor.copy(alpha = 0.92f),
-                indicatorColor
-            )
-        )
-
-        // 滑动的活动指示胶囊 (带高斯弥散光晕)
         Box(
             modifier = Modifier
                 .offset(x = indicatorOffset)
                 .width(segmentWidth)
                 .fillMaxHeight()
                 .softShadow(
-                    color = indicatorColor.copy(alpha = 0.35f),
-                    borderRadius = 13.dp,
-                    blurRadius = 10.dp,
-                    offsetY = 3.dp
+                    color = Color.Black.copy(alpha = if (isDark) 0.25f else 0.08f),
+                    borderRadius = 20.dp,
+                    blurRadius = 6.dp,
+                    offsetY = 2.dp
                 )
                 .background(
-                    brush = indicatorBrush,
-                    shape = RoundedRectangle(13.dp)
+                    color = indicatorBg,
+                    shape = CircleShape
                 )
         )
 
-        // 等级选项标签 Row
         Row(
             modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically
@@ -643,7 +938,7 @@ private fun FluidLevelSegmentedPicker(
             levels.forEachIndexed { index, level ->
                 val isSelected = index == selectedIndex
                 val textColor by animateColorAsState(
-                    targetValue = if (isSelected) Color.White else (if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else BentoColors.TextSub),
+                    targetValue = if (isSelected) colorScheme.onSurface else colorScheme.onSurfaceVariant,
                     animationSpec = tween(180),
                     label = "levelTextColor"
                 )
@@ -652,6 +947,7 @@ private fun FluidLevelSegmentedPicker(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
+                        .clip(CircleShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -666,9 +962,9 @@ private fun FluidLevelSegmentedPicker(
                 ) {
                     Text(
                         text = level,
-                        style = MaterialTheme.typography.titleSmall.copy(
-                            fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold,
-                            letterSpacing = 0.5.sp
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            letterSpacing = 0.3.sp
                         ),
                         color = textColor
                     )
@@ -678,368 +974,90 @@ private fun FluidLevelSegmentedPicker(
     }
 }
 
-private data class LevelDetail(val tag: String, val scope: String)
-
-/**
- * 动态能力梯度注解条
- */
 @Composable
-private fun LevelCapabilityCard(
-    selectedLevel: String,
+private fun ThemeCapsuleChip(
+    title: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
-    val detail = remember(selectedLevel, context) {
-        when (selectedLevel) {
-            "N5" -> LevelDetail(context.getString(R.string.learn_reading_level_n5_tag), context.getString(R.string.learn_reading_level_n5_desc))
-            "N4" -> LevelDetail(context.getString(R.string.learn_reading_level_n4_tag), context.getString(R.string.learn_reading_level_n4_desc))
-            "N3" -> LevelDetail(context.getString(R.string.learn_reading_level_n3_tag), context.getString(R.string.learn_reading_level_n3_desc))
-            "N2" -> LevelDetail(context.getString(R.string.learn_reading_level_n2_tag), context.getString(R.string.learn_reading_level_n2_desc))
-            "N1" -> LevelDetail(context.getString(R.string.learn_reading_level_n1_tag), context.getString(R.string.learn_reading_level_n1_desc))
-            else -> LevelDetail(context.getString(R.string.learn_reading_level_adaptive_tag), context.getString(R.string.learn_reading_level_adaptive_desc))
-        }
-    }
-
-    AnimatedContent(
-        targetState = detail,
-        transitionSpec = {
-            (fadeIn(animationSpec = tween(220, delayMillis = 40)) +
-             slideInVertically(animationSpec = tween(220)) { it / 3 })
-            .togetherWith(
-                fadeOut(animationSpec = tween(150)) +
-                slideOutVertically(animationSpec = tween(150)) { -it / 3 }
-            )
-        },
-        label = "levelDetailContent",
-        modifier = modifier.fillMaxWidth()
-    ) { item ->
-        val capabilityAccent = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
-        val cardBg = capabilityAccent.copy(alpha = if (isDark) 0.12f else 0.07f)
-        val cardBorder = capabilityAccent.copy(alpha = if (isDark) 0.25f else 0.15f)
-
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .softShadow(
-                    color = capabilityAccent.copy(alpha = if (isDark) 0.16f else 0.08f),
-                    borderRadius = 14.dp,
-                    blurRadius = 10.dp,
-                    offsetY = 2.dp
-                ),
-            shape = RoundedRectangle(14.dp),
-            color = cardBg,
-            border = BorderStroke(
-                width = 1.dp,
-                color = cardBorder
-            )
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(
-                    shape = RoundedRectangle(8.dp),
-                    color = capabilityAccent.copy(alpha = 0.15f)
-                ) {
-                    Text(
-                        text = item.tag,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                        color = capabilityAccent
-                    )
-                }
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = item.scope,
-                    style = MaterialTheme.typography.labelMedium.copy(
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.2.sp
-                    ),
-                    color = if (isDark) MaterialTheme.colorScheme.onSurface else BentoColors.TextMain,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-
-private data class ThemeCardInfo(
-    val name: String,
-    val subtitle: String,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val accent: Color
-)
-
-/**
- * 极简高质感主题卡片组件，注重留白与信息降噪
- */
-@Composable
-private fun ThemeBentoItem(
-    info: ThemeCardInfo,
-    isSelected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
     val haptic = LocalHapticFeedback.current
     val colorScheme = MaterialTheme.colorScheme
-    val isDark = colorScheme.background.luminance() < 0.5f
-    val effectiveAccent = info.accent
-
-    // 交互态按压弹性动画（轻量按压微缩放）
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
 
     val scale by animateFloatAsState(
-        targetValue = when {
-            isPressed -> 0.965f
-            isSelected -> 1.015f
-            else -> 1.0f
+        targetValue = if (isPressed) 0.96f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "topicCapsuleScale"
+    )
+
+    val containerColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            colorScheme.primaryContainer
+        } else {
+            if (isDark) colorScheme.surfaceContainerHigh else colorScheme.background
         },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "appleCardScale"
+        animationSpec = tween(220),
+        label = "topicCapsuleBg"
     )
 
-    val animOffsetY by animateDpAsState(
-        targetValue = if (isSelected) (-2.5).dp else 0.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "appleCardOffset"
+    val textColor by animateColorAsState(
+        targetValue = if (isSelected) colorScheme.primary else colorScheme.onSurface,
+        animationSpec = tween(220),
+        label = "topicCapsuleText"
     )
 
-    // 精准而柔和的高斯弥散阴影参数
-    val shadowAlpha by animateFloatAsState(
-        targetValue = if (isSelected) (if (isDark) 0.32f else 0.22f) else (if (isDark) 0.12f else 0.04f),
-        animationSpec = tween(180),
-        label = "appleShadowAlpha"
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            colorScheme.primary.copy(alpha = if (isDark) 0.65f else 0.45f)
+        } else {
+            if (isDark) colorScheme.outlineVariant.copy(alpha = 0.16f) else Color.Transparent
+        },
+        animationSpec = tween(220),
+        label = "topicCapsuleBorder"
     )
-    val shadowBlur by animateDpAsState(
-        targetValue = if (isSelected) 18.dp else 8.dp,
-        animationSpec = tween(180),
-        label = "appleShadowBlur"
-    )
-
-    // 边框质感：极细且克制 (Hairline 细微边框，避免视觉粗重)
-    val borderStroke = if (isSelected) {
-        BorderStroke(1.5.dp, effectiveAccent)
-    } else {
-        BorderStroke(
-            0.8.dp,
-            if (isDark) colorScheme.outlineVariant.copy(alpha = 0.18f) else LearningPalette.ReadingBorderLight
-        )
-    }
-
-    // 表面底色：极其纯净，给文字与图标最透气的基底
-    val surfaceColor = if (isDark) {
-        if (isSelected) colorScheme.surfaceContainerHigh else colorScheme.surfaceContainer
-    } else {
-        if (isSelected) Color.White else LearningPalette.AiSlateBg
-    }
 
     Surface(
         modifier = modifier
-            .offset(y = animOffsetY)
+            .height(38.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
-            .run {
-                if (isSelected) {
-                    this.softShadow(
-                        color = effectiveAccent.copy(alpha = shadowAlpha),
-                        borderRadius = 22.dp,
-                        blurRadius = shadowBlur,
-                        offsetY = 5.dp
-                    )
-                } else {
-                    this.softShadow(
-                        color = if (isDark) LearningPalette.ReadingDarkShadow else LearningPalette.ReadingLightShadow,
-                        borderRadius = 22.dp,
-                        blurRadius = shadowBlur,
-                        offsetY = 2.dp
-                    )
-                }
-            }
+            .clip(CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onClick()
+                    if (!isSelected) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onClick()
+                    }
                 }
             ),
-        shape = RoundedRectangle(22.dp),
-        border = borderStroke,
-        color = surfaceColor
+        shape = CircleShape,
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor)
     ) {
-        Column(
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 18.dp)
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center
         ) {
-            // 顶部：图标基座 (遵循 2:3 黄金比例与双轨单容器架构)
-            val iconStyle = LocalSettingIconStyle.current
-            val isSoftTranslucent = (iconStyle == SettingIconStyle.SOFT_TRANSLUCENT)
-            val iconBg = if (isSoftTranslucent) info.accent.copy(alpha = 0.15f) else info.accent
-            val iconTint = if (isSoftTranslucent) info.accent else Color.White
-
-            Surface(
-                shape = RoundedRectangle(12.dp),
-                color = iconBg,
-                modifier = Modifier.size(42.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = info.icon,
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            // 主标题：大字重、纯净醒目、紧凑微字距排版
             Text(
-                text = info.name,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.5.sp,
-                    letterSpacing = (-0.3).sp
+                text = title,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                 ),
-                color = if (isSelected && !isDark) effectiveAccent else (if (isDark) colorScheme.onSurface else BentoColors.TextMain)
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            // 副标题：极简克制的意象短语，低对比度退后，绝不喧宾夺主
-            Text(
-                text = info.subtitle,
-                style = MaterialTheme.typography.labelSmall.copy(
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Normal,
-                    letterSpacing = (-0.1).sp
-                ),
-                color = if (isDark) colorScheme.onSurfaceVariant.copy(alpha = 0.7f) else BentoColors.TextMuted,
+                color = textColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
-            )
-        }
-    }
-}
-
-/**
- * 底部高光流体主按钮
- */
-@Composable
-private fun SpecularCtaButton(
-    onClick: () -> Unit,
-    text: String,
-    modifier: Modifier = Modifier,
-    accentColor: Color = BentoColors.Primary
-) {
-    val haptic = LocalHapticFeedback.current
-
-    // 扫光位移动画 (Specular Light Sweep)
-    val infiniteTransition = rememberInfiniteTransition(label = "specularTransition")
-    val sweepProgress by infiniteTransition.animateFloat(
-        initialValue = -1.2f,
-        targetValue = 2.2f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "sweepProgress"
-    )
-
-    // 右箭头微弹律动
-    val arrowOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = EaseInOutQuad),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "arrowOffset"
-    )
-
-    val gradientColors = listOf(
-        LearningPalette.AiCoralOrange,
-        BentoColors.Primary,
-        LearningPalette.AiDeepOrange
-    )
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(58.dp)
-            .softShadow(
-                color = accentColor.copy(alpha = 0.38f),
-                borderRadius = 22.dp,
-                blurRadius = 18.dp,
-                offsetY = 6.dp
-            )
-            .clip(RoundedRectangle(22.dp))
-            .background(
-                brush = Brush.horizontalGradient(
-                    colors = gradientColors
-                )
-            )
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onClick()
-                }
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        // 扫光层 (Specular Light Sweep)
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val width = size.width
-            val height = size.height
-            val currentX = width * sweepProgress
-            val brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0f),
-                    Color.White.copy(alpha = 0.22f),
-                    Color.White.copy(alpha = 0f)
-                ),
-                start = Offset(currentX - 80f, 0f),
-                end = Offset(currentX + 80f, height)
-            )
-            drawRect(brush = brush)
-        }
-
-        // 按钮文字与动效箭头
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.2.sp
-                ),
-                color = Color.White
-            )
-            Spacer(Modifier.width(8.dp))
-            Icon(
-                imageVector = Icons.Rounded.KeyboardDoubleArrowRight,
-                contentDescription = null,
-                modifier = Modifier
-                    .size(24.dp)
-                    .offset(x = arrowOffset.dp),
-                tint = Color.White
             )
         }
     }
@@ -1193,9 +1211,11 @@ private fun LoadingScreen() {
         )
 
         // 2. 顶层：悬浮 AI 动态思维链硬解码卡片（不遮挡顶栏按钮，避开 statusBarTop + 64dp）
+        val isTablet = LocalConfiguration.current.screenWidthDp >= 600
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (isTablet) Modifier.widthIn(max = 560.dp) else Modifier)
                 .padding(top = statusBarTop + 64.dp, start = 18.dp, end = 18.dp)
                 .align(Alignment.TopCenter)
         ) {
@@ -1361,224 +1381,208 @@ private fun ArticleContentScreen(
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp.dp
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isTablet = screenWidthDp >= 600.dp
+    val isTabletLandscape = isTablet && isLandscape
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
-    ) {
-        // 顶部弹性占位：未滑动时避开顶栏，滑动时无阻碍滑入顶栏遮罩
-        Spacer(Modifier.height(statusBarTop + 60.dp + 12.dp))
-        // 短文面板
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = surfaceColor,
-            shape = RoundedRectangle(24.dp),
-            border = BorderStroke(1.dp, borderColor)
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                // 头部：标题与发音按钮
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = article.title,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
-                        color = if (isDark) colorScheme.onSurface else BentoColors.TextMain,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(Modifier.width(10.dp))
+    val articleAndVocabContent: @Composable () -> Unit = {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = surfaceColor,
+                shape = RoundedRectangle(24.dp),
+                border = BorderStroke(1.dp, borderColor)
+            ) {
+                Column(modifier = Modifier.padding(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = article.title,
+                            style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Black),
+                            color = if (isDark) colorScheme.onSurface else BentoColors.TextMain,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(10.dp))
 
-                    val isPlaying = uiState.playingAudioId == "article_full"
-                    SpeakerButton(
-                        isPlaying = isPlaying,
-                        onClick = {
-                            onEvent(AIReadingEvent.SpeakText(article.contentRaw, "article_full"))
-                        }
-                    )
-                }
+                        val isPlaying = uiState.playingAudioId == "article_full"
+                        SpeakerButton(
+                            isPlaying = isPlaying,
+                            onClick = {
+                                onEvent(AIReadingEvent.SpeakText(article.contentRaw, "article_full"))
+                            }
+                        )
+                    }
 
-                Spacer(Modifier.height(16.dp))
-                HorizontalDivider(color = borderColor)
-                Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(16.dp))
+                    HorizontalDivider(color = borderColor)
+                    Spacer(Modifier.height(16.dp))
 
-                // 正文渲染：BasicTextField(readOnly) 方案
-                // 方案一：长按拖选 → 弹出带"翻译"按钮的浮动菜单
-                // 方案二：单击某个词 → 自动识别词边界并翻译
-                // 点击其他位置 → 自动清除选区
-                val textColor = if (isDark) MaterialTheme.colorScheme.onSurface else LearningPalette.ReadingDarkText
+                    val textColor = if (isDark) MaterialTheme.colorScheme.onSurface else LearningPalette.ReadingDarkText
 
-                CompositionLocalProvider(LocalTextToolbar provides customTextToolbar) {
-                    BasicTextField(
-                        value = textFieldValue,
-                        onValueChange = { newValue ->
-                            val newSel = newValue.selection
-                            if (newSel.collapsed) {
-                                // 光标模式（非选区）
-                                if (!hadSelection) {
-                                    // 纯点击（不是从选区状态取消的）→ 触发点击查词（方案二）
-                                    val offset = newSel.start
-                                    if (offset in article.contentRaw.indices) {
-                                        val word = extractWordAtOffset(article.contentRaw, offset)
-                                        if (word.isNotBlank()) {
-                                            val ctx = findContextSentence(article.contentRaw, word)
-                                            onEvent(AIReadingEvent.TranslateText(word, ctx))
+                    CompositionLocalProvider(LocalTextToolbar provides customTextToolbar) {
+                        BasicTextField(
+                            value = textFieldValue,
+                            onValueChange = { newValue ->
+                                val newSel = newValue.selection
+                                if (newSel.collapsed) {
+                                    if (!hadSelection) {
+                                        val offset = newSel.start
+                                        if (offset in article.contentRaw.indices) {
+                                            val word = extractWordAtOffset(article.contentRaw, offset)
+                                            if (word.isNotBlank()) {
+                                                val ctx = findContextSentence(article.contentRaw, word)
+                                                onEvent(AIReadingEvent.TranslateText(word, ctx))
+                                            }
                                         }
                                     }
+                                    hadSelection = false
+                                    selectedTextState.value = ""
+                                } else {
+                                    hadSelection = true
+                                    val min = newSel.min.coerceIn(0, article.contentRaw.length)
+                                    val max = newSel.max.coerceIn(0, article.contentRaw.length)
+                                    selectedTextState.value = article.contentRaw.substring(min, max)
                                 }
-                                // 清除选区状态
-                                hadSelection = false
-                                selectedTextState.value = ""
-                            } else {
-                                // 有选区 → 更新选中文本
-                                hadSelection = true
-                                val min = newSel.min.coerceIn(0, article.contentRaw.length)
-                                val max = newSel.max.coerceIn(0, article.contentRaw.length)
-                                selectedTextState.value = article.contentRaw.substring(min, max)
-                            }
-                            // 只响应选区变化，文本内容始终锁定为原文
-                            textFieldValue = newValue.copy(text = article.contentRaw)
-                        },
-                        readOnly = true,
-                        textStyle = MaterialTheme.typography.bodyLarge.copy(
-                            lineHeight = 32.sp,
-                            letterSpacing = 0.3.sp,
-                            color = textColor
-                        ),
-                        cursorBrush = SolidColor(Color.Transparent),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                Spacer(Modifier.height(20.dp))
-
-                // 操作按钮栏：左侧复制原文，右侧切换中文对照
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // 复制原文胶囊按钮
-                    Surface(
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                clipboardManager.setText(AnnotatedString(article.contentRaw))
-                                onShowCopySnackbar(context.getString(R.string.learn_reading_snackbar_copied))
-                            }
-                        ),
-                        shape = CircleShape,
-                        color = if (isDark) colorScheme.surfaceContainerHigh else BentoColors.BgBase
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.ContentCopy,
-                                contentDescription = null,
-                                tint = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = stringResource(R.string.learn_reading_btn_copy),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub
-                            )
-                        }
+                                textFieldValue = newValue.copy(text = article.contentRaw)
+                            },
+                            readOnly = true,
+                            textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                lineHeight = 32.sp,
+                                letterSpacing = 0.3.sp,
+                                color = textColor
+                            ),
+                            cursorBrush = SolidColor(Color.Transparent),
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
 
-                    // 译文控制开关
-                    Surface(
-                        modifier = Modifier.clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { showTranslation = !showTranslation }
-                        ),
-                        shape = CircleShape,
-                        color = if (showTranslation) BentoColors.PrimaryLight else (if (isDark) colorScheme.surfaceContainerHigh else BentoColors.BgBase)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (showTranslation) Icons.Rounded.VisibilityOff else Icons.Rounded.Translate,
-                                contentDescription = null,
-                                tint = if (showTranslation) BentoColors.Primary else (if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub),
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = if (showTranslation) stringResource(R.string.learn_reading_hide_translation) else stringResource(R.string.learn_reading_show_translation),
-                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                color = if (showTranslation) BentoColors.Primary else (if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub)
-                            )
-                        }
-                    }
-                }
+                    Spacer(Modifier.height(20.dp))
 
-                // 中文对照翻译展开
-                AnimatedVisibility(
-                    visible = showTranslation,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 16.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
-                        Spacer(Modifier.height(16.dp))
                         Surface(
-                            color = if (isDark) colorScheme.surfaceContainerHigh else BentoColors.BgBase.copy(alpha = 0.5f),
-                            shape = RoundedRectangle(12.dp)
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {
+                                    clipboardManager.setText(AnnotatedString(article.contentRaw))
+                                    onShowCopySnackbar(context.getString(R.string.learn_reading_snackbar_copied))
+                                }
+                            ),
+                            shape = CircleShape,
+                            color = if (isDark) colorScheme.surfaceContainerHigh else BentoColors.BgBase
                         ) {
-                            SelectionContainer {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ContentCopy,
+                                    contentDescription = null,
+                                    tint = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = article.translation,
-                                    style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp),
-                                    color = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(16.dp)
+                                    text = stringResource(R.string.learn_reading_btn_copy),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub
+                                )
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier.clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { showTranslation = !showTranslation }
+                            ),
+                            shape = CircleShape,
+                            color = if (showTranslation) BentoColors.PrimaryLight else (if (isDark) colorScheme.surfaceContainerHigh else BentoColors.BgBase)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (showTranslation) Icons.Rounded.VisibilityOff else Icons.Rounded.Translate,
+                                    contentDescription = null,
+                                    tint = if (showTranslation) BentoColors.Primary else (if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = if (showTranslation) stringResource(R.string.learn_reading_hide_translation) else stringResource(R.string.learn_reading_show_translation),
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                    color = if (showTranslation) BentoColors.Primary else (if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub)
                                 )
                             }
                         }
                     }
+
+                    AnimatedVisibility(
+                        visible = showTranslation,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 16.dp)
+                        ) {
+                            HorizontalDivider(color = borderColor.copy(alpha = 0.5f))
+                            Spacer(Modifier.height(16.dp))
+                            Surface(
+                                color = if (isDark) colorScheme.surfaceContainerHigh else BentoColors.BgBase.copy(alpha = 0.5f),
+                                shape = RoundedRectangle(12.dp)
+                            ) {
+                                SelectionContainer {
+                                    Text(
+                                        text = article.translation,
+                                        style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 26.sp),
+                                        color = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        // 重点词汇板块
-        if (article.vocabulary.isNotEmpty()) {
-            Column {
-                Text(
-                    text = stringResource(R.string.learn_reading_section_vocab),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
-                    color = if (isDark) colorScheme.onSurface else BentoColors.TextMain,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
-                )
+            if (article.vocabulary.isNotEmpty()) {
+                Column {
+                    Text(
+                        text = stringResource(R.string.learn_reading_section_vocab),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Black),
+                        color = if (isDark) colorScheme.onSurface else BentoColors.TextMain,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
+                    )
 
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    article.vocabulary.forEachIndexed { index, voc ->
-                        VocabularyItem(voc, index, uiState, onEvent)
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        article.vocabulary.forEachIndexed { index, voc ->
+                            VocabularyItem(voc, index, uiState, onEvent)
+                        }
                     }
                 }
             }
         }
+    }
 
-        // 阅读测验小题卡
+    val quizContent: @Composable () -> Unit = {
         if (article.questions.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
@@ -1588,7 +1592,6 @@ private fun ArticleContentScreen(
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)
                 )
 
-                // 正确率评分圆盘面板
                 if (uiState.isSubmitted) {
                     val correctCount = article.questions.filterIndexed { index, q ->
                         uiState.selectedAnswers[index] == q.answer
@@ -1640,7 +1643,6 @@ private fun ArticleContentScreen(
                     }
                 }
 
-                // 问题卡片列表
                 article.questions.forEachIndexed { qIndex, question ->
                     QuestionCard(
                         question = question,
@@ -1652,21 +1654,24 @@ private fun ArticleContentScreen(
                     )
                 }
 
-                // 提交与重置控制
                 if (!uiState.isSubmitted) {
                     val allAnswered = uiState.selectedAnswers.all { it != null }
-                    Button(
-                        onClick = { onEvent(AIReadingEvent.SubmitAnswers) },
-                        enabled = allAnswered,
+                    val disabledBg = if (isDark) colorScheme.surfaceContainerHigh else NemoNeutrals.Gray200
+                    val submitBg by animateColorAsState(
+                        targetValue = if (allAnswered) colorScheme.primary else disabledBg,
+                        animationSpec = tween(200),
+                        label = "readingSubmitButtonBg"
+                    )
+                    LiquidButton(
+                        onClick = { if (allAnswered) onEvent(AIReadingEvent.SubmitAnswers) },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp),
-                        shape = RoundedRectangle(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colorScheme.primary,
-                            disabledContainerColor = if (isDark) colorScheme.surfaceContainerHigh else NemoNeutrals.Gray200
-                        ),
-                        elevation = null
+                            .height(54.dp),
+                        backgroundColor = submitBg,
+                        shape = CircleShape,
+                        highlight = allAnswered,
+                        useSoftShadow = allAnswered,
+                        isInteractive = allAnswered
                     ) {
                         Text(
                             text = if (allAnswered) stringResource(R.string.learn_reading_btn_submit_score) else stringResource(R.string.learn_reading_btn_complete_all_questions),
@@ -1684,29 +1689,91 @@ private fun ArticleContentScreen(
                             onClick = { onEvent(AIReadingEvent.ResetReader) },
                             modifier = Modifier
                                 .weight(1f)
-                                .height(56.dp),
-                            shape = RoundedRectangle(16.dp),
+                                .height(54.dp),
+                            shape = CircleShape,
                             border = BorderStroke(1.dp, colorScheme.primary)
                         ) {
                             Text(stringResource(R.string.learn_reading_btn_back_to_config), fontWeight = FontWeight.Bold)
                         }
 
-                        Button(
+                        LiquidButton(
                             onClick = { onEvent(AIReadingEvent.GenerateArticle) },
                             modifier = Modifier
                                 .weight(1.5f)
-                                .height(56.dp),
-                            shape = RoundedRectangle(16.dp),
-                            elevation = null
+                                .height(54.dp),
+                            backgroundColor = colorScheme.primary,
+                            shape = CircleShape
                         ) {
-                            Text(stringResource(R.string.learn_reading_btn_switch_article), fontWeight = FontWeight.Bold)
+                            Text(
+                                text = stringResource(R.string.learn_reading_btn_switch_article),
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
                         }
                     }
                 }
             }
         }
+    }
 
-        Spacer(Modifier.height(navBarBottom + 24.dp))
+    if (isTabletLandscape) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .widthIn(max = 1160.dp)
+                    .padding(
+                        top = statusBarTop + 60.dp + 12.dp,
+                        bottom = navBarBottom + 20.dp,
+                        start = 28.dp,
+                        end = 28.dp
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1.25f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    articleAndVocabContent()
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    quizContent()
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (isTablet) 32.dp else 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(statusBarTop + 60.dp + 12.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (isTablet) Modifier.widthIn(max = 640.dp) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                articleAndVocabContent()
+                quizContent()
+            }
+
+            Spacer(Modifier.height(navBarBottom + 24.dp))
+        }
     }
 }
 

@@ -44,11 +44,14 @@ import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import android.content.res.Configuration
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -99,6 +102,13 @@ fun AIWorkshopScreen(
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backdrop = rememberLayerBackdrop()
 
+    val configuration = LocalConfiguration.current
+    val screenWidthDp = configuration.screenWidthDp.dp
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val isTablet = screenWidthDp >= 600.dp
+    val isTabletLandscape = isTablet && isLandscape
+    val isTabletPortrait = isTablet && !isLandscape
+
     CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
         Box(
             modifier = Modifier
@@ -110,34 +120,58 @@ fun AIWorkshopScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
-                .imePadding()
+                .imePadding(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                // 顶部弹性占位：未滑动时避开顶栏，滑动时无阻碍滑入顶栏遮罩
-                Spacer(modifier = Modifier.height(statusBarTop + 60.dp + 12.dp))
+            if (isTabletLandscape && uiState.isConfigured) {
+                TabletLandscapeWorkshopContent(
+                    uiState = uiState,
+                    onEvent = viewModel::onEvent,
+                    statusBarTop = statusBarTop,
+                    navBarBottom = navBarBottom
+                )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = if (isTablet) 32.dp else 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // 顶部弹性占位：未滑动时避开顶栏，滑动时无阻碍滑入顶栏遮罩
+                    Spacer(modifier = Modifier.height(statusBarTop + 60.dp + 12.dp))
 
-                if (!uiState.isConfigured) {
-                    ConfigRequiredView(onNavigateToSettings = onNavigateToSettings)
-                } else {
-                    // 核心操作区
-                    WorkshopContent(
-                        uiState = uiState,
-                        onEvent = viewModel::onEvent
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (isTablet) Modifier.widthIn(max = 580.dp) else Modifier)
+                    ) {
+                        if (!uiState.isConfigured) {
+                            ConfigRequiredView(onNavigateToSettings = onNavigateToSettings)
+                        } else {
+                            WorkshopContent(
+                                uiState = uiState,
+                                onEvent = viewModel::onEvent
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(navBarBottom + if (uiState.currentExercise == null) 100.dp else 32.dp))
                 }
-                
-                Spacer(modifier = Modifier.height(navBarBottom + if (uiState.currentExercise == null) 100.dp else 32.dp))
             }
         }
 
-        // 2. 底部悬浮“开始练习”全宽大按钮（未开始答题时显示，带渐变防遮挡遮罩）
-        if (uiState.isConfigured && uiState.currentExercise == null && !(uiState.workshopMode == WorkshopMode.GRAMMAR && !uiState.hasGrammarData)) {
+        // 2. 底部悬浮“开始练习”液态按钮（仅非横屏平板双栏时在底部悬浮展示）
+        if (!isTabletLandscape && uiState.isConfigured && uiState.currentExercise == null && !(uiState.workshopMode == WorkshopMode.GRAMMAR && !uiState.hasGrammarData)) {
+            val startBtnColor by animateColorAsState(
+                targetValue = if (uiState.workshopMode == WorkshopMode.GRAMMAR) {
+                    if (isDark) SystemColors.GreenDark else SystemColors.Green
+                } else {
+                    colorScheme.primary
+                },
+                animationSpec = tween(220),
+                label = "workshopStartButtonColor"
+            )
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -151,25 +185,37 @@ fun AIWorkshopScreen(
                             )
                         )
                     )
-                    .padding(horizontal = 20.dp)
-                    .padding(top = 16.dp, bottom = navBarBottom + 16.dp)
+                    .padding(horizontal = if (isTabletPortrait) 32.dp else 20.dp)
+                    .padding(top = 16.dp, bottom = navBarBottom + 16.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Button(
+                LiquidButton(
                     onClick = { viewModel.onEvent(AIWorkshopEvent.GenerateNewExercise) },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isTabletPortrait) Modifier.widthIn(max = 580.dp) else Modifier)
                         .height(54.dp),
-                    shape = RoundedRectangle(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = colorScheme.primary),
-                    elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp)
+                    backgroundColor = startBtnColor,
+                    shape = CircleShape
                 ) {
-                    Text(stringResource(R.string.workshop_btn_start_practice), fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.workshop_btn_start_practice),
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
         }
@@ -337,6 +383,7 @@ fun AIWorkshopScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isTablet) Modifier.widthIn(max = 560.dp) else Modifier)
                         .padding(top = statusBarTop + 64.dp, start = 18.dp, end = 18.dp)
                         .align(Alignment.TopCenter)
                 ) {
@@ -470,6 +517,210 @@ fun AIWorkshopScreen(
 }
 
 @Composable
+private fun TabletLandscapeWorkshopContent(
+    uiState: AIWorkshopUiState,
+    onEvent: (AIWorkshopEvent) -> Unit,
+    statusBarTop: androidx.compose.ui.unit.Dp,
+    navBarBottom: androidx.compose.ui.unit.Dp
+) {
+    val colorScheme = MaterialTheme.colorScheme
+    val isDark = colorScheme.background.luminance() < 0.5f
+    val surfaceColor = if (isDark) colorScheme.surfaceContainer else Color.White
+    val borderColor = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.15f) else NemoNeutrals.Gray100
+    val subBgColor = if (isDark) colorScheme.surfaceContainerHigh.copy(alpha = 0.6f) else LearningPalette.AiTrackBgLight
+    val rightScrollState = rememberScrollState()
+    val canStartPractice = !(uiState.workshopMode == WorkshopMode.GRAMMAR && !uiState.hasGrammarData)
+
+    Row(
+        modifier = Modifier
+            .fillMaxSize()
+            .widthIn(max = 1120.dp)
+            .padding(
+                top = statusBarTop + 60.dp + 12.dp,
+                bottom = navBarBottom + 20.dp,
+                start = 28.dp,
+                end = 28.dp
+            ),
+        horizontalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        Surface(
+            modifier = Modifier
+                .width(340.dp)
+                .fillMaxHeight(),
+            color = surfaceColor,
+            shape = RoundedRectangle(24.dp),
+            border = BorderStroke(1.dp, borderColor),
+            tonalElevation = 0.dp,
+            shadowElevation = 0.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ModeSection(
+                        currentMode = uiState.workshopMode,
+                        onModeChange = { onEvent(AIWorkshopEvent.UpdateWorkshopMode(it)) },
+                        enabled = !uiState.isLoading
+                    )
+
+                    DifficultySection(
+                        currentLevel = uiState.difficulty,
+                        onLevelChange = { onEvent(AIWorkshopEvent.UpdateDifficulty(it)) },
+                        enabled = !uiState.isLoading
+                    )
+
+                    Surface(
+                        color = subBgColor,
+                        shape = RoundedRectangle(16.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) colorScheme.outlineVariant.copy(alpha = 0.15f) else LearningPalette.AiBorderLight.copy(alpha = 0.7f)
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            val modeLabel = if (uiState.workshopMode == WorkshopMode.GRAMMAR) {
+                                stringResource(R.string.learn_workshop_mode_grammar)
+                            } else {
+                                stringResource(R.string.learn_workshop_mode_free)
+                            }
+                            Text(
+                                text = "$modeLabel · ${uiState.difficulty}",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.onSurface
+                            )
+                            Text(
+                                text = if (uiState.workshopMode == WorkshopMode.GRAMMAR) {
+                                    stringResource(R.string.learn_workshop_hero_desc_grammar)
+                                } else {
+                                    stringResource(R.string.learn_workshop_hero_desc_free)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colorScheme.onSurfaceVariant,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
+                }
+
+                if (canStartPractice) {
+                    val btnColor by animateColorAsState(
+                        targetValue = if (uiState.workshopMode == WorkshopMode.GRAMMAR) {
+                            if (isDark) SystemColors.GreenDark else SystemColors.Green
+                        } else {
+                            colorScheme.primary
+                        },
+                        animationSpec = tween(220),
+                        label = "tabletStartButtonColor"
+                    )
+                    LiquidButton(
+                        onClick = { if (!uiState.isLoading) onEvent(AIWorkshopEvent.GenerateNewExercise) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        backgroundColor = btnColor,
+                        shape = CircleShape,
+                        isInteractive = !uiState.isLoading
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            if (uiState.currentExercise == null) {
+                                Text(
+                                    text = stringResource(R.string.workshop_btn_start_practice),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = stringResource(R.string.learn_workshop_desc_refresh),
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+        ) {
+            AnimatedContent(
+                targetState = uiState.currentExercise == null,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "TabletViewSwitch"
+            ) { isStartView ->
+                if (isStartView) {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = surfaceColor,
+                        shape = RoundedRectangle(24.dp),
+                        border = BorderStroke(1.dp, borderColor),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 0.dp
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (uiState.workshopMode == WorkshopMode.GRAMMAR && !uiState.hasGrammarData) {
+                                GrammarDataEmptyView()
+                            } else {
+                                HeroStartView(
+                                    isGrammarMode = uiState.workshopMode == WorkshopMode.GRAMMAR,
+                                    modifier = Modifier.padding(0.dp)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rightScrollState)
+                    ) {
+                        ExerciseMainView(
+                            uiState = uiState,
+                            onEvent = onEvent
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun WorkshopContent(
     uiState: AIWorkshopUiState,
     onEvent: (AIWorkshopEvent) -> Unit
@@ -531,11 +782,15 @@ private fun ModeSection(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.5f
-    val activeColor = if (currentMode == WorkshopMode.GRAMMAR) {
-        if (isDark) SystemColors.GreenDark else SystemColors.Green
-    } else {
-        if (isDark) SystemColors.BlueDark else SystemColors.Blue
-    }
+    val activeColor by animateColorAsState(
+        targetValue = if (currentMode == WorkshopMode.GRAMMAR) {
+            if (isDark) SystemColors.GreenDark else SystemColors.Green
+        } else {
+            if (isDark) SystemColors.BlueDark else SystemColors.Blue
+        },
+        animationSpec = tween(220),
+        label = "modeActiveColor"
+    )
     val trackBg = if (isDark) colorScheme.surfaceContainerHigh else LearningPalette.AiTrackBgLight
     val haptic = LocalHapticFeedback.current
     val modes = listOf(WorkshopMode.FREE, WorkshopMode.GRAMMAR)
@@ -545,12 +800,12 @@ private fun ModeSection(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
-            .background(trackBg, RoundedRectangle(14.dp))
+            .height(46.dp)
+            .background(trackBg, CircleShape)
             .border(
                 width = 1.dp,
                 color = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.2f) else LearningPalette.AiBorderLight.copy(alpha = 0.8f),
-                shape = RoundedRectangle(14.dp)
+                shape = CircleShape
             )
             .padding(4.dp)
     ) {
@@ -569,10 +824,10 @@ private fun ModeSection(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .shadow(elevation = 2.dp, shape = RoundedRectangle(11.dp))
+                    .shadow(elevation = 2.dp, shape = CircleShape)
                     .background(
                         color = activeColor,
-                        shape = RoundedRectangle(11.dp)
+                        shape = CircleShape
                     )
             )
             Spacer(modifier = Modifier.weight((modes.size - 1 - animatedIndex).coerceAtLeast(0.001f)))
@@ -591,7 +846,7 @@ private fun ModeSection(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedRectangle(11.dp))
+                        .clip(CircleShape)
                         .clickable(
                             enabled = enabled,
                             interactionSource = remember { MutableInteractionSource() },
@@ -678,7 +933,7 @@ private fun DifficultySection(
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.5f
-    val activeColor = if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
+    val activeColor = if (isDark) colorScheme.surfaceContainerHighest else Color.White
     val trackBg = if (isDark) colorScheme.surfaceContainerHigh else LearningPalette.AiTrackBgLight
     val haptic = LocalHapticFeedback.current
     val levels = listOf("N5", "N4", "N3", "N2", "N1")
@@ -688,11 +943,11 @@ private fun DifficultySection(
         modifier = Modifier
             .fillMaxWidth()
             .height(44.dp)
-            .background(trackBg, RoundedRectangle(14.dp))
+            .background(trackBg, CircleShape)
             .border(
                 width = 1.dp,
                 color = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.2f) else LearningPalette.AiBorderLight.copy(alpha = 0.8f),
-                shape = RoundedRectangle(14.dp)
+                shape = CircleShape
             )
             .padding(4.dp)
     ) {
@@ -711,10 +966,10 @@ private fun DifficultySection(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .shadow(elevation = 2.dp, shape = RoundedRectangle(11.dp))
+                    .shadow(elevation = 2.dp, shape = CircleShape)
                     .background(
                         color = activeColor,
-                        shape = RoundedRectangle(11.dp)
+                        shape = CircleShape
                     )
             )
             Spacer(modifier = Modifier.weight((levels.size - 1 - animatedIndex).coerceAtLeast(0.001f)))
@@ -724,7 +979,11 @@ private fun DifficultySection(
             levels.forEach { level ->
                 val isSelected = level == currentLevel
                 val textColor by animateColorAsState(
-                    targetValue = if (isSelected) Color.White else (if (isDark) colorScheme.onSurfaceVariant else LearningPalette.AiMutedText),
+                    targetValue = if (isSelected) {
+                        if (isDark) colorScheme.onSurface else LearningPalette.AiSlateText
+                    } else {
+                        if (isDark) colorScheme.onSurfaceVariant else LearningPalette.AiMutedText
+                    },
                     animationSpec = tween(180),
                     label = "difficultyTextColor"
                 )
@@ -733,7 +992,7 @@ private fun DifficultySection(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedRectangle(11.dp))
+                        .clip(CircleShape)
                         .clickable(
                             enabled = enabled,
                             interactionSource = remember { MutableInteractionSource() },

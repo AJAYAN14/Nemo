@@ -1,9 +1,13 @@
 package com.jian.nemo.feature.statistics.presentation.dashboard
 
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -11,19 +15,24 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -50,10 +59,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -69,7 +83,6 @@ import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.core.ui.modifier.softShadow
@@ -124,29 +137,16 @@ fun LeechManagementScreen(
                         bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
                     )
             ) {
-                // Floating Liquid Pill Tabs
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    LeechPillTab(
-                        title = stringResource(R.string.stats_leech_tab_words),
-                        count = uiState.skippedWords.size,
-                        isSelected = uiState.selectedTab == LeechTab.Word,
-                        selectedColor = wordAccentColor,
-                        onClick = { viewModel.onEvent(LeechEvent.TabChanged(LeechTab.Word)) }
-                    )
-
-                    LeechPillTab(
-                        title = stringResource(R.string.stats_leech_tab_grammars),
-                        count = uiState.skippedGrammars.size,
-                        isSelected = uiState.selectedTab == LeechTab.Grammar,
-                        selectedColor = grammarAccentColor,
-                        onClick = { viewModel.onEvent(LeechEvent.TabChanged(LeechTab.Grammar)) }
-                    )
-                }
+                // 一体式胶囊分段选择器
+                LeechCapsuleSelector(
+                    selectedTab = uiState.selectedTab,
+                    wordCount = uiState.skippedWords.size,
+                    grammarCount = uiState.skippedGrammars.size,
+                    wordAccentColor = wordAccentColor,
+                    grammarAccentColor = grammarAccentColor,
+                    onTabSelected = { tab -> viewModel.onEvent(LeechEvent.TabChanged(tab)) },
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -244,47 +244,135 @@ fun LeechManagementScreen(
 }
 
 /**
- * Liquid Floating Pill Tab with Soft Shadow
+ * 一体式滑动胶囊分段选择器
  */
 @Composable
-private fun RowScope.LeechPillTab(
+private fun LeechCapsuleSelector(
+    selectedTab: LeechTab,
+    wordCount: Int,
+    grammarCount: Int,
+    wordAccentColor: Color,
+    grammarAccentColor: Color,
+    onTabSelected: (LeechTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val view = LocalView.current
+
+    val trackColor = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.78f)
+    }
+    val trackBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = if (isDark) 0.22f else 0.12f)
+    val thumbColor by animateColorAsState(
+        targetValue = if (selectedTab == LeechTab.Word) wordAccentColor else grammarAccentColor,
+        animationSpec = tween(durationMillis = 240),
+        label = "LeechCapsuleThumbColor"
+    )
+    val thumbShadowColor = thumbColor.copy(alpha = if (isDark) 0.36f else 0.26f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(Capsule())
+            .background(trackColor, Capsule())
+            .border(BorderStroke(0.5.dp, trackBorderColor), Capsule())
+            .padding(4.dp)
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val segmentWidth = maxWidth / 2
+            val indicatorOffset by animateDpAsState(
+                targetValue = if (selectedTab == LeechTab.Word) 0.dp else segmentWidth,
+                animationSpec = spring(
+                    dampingRatio = 0.82f,
+                    stiffness = Spring.StiffnessMediumLow
+                ),
+                label = "LeechCapsuleThumbOffset"
+            )
+
+            // 滑动高亮胶囊滑块
+            Box(
+                modifier = Modifier
+                    .offset(x = indicatorOffset)
+                    .width(segmentWidth)
+                    .fillMaxHeight()
+                    .softShadow(
+                        color = thumbShadowColor,
+                        borderRadius = 19.dp,
+                        blurRadius = 12.dp,
+                        offsetY = 2.dp
+                    )
+                    .background(thumbColor, Capsule())
+            )
+
+            Row(modifier = Modifier.fillMaxSize()) {
+                LeechCapsuleSegment(
+                    title = stringResource(R.string.stats_leech_tab_words),
+                    count = wordCount,
+                    isSelected = selectedTab == LeechTab.Word,
+                    onClick = {
+                        if (selectedTab != LeechTab.Word) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onTabSelected(LeechTab.Word)
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+
+                LeechCapsuleSegment(
+                    title = stringResource(R.string.stats_leech_tab_grammars),
+                    count = grammarCount,
+                    isSelected = selectedTab == LeechTab.Grammar,
+                    onClick = {
+                        if (selectedTab != LeechTab.Grammar) {
+                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                            onTabSelected(LeechTab.Grammar)
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun LeechCapsuleSegment(
     title: String,
     count: Int,
     isSelected: Boolean,
-    selectedColor: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val shadowColor = if (isSelected) {
-        if (isDark) selectedColor.copy(alpha = 0.35f) else selectedColor.copy(alpha = 0.28f)
-    } else {
-        if (isDark) Color.Black.copy(alpha = 0.15f) else Color.Black.copy(alpha = 0.04f)
-    }
+    val textColor by animateColorAsState(
+        targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(durationMillis = 200),
+        label = "LeechCapsuleTextColor"
+    )
+    val interactionSource = remember { MutableInteractionSource() }
 
-    ColoredLiquidGlassButton(
-        onClick = onClick,
-        modifier = Modifier
-            .weight(1f)
-            .height(44.dp)
-            .softShadow(
-                color = shadowColor,
-                borderRadius = 22.dp,
-                blurRadius = if (isSelected) 14.dp else 8.dp,
-                offsetY = if (isSelected) 3.dp else 1.dp
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(Capsule())
+            .semantics { selected = isSelected }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
             ),
-        tint = if (isSelected) selectedColor else Color.Unspecified,
-        tintAlpha = 0.85f,
-        surfaceColor = if (isSelected) Color.Unspecified else if (isDark) MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f) else Color.White.copy(alpha = 0.65f),
-        shape = Capsule(),
-        border = if (isSelected) null else BorderStroke(0.5.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.15f)),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
+        contentAlignment = Alignment.Center
     ) {
         Text(
             text = stringResource(R.string.stats_leech_tab_count_format, title, count),
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
             ),
-            color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+            color = textColor,
+            maxLines = 1
         )
     }
 }
