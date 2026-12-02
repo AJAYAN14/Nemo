@@ -53,7 +53,11 @@ import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.imageResource
 import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.feature.settings.components.LocalSettingIconStyle
 import com.jian.nemo.feature.settings.components.PremiumCard
@@ -1032,17 +1036,11 @@ private fun AppIconSelectionGrid(
 ) {
     val icons = remember {
         listOf(
-            AppIconOptionData(AppIconStyle.DEFAULT, DesignR.drawable.ic_launcher_preview_blue),
-            AppIconOptionData(AppIconStyle.BLACK, DesignR.drawable.ic_launcher_preview_black),
-            AppIconOptionData(AppIconStyle.GREEN, DesignR.drawable.ic_launcher_preview_green),
-            AppIconOptionData(AppIconStyle.ORANGE, DesignR.drawable.ic_launcher_preview_orange),
-            AppIconOptionData(AppIconStyle.PINK, DesignR.drawable.ic_launcher_preview_pink),
-            AppIconOptionData(AppIconStyle.PURPLE, DesignR.drawable.ic_launcher_preview_purple),
+            AppIconOptionData(AppIconStyle.DEFAULT, DesignR.drawable.ic_launcher_preview_white),
+            AppIconOptionData(AppIconStyle.BLUE, DesignR.drawable.ic_launcher_preview_blue),
             AppIconOptionData(AppIconStyle.RED, DesignR.drawable.ic_launcher_preview_red),
-            AppIconOptionData(AppIconStyle.YELLOW, DesignR.drawable.ic_launcher_preview_yellow),
-            AppIconOptionData(AppIconStyle.CUSTOM, DesignR.drawable.ic_launcher_preview_custom),
-            AppIconOptionData(AppIconStyle.CUSTOM_2, DesignR.drawable.ic_launcher_preview_custom_2),
-            AppIconOptionData(AppIconStyle.CUSTOM_3, DesignR.drawable.ic_launcher_preview_custom_3)
+            AppIconOptionData(AppIconStyle.SKY, DesignR.drawable.ic_launcher_preview_sky),
+            AppIconOptionData(AppIconStyle.PURPLE, DesignR.drawable.ic_launcher_preview_purple)
         )
     }
 
@@ -1114,9 +1112,14 @@ private fun AppIconOption(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+                val iconBitmap = ImageBitmap.imageResource(id = drawableRes)
+                val iconPainter = remember(iconBitmap) {
+                    BitmapPainter(image = iconBitmap, filterQuality = FilterQuality.High)
+                }
                 Image(
-                    painter = painterResource(id = drawableRes),
+                    painter = iconPainter,
                     contentDescription = null,
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
                         .graphicsLayer(scaleX = imageScale, scaleY = imageScale)

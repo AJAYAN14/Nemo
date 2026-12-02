@@ -1,6 +1,7 @@
 package com.jian.nemo
 
 import android.app.Application
+import com.jian.nemo.feature.settings.util.AppIconManager
 import dagger.hilt.android.HiltAndroidApp
 
 /**
@@ -12,6 +13,7 @@ class NemoApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        AppIconManager.ensureValidIconEnabled(this)
         // Supabase 通过 Hilt (SupabaseModule) 进行初始化；此处无需进行 SDK 初始化。
     }
 }

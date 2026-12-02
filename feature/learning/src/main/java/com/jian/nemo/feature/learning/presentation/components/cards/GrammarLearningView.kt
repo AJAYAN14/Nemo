@@ -647,17 +647,23 @@ private fun GrammarUsageDetailSection(
             Text(
                 text = stringResource(R.string.learn_grammar_card_label_connection),
                 color = secondaryTextColor,
-                fontSize = (13f * labelScale).sp,
-                fontWeight = FontWeight.Medium
+                fontSize = (14f * labelScale).sp,
+                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                )
             )
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = usage.connection,
                 color = primaryTextColor,
                 fontSize = (16f * meaningScale).sp,
                 fontWeight = displaySettings.resolvedGrammarConnectionFontWeight,
                 letterSpacing = displaySettings.resolvedLetterSpacing(),
-                lineHeight = (25f * meaningScale * lineScale).sp
+                lineHeight = (25f * meaningScale * lineScale).sp,
+                style = TextStyle(
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                )
             )
             Spacer(modifier = Modifier.height(18.dp))
         }
@@ -665,17 +671,23 @@ private fun GrammarUsageDetailSection(
         Text(
             text = stringResource(R.string.learn_grammar_card_label_explanation),
             color = accentColor,
-            fontSize = (13f * labelScale).sp,
-            fontWeight = FontWeight.Medium
+            fontSize = (14f * labelScale).sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(
+                platformStyle = PlatformTextStyle(includeFontPadding = false)
+            )
         )
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = usage.explanation,
             color = primaryTextColor,
             fontSize = (17f * meaningScale).sp,
             fontWeight = displaySettings.resolvedGrammarExplanationFontWeight,
             letterSpacing = displaySettings.resolvedLetterSpacing(),
-            lineHeight = (27f * meaningScale * lineScale).sp
+            lineHeight = (27f * meaningScale * lineScale).sp,
+            style = TextStyle(
+                platformStyle = PlatformTextStyle(includeFontPadding = false)
+            )
         )
 
         if (!usage.notes.isNullOrBlank()) {
@@ -716,10 +728,12 @@ private fun GrammarUsageDetailSection(
             Text(
                 text = stringResource(R.string.learning_grammar_example_count, usage.examples.size),
                 color = secondaryTextColor,
-                fontSize = (13f * labelScale).sp,
-                fontWeight = FontWeight.Medium
+                fontSize = (14f * labelScale).sp,
+                fontWeight = FontWeight.SemiBold,
+                style = TextStyle(
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                )
             )
-            Spacer(modifier = Modifier.height(12.dp))
 
             Column(modifier = Modifier.fillMaxWidth()) {
                 usage.examples.forEachIndexed { index, example ->

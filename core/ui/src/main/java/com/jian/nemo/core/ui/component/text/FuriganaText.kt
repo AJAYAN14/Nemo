@@ -128,7 +128,7 @@ private fun PlainTextUnit(
     ) {
         // 空占位符，高度与振假名一致，确保基线对齐
         Box(
-            modifier = Modifier.height(furiganaTextSize.value.dp + 10.dp)
+            modifier = Modifier.height(furiganaTextSize.value.dp + 4.dp)
         )
         // 文字
         Text(
@@ -158,7 +158,7 @@ private fun RubyUnit(
     ) {
         // 振假名 - 居中对齐
         Box(
-            modifier = Modifier.height(furiganaTextSize.value.dp + 10.dp),
+            modifier = Modifier.height(furiganaTextSize.value.dp + 4.dp),
             contentAlignment = Alignment.BottomCenter
         ) {
             Text(

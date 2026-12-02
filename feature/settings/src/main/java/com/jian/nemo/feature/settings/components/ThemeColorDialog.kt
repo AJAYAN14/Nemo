@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.jian.nemo.core.ui.component.NemoDialog
+import com.jian.nemo.core.designsystem.theme.NemoVibrantThemeColors
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.feature.settings.R
 import kotlin.math.cos
@@ -101,17 +102,17 @@ fun ThemeColorDialog(
 
     val themeColors = listOf(
         ThemeColor(stringResource(R.string.settings_theme_dialog_color_default), SystemColors.Blue),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_sky_blue), SystemColors.Cyan),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_teal), SystemColors.Teal),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_mint_green), SystemColors.Mint),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_vibrant_green), SystemColors.Green),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_bright_yellow), SystemColors.Yellow),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_vibrant_orange), SystemColors.Orange),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_system_red), SystemColors.Red),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_rose_red), SystemColors.Pink),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_violet_purple), SystemColors.Purple),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_lavender_purple), SystemColors.Indigo),
-        ThemeColor(stringResource(R.string.settings_theme_dialog_color_elegant_brown), SystemColors.Brown)
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_sky_blue), NemoVibrantThemeColors.ElectricBlue),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_teal), NemoVibrantThemeColors.TiffanyCyan),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_mint_green), NemoVibrantThemeColors.AppleGreen),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_vibrant_green), NemoVibrantThemeColors.NeonLime),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_bright_yellow), NemoVibrantThemeColors.CanaryYellow),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_vibrant_orange), NemoVibrantThemeColors.BrightOrange),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_system_red), NemoVibrantThemeColors.PureOrange),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_rose_red), NemoVibrantThemeColors.NeonRed),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_violet_purple), NemoVibrantThemeColors.HibiscusMagenta),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_lavender_purple), NemoVibrantThemeColors.DragonFruitPink),
+        ThemeColor(stringResource(R.string.settings_theme_dialog_color_elegant_brown), NemoVibrantThemeColors.ElectricPurple)
     )
 
     // 默认颜色与外部选中颜色初始化

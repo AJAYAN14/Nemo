@@ -391,8 +391,12 @@ fun WordLearningView(
                         Text(
                             text = stringResource(R.string.label_word_meaning),
                             color = secondaryTextColor,
-                            fontSize = (13f * labelScale).sp,
-                            fontWeight = FontWeight.Medium
+                            fontSize = (14f * labelScale).sp,
+                            fontWeight = FontWeight.SemiBold,
+                            style = TextStyle(
+                                platformStyle = PlatformTextStyle(includeFontPadding = false)
+                            ),
+                            modifier = Modifier.align(Alignment.Bottom)
                         )
 
                         if (onPracticeClick != null) {
@@ -414,7 +418,7 @@ fun WordLearningView(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
                         text = word.chinese,
@@ -422,7 +426,10 @@ fun WordLearningView(
                         fontSize = (24f * meaningScale).sp,
                         fontWeight = displaySettings.resolvedWordMeaningFontWeight,
                         letterSpacing = displaySettings.resolvedLetterSpacing(),
-                        lineHeight = (34f * meaningScale * lineScale).sp
+                        lineHeight = (34f * meaningScale * lineScale).sp,
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        )
                     )
 
                     Spacer(modifier = Modifier.height(24.dp))
@@ -434,11 +441,12 @@ fun WordLearningView(
                             stringResource(R.string.label_word_example)
                         },
                         color = secondaryTextColor,
-                        fontSize = (13f * labelScale).sp,
-                        fontWeight = FontWeight.Medium
+                        fontSize = (14f * labelScale).sp,
+                        fontWeight = FontWeight.SemiBold,
+                        style = TextStyle(
+                            platformStyle = PlatformTextStyle(includeFontPadding = false)
+                        )
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
 
                     if (examples.isNotEmpty()) {
                         Column(modifier = Modifier.fillMaxWidth()) {

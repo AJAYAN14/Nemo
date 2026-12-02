@@ -17,38 +17,52 @@ object AppIconManager {
     private const val PACKAGE_NAME = "com.jian.nemo"
 
     private const val ALIAS_DEFAULT = "com.jian.nemo.MainActivityDefault"
-    private const val ALIAS_BLACK = "com.jian.nemo.MainActivityBlack"
-    private const val ALIAS_GREEN = "com.jian.nemo.MainActivityGreen"
-    private const val ALIAS_ORANGE = "com.jian.nemo.MainActivityOrange"
-    private const val ALIAS_PINK = "com.jian.nemo.MainActivityPink"
-    private const val ALIAS_PURPLE = "com.jian.nemo.MainActivityPurple"
+    private const val ALIAS_BLUE = "com.jian.nemo.MainActivityBlue"
     private const val ALIAS_RED = "com.jian.nemo.MainActivityRed"
-    private const val ALIAS_YELLOW = "com.jian.nemo.MainActivityYellow"
-    private const val ALIAS_CUSTOM = "com.jian.nemo.MainActivityCustom"
-    private const val ALIAS_CUSTOM_2 = "com.jian.nemo.MainActivityCustom2"
-    private const val ALIAS_CUSTOM_3 = "com.jian.nemo.MainActivityCustom3"
+    private const val ALIAS_SKY = "com.jian.nemo.MainActivitySky"
+    private const val ALIAS_PURPLE = "com.jian.nemo.MainActivityPurple"
 
     // 历史遗留别名白名单（用于平滑迁移并自动禁用）
     private val LEGACY_ALIASES = listOf(
-        "com.jian.nemo.MainActivityMonochrome"
+        "com.jian.nemo.MainActivityMonochrome",
+        "com.jian.nemo.MainActivityBlack",
+        "com.jian.nemo.MainActivityGreen",
+        "com.jian.nemo.MainActivityOrange",
+        "com.jian.nemo.MainActivityPink",
+        "com.jian.nemo.MainActivityYellow",
+        "com.jian.nemo.MainActivityCustom",
+        "com.jian.nemo.MainActivityCustom2",
+        "com.jian.nemo.MainActivityCustom3"
     )
+
+    private val aliasMap = mapOf(
+        AppIconStyle.DEFAULT to ALIAS_DEFAULT,
+        AppIconStyle.BLUE to ALIAS_BLUE,
+        AppIconStyle.RED to ALIAS_RED,
+        AppIconStyle.SKY to ALIAS_SKY,
+        AppIconStyle.PURPLE to ALIAS_PURPLE
+    )
+
+    /**
+     * 启动时校验桌面入口状态：若当前无任何有效别名启用（例如旧图标被移除后覆盖升级），自动恢复默认图标。
+     */
+    fun ensureValidIconEnabled(context: Context) {
+        val packageManager = context.packageManager
+        val hasEnabledAlias = aliasMap.any { (style, alias) ->
+            val state = packageManager.getComponentEnabledSetting(ComponentName(PACKAGE_NAME, alias))
+            state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED ||
+                (style == AppIconStyle.DEFAULT && state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT)
+        }
+        if (!hasEnabledAlias) {
+            Log.w(TAG, "No active launcher alias detected, restoring default icon")
+            switchIcon(context, AppIconStyle.DEFAULT)
+        }
+    }
 
     @Synchronized
     fun switchIcon(context: Context, targetStyle: AppIconStyle) {
         val packageManager = context.packageManager
-        val components = mapOf(
-            AppIconStyle.DEFAULT to ComponentName(PACKAGE_NAME, ALIAS_DEFAULT),
-            AppIconStyle.BLACK to ComponentName(PACKAGE_NAME, ALIAS_BLACK),
-            AppIconStyle.GREEN to ComponentName(PACKAGE_NAME, ALIAS_GREEN),
-            AppIconStyle.ORANGE to ComponentName(PACKAGE_NAME, ALIAS_ORANGE),
-            AppIconStyle.PINK to ComponentName(PACKAGE_NAME, ALIAS_PINK),
-            AppIconStyle.PURPLE to ComponentName(PACKAGE_NAME, ALIAS_PURPLE),
-            AppIconStyle.RED to ComponentName(PACKAGE_NAME, ALIAS_RED),
-            AppIconStyle.YELLOW to ComponentName(PACKAGE_NAME, ALIAS_YELLOW),
-            AppIconStyle.CUSTOM to ComponentName(PACKAGE_NAME, ALIAS_CUSTOM),
-            AppIconStyle.CUSTOM_2 to ComponentName(PACKAGE_NAME, ALIAS_CUSTOM_2),
-            AppIconStyle.CUSTOM_3 to ComponentName(PACKAGE_NAME, ALIAS_CUSTOM_3)
-        )
+        val components = aliasMap.mapValues { (_, alias) -> ComponentName(PACKAGE_NAME, alias) }
 
         val targetComponent = components[targetStyle] ?: return
         val disableComponents = components.filterKeys { it != targetStyle }.values.toMutableList()

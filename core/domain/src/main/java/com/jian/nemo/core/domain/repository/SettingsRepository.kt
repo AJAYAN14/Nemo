@@ -774,17 +774,11 @@ enum class SettingIconStyle {
  * 桌面启动图标风格
  */
 enum class AppIconStyle {
-    DEFAULT,     // 默认蓝
-    BLACK,       // 黑色
-    GREEN,       // 绿色
-    ORANGE,      // 橙色
-    PINK,        // 粉色
-    PURPLE,      // 紫色
+    DEFAULT,     // 默认白色
+    BLUE,        // 蓝色
     RED,         // 红色
-    YELLOW,      // 黄色
-    CUSTOM,      // 自定义图标
-    CUSTOM_2,    // 自定义图标 2
-    CUSTOM_3     // 自定义图标 3
+    SKY,         // 浅蓝色
+    PURPLE       // 紫粉色
 }
 
 /**

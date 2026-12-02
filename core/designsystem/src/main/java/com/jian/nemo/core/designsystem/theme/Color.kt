@@ -362,6 +362,20 @@ object SystemColors {
     val BrownDark = Color(0xFFAC8E68)
 }
 
+object NemoVibrantThemeColors {
+    val ElectricBlue = Color(0xFF1EA5FC)
+    val TiffanyCyan = Color(0xFF5BEAD9)
+    val AppleGreen = Color(0xFF80E220)
+    val NeonLime = Color(0xFFDFF81E)
+    val CanaryYellow = Color(0xFFFFDA3A)
+    val BrightOrange = Color(0xFFFD820B)
+    val PureOrange = Color(0xFFFC4E12)
+    val NeonRed = Color(0xFFFB212F)
+    val HibiscusMagenta = Color(0xFFFB0049)
+    val DragonFruitPink = Color(0xFFF12E6D)
+    val ElectricPurple = Color(0xFF8962F8)
+}
+
 // ============================================================================
 // 专项训练与词性分类调色盘单源映射 (Single Source of Truth)
 // 严格对齐 docs/design/color-palette 系统动态色彩与深浅模式规范
