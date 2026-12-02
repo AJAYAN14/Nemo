@@ -6,7 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -211,9 +211,9 @@ fun ForgettingCurveChart(
                 .fillMaxSize()
                 .layerBackdrop(chartBackdrop)
                 .pointerInput(data) {
-                    detectDragGestures(
+                    detectHorizontalDragGestures(
                         onDragStart = { offset -> touchX = offset.x },
-                        onDrag = { change, _ -> touchX = change.position.x },
+                        onHorizontalDrag = { change, _ -> touchX = change.position.x },
                         onDragEnd = { touchX = null },
                         onDragCancel = { touchX = null }
                     )

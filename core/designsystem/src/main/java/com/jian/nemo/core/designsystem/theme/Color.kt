@@ -228,6 +228,13 @@ val NemoSurfaceSubcardDark = Color(0xFF2C2C2E)      // 深色二级表面 (Level
 val NemoSurfaceElevatedDark = Color(0xFF3A3A3C)     // 深色三级表面 (Level 3: 高亮浮层/激活态 ~23% 亮度)
 val NemoSurfaceBorderDark = Color(0xFF38383A)       // 深色边框/分割线 (规范微光灰)
 
+// 主题外观预览机身色值
+val ThemePreviewDeviceBgLight = Color(0xFFF0F2F7)
+val ThemePreviewDeviceBgDark = Color(0xFF1A1A1F)
+val ThemePreviewIslandLight = Color(0xFF1F1F24)
+val ThemePreviewCardDark = Color(0xFF2E2E38)
+val ThemePreviewRowDark = Color(0xFF26262E)
+
 // Rating Guide Screen (HTML restore)
 val RatingGuideTitleText = Color(0xFF0F172A)
 val RatingGuideCoreText = Color(0xFF475569)

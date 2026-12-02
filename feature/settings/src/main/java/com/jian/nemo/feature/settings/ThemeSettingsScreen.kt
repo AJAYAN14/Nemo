@@ -12,6 +12,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -23,6 +24,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import com.jian.nemo.core.ui.animation.LocalThemeRevealController
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -70,6 +75,7 @@ fun ThemeSettingsScreen(
     val scrollState = rememberScrollState()
 
     val backdrop = rememberLayerBackdrop()
+    val revealController = LocalThemeRevealController.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -148,8 +154,15 @@ fun ThemeSettingsScreen(
                             } else {
                                 uiState.darkMode
                             },
-                            onModeSelected = { mode ->
-                                viewModel.onEvent(SettingsEvent.SetDarkMode(mode))
+                            onModeSelected = { mode, origin ->
+                                val targetIsDark = (mode == DarkModeOption.DARK)
+                                if (targetIsDark != isEffectiveDark && revealController != null) {
+                                    revealController.triggerReveal(origin) {
+                                        viewModel.onEvent(SettingsEvent.SetDarkMode(mode))
+                                    }
+                                } else {
+                                    viewModel.onEvent(SettingsEvent.SetDarkMode(mode))
+                                }
                             }
                         )
 
@@ -159,13 +172,44 @@ fun ThemeSettingsScreen(
                             thickness = 0.5.dp
                         )
 
+                        var autoRowCenter by remember { mutableStateOf<Offset?>(null) }
+                        val autoWillBeDark = if (uiState.darkModeStrategy == DarkModeStrategy.FOLLOW_SYSTEM) {
+                            isSystemInDark
+                        } else {
+                            try {
+                                val now = LocalTime.now()
+                                val start = LocalTime.parse(uiState.darkModeStartTime)
+                                val end = LocalTime.parse(uiState.darkModeEndTime)
+                                if (start.isBefore(end)) {
+                                    now.isAfter(start) && now.isBefore(end)
+                                } else {
+                                    now.isAfter(start) || now.isBefore(end)
+                                }
+                            } catch (_: Exception) {
+                                isSystemInDark
+                            }
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .onGloballyPositioned { coords ->
+                                    val pos = coords.positionInRoot()
+                                    autoRowCenter = Offset(
+                                        x = pos.x + coords.size.width / 2f,
+                                        y = pos.y + coords.size.height / 2f
+                                    )
+                                }
                                 .clickable {
                                     val nextAuto = !isAuto
                                     if (nextAuto) {
-                                        viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
+                                        if (autoWillBeDark != isEffectiveDark && revealController != null) {
+                                            revealController.triggerReveal(autoRowCenter) {
+                                                viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
+                                            }
+                                        } else {
+                                            viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
+                                        }
                                     } else {
                                         viewModel.onEvent(
                                             SettingsEvent.SetDarkMode(
@@ -196,7 +240,13 @@ fun ThemeSettingsScreen(
                                 checked = isAuto,
                                 onCheckedChange = { checked ->
                                     if (checked) {
-                                        viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
+                                        if (autoWillBeDark != isEffectiveDark && revealController != null) {
+                                            revealController.triggerReveal(autoRowCenter) {
+                                                viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
+                                            }
+                                        } else {
+                                            viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
+                                        }
                                     } else {
                                         viewModel.onEvent(
                                             SettingsEvent.SetDarkMode(
@@ -451,28 +501,26 @@ fun ThemeSettingsScreen(
 @Composable
 private fun ThemeSelectionGrid(
     selectedMode: DarkModeOption,
-    onModeSelected: (DarkModeOption) -> Unit
+    onModeSelected: (DarkModeOption, Offset?) -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 16.dp, horizontal = 12.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+            .padding(vertical = 16.dp, horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
         ThemeOption(
             mode = DarkModeOption.LIGHT,
             label = stringResource(R.string.settings_theme_label_light),
             isSelected = selectedMode == DarkModeOption.LIGHT,
-            onClick = { onModeSelected(DarkModeOption.LIGHT) },
-            modifier = Modifier.weight(1f)
+            onClick = { origin -> onModeSelected(DarkModeOption.LIGHT, origin) }
         )
         ThemeOption(
             mode = DarkModeOption.DARK,
             label = stringResource(R.string.settings_theme_label_dark),
             isSelected = selectedMode == DarkModeOption.DARK,
-            onClick = { onModeSelected(DarkModeOption.DARK) },
-            modifier = Modifier.weight(1f)
+            onClick = { origin -> onModeSelected(DarkModeOption.DARK, origin) }
         )
     }
 }
@@ -482,26 +530,47 @@ private fun ThemeOption(
     mode: DarkModeOption,
     label: String,
     isSelected: Boolean,
-    onClick: () -> Unit,
+    onClick: (Offset?) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val accentColor = MaterialTheme.colorScheme.primary
+    var centerOffset by remember { mutableStateOf<Offset?>(null) }
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
-            .clip(RoundedRectangle(12.dp))
-            .clickable(onClick = onClick)
-            .padding(vertical = 4.dp)
+            .onGloballyPositioned { coords ->
+                val pos = coords.positionInRoot()
+                centerOffset = Offset(
+                    x = pos.x + coords.size.width / 2f,
+                    y = pos.y + coords.size.height / 2f
+                )
+            }
+            .clip(RoundedRectangle(24.dp))
+            .clickable { onClick(centerOffset) }
+            .padding(4.dp)
     ) {
         DeviceMockup(mode = mode, isSelected = isSelected)
-        
-        Spacer(modifier = Modifier.height(10.dp))
-        
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
-        )
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isSelected) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                ),
+                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }
 
@@ -510,105 +579,195 @@ private fun DeviceMockup(
     mode: DarkModeOption,
     isSelected: Boolean
 ) {
-    val borderColor = when (mode) {
-        DarkModeOption.DARK -> NemoSurfaceBorderDark
-        else -> NemoSurfaceBorder
-    }
-
-    val mockupBackground = when (mode) {
-        DarkModeOption.DARK -> Modifier.background(NemoSurfaceBackgroundDark)
-        else -> Modifier.background(NemoSurfaceBackground)
-    }
-
-    val mockupWidth = 78.dp
-    val mockupHeight = 156.dp
+    val isDark = mode == DarkModeOption.DARK
+    val accentColor = MaterialTheme.colorScheme.primary
+    val deviceBg = if (isDark) ThemePreviewDeviceBgDark else ThemePreviewDeviceBgLight
+    val deviceBorder = if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.15f)
+    val islandColor = if (isDark) Color.Black else ThemePreviewIslandLight
+    val navBarColor = if (isDark) Color.White.copy(alpha = 0.20f) else Color.Black.copy(alpha = 0.20f)
+    val cardColor = if (isDark) ThemePreviewCardDark else Color.White
+    val cardTitleColor = if (isDark) Color.White.copy(alpha = 0.40f) else Color.Black.copy(alpha = 0.35f)
+    val cardSubtitleColor = if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.15f)
+    val listRowColor = if (isDark) ThemePreviewRowDark else Color.White.copy(alpha = 0.80f)
+    val tabInactiveColor = if (isDark) Color.White.copy(alpha = 0.30f) else Color.Black.copy(alpha = 0.25f)
+    val homeIndicatorColor = if (isDark) Color.White.copy(alpha = 0.50f) else Color.Black.copy(alpha = 0.40f)
+    val shadowColor = Color.Black.copy(alpha = if (isDark) 0.30f else 0.06f)
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.padding(6.dp) // 为外部轮廓留出呼吸空间
+        modifier = Modifier.size(width = 96.dp, height = 188.dp)
     ) {
         // 外部选中轮廓
-        if (isSelected) {
-            Box(
-                modifier = Modifier
-                    .size(width = mockupWidth + 10.dp, height = mockupHeight + 10.dp)
-                    .border(
-                        width = 2.dp,
-                        color = MaterialTheme.colorScheme.primary,
-                        shape = RoundedRectangle(18.dp)
-                    )
-            )
-        }
+        Box(
+            modifier = Modifier
+                .size(width = 96.dp, height = 188.dp)
+                .border(
+                    width = 2.5.dp,
+                    color = if (isSelected) accentColor else Color.Transparent,
+                    shape = RoundedRectangle(24.dp)
+                )
+        )
 
         // 手机本体
         Box(
             modifier = Modifier
-                .size(mockupWidth, mockupHeight)
-                .clip(RoundedRectangle(14.dp))
-                .then(mockupBackground)
+                .size(width = 88.dp, height = 180.dp)
+                .clip(RoundedRectangle(20.dp))
+                .background(deviceBg)
                 .border(
                     width = 1.5.dp,
-                    color = borderColor,
-                    shape = RoundedRectangle(14.dp)
-                )
-                .padding(top = 12.dp),
+                    color = deviceBorder,
+                    shape = RoundedRectangle(20.dp)
+                ),
             contentAlignment = Alignment.TopCenter
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // UI 元素占位
-                MockupNav(mode)
-                Spacer(modifier = Modifier.height(14.dp))
-                MockupCard(mode)
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(modifier = Modifier.height(5.dp))
+
+                // 顶部胶囊
+                Box(
+                    modifier = Modifier
+                        .size(width = 28.dp, height = 7.5.dp)
+                        .clip(CircleShape)
+                        .background(islandColor)
+                )
+
                 Spacer(modifier = Modifier.height(10.dp))
-                MockupLine(mode, isShort = false)
-                MockupLine(mode, isShort = true)
+
+                // 模拟导航栏
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 32.dp, height = 5.dp)
+                            .clip(RoundedRectangle(3.dp))
+                            .background(navBarColor)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(accentColor.copy(alpha = 0.8f))
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // 主预览卡片
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp)
+                        .height(44.dp)
+                        .shadow(
+                            elevation = if (isDark) 3.dp else 1.5.dp,
+                            shape = RoundedRectangle(8.dp),
+                            ambientColor = shadowColor,
+                            spotColor = shadowColor
+                        )
+                        .clip(RoundedRectangle(8.dp))
+                        .background(cardColor)
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(accentColor)
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 26.dp, height = 4.dp)
+                                    .clip(RoundedRectangle(2.dp))
+                                    .background(cardTitleColor)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(width = 40.dp, height = 3.dp)
+                                .clip(RoundedRectangle(2.dp))
+                                .background(cardSubtitleColor)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(width = 22.dp, height = 3.dp)
+                                .clip(CircleShape)
+                                .background(accentColor.copy(alpha = 0.7f))
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                // 两条列表行占位
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    repeat(2) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(16.dp)
+                                .clip(RoundedRectangle(6.dp))
+                                .background(listRowColor)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                // 底部 Tab 指示点
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(4.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    repeat(3) {
+                        Box(
+                            modifier = Modifier
+                                .size(4.dp)
+                                .clip(CircleShape)
+                                .background(tabInactiveColor)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // 底部 Home Indicator
+                Box(
+                    modifier = Modifier
+                        .size(width = 32.dp, height = 2.5.dp)
+                        .clip(CircleShape)
+                        .background(homeIndicatorColor)
+                )
+
+                Spacer(modifier = Modifier.height(5.dp))
             }
         }
     }
-}
-
-@Composable
-private fun MockupNav(mode: DarkModeOption) {
-    val modifier = when (mode) {
-        DarkModeOption.DARK -> Modifier.background(NemoSurfaceSubcardDark)
-        else -> Modifier.background(NemoSurfaceSubcard)
-    }
-    Box(
-        modifier = Modifier
-            .size(38.dp, 6.dp)
-            .clip(RoundedRectangle(3.dp))
-            .then(modifier)
-    )
-}
-
-@Composable
-private fun MockupCard(mode: DarkModeOption) {
-    val modifier = when (mode) {
-        DarkModeOption.DARK -> Modifier.background(NemoSurfaceCardDark)
-        else -> Modifier.background(Color.White)
-    }
-    Box(
-        modifier = Modifier
-            .size(56.dp, 32.dp)
-            .clip(RoundedRectangle(6.dp))
-            .then(modifier)
-    )
-}
-
-@Composable
-private fun ColumnScope.MockupLine(mode: DarkModeOption, isShort: Boolean) {
-    val modifier = when (mode) {
-        DarkModeOption.DARK -> Modifier.background(NemoSurfaceSubcardDark)
-        else -> Modifier.background(NemoSurfaceSubcard)
-    }
-    Box(
-        modifier = Modifier
-            .padding(start = 11.dp, bottom = 6.dp)
-            .align(Alignment.Start)
-            .size(if (isShort) 26.dp else 44.dp, 5.dp)
-            .clip(RoundedRectangle(2.5.dp))
-            .then(modifier)
-    )
 }
 
 @Composable
@@ -826,7 +985,7 @@ private fun ThemeSelectionCardLightPreview() {
                 Column {
                     ThemeSelectionGrid(
                         selectedMode = DarkModeOption.LIGHT,
-                        onModeSelected = {}
+                        onModeSelected = { _, _ -> }
                     )
                     HorizontalDivider(
                         modifier = Modifier.padding(horizontal = 16.dp),

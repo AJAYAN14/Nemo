@@ -66,6 +66,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.jian.nemo.core.ui.animation.LocalDecorativeAnimationsPaused
+import com.jian.nemo.core.ui.animation.ThemeRevealContainer
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlin.time.Duration.Companion.minutes
@@ -199,14 +200,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            NemoTheme(
-                darkTheme = isDarkTheme,
-                themeColor = themeState.themeColor?.let { Color(it.toULong()) }
-            ) {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    LocalSettingIconStyle provides themeState.settingIconStyle
+            ThemeRevealContainer {
+                NemoTheme(
+                    darkTheme = isDarkTheme,
+                    themeColor = themeState.themeColor?.let { Color(it.toULong()) }
                 ) {
-                    NemoApp(viewModel = mainViewModel)
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalSettingIconStyle provides themeState.settingIconStyle
+                    ) {
+                        NemoApp(viewModel = mainViewModel)
+                    }
                 }
             }
         }
