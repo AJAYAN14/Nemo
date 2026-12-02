@@ -1,10 +1,13 @@
 package com.jian.nemo.core.ui.component.common
 
 import android.os.Build
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.withTimeoutOrNull
 import com.jian.nemo.core.ui.component.liquid.menu.NemoGlassMenuView
 import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
 import androidx.compose.animation.AnimatedVisibility
@@ -164,10 +167,88 @@ fun NemoNativeLiquidMenuTrigger(
     colorScheme: String = "auto",
     menuWidth: Dp? = null,
     alignment: String = "auto",
+    glass: Boolean = true,
+    restingInOverlay: Boolean = true,
+    iconColor: Int? = null,
+    openOnLongPress: Boolean = true,
     onSelect: (item: GlassMenuItemRecord, index: Int) -> Unit = { _, _ -> },
     onLongSelect: ((item: GlassMenuItemRecord, index: Int) -> Unit)? = null,
     onOpenChange: (Boolean) -> Unit = {},
+    contentWithOpen: (@Composable (openMenu: () -> Unit) -> Unit)? = null,
     content: (@Composable () -> Unit)? = null
+) {
+    NemoNativeLiquidMenuTriggerHost(
+        items = items,
+        modifier = modifier.size(buttonSize),
+        colorScheme = colorScheme,
+        menuWidth = menuWidth,
+        alignment = alignment,
+        glass = glass,
+        restingInOverlay = restingInOverlay,
+        iconColor = iconColor,
+        openOnLongPress = openOnLongPress,
+        matchParentChild = true,
+        onSelect = onSelect,
+        onLongSelect = onLongSelect,
+        onOpenChange = onOpenChange,
+        contentWithOpen = contentWithOpen,
+        content = content
+    )
+}
+
+/**
+ * 自适应宽度的原生液态毛玻璃胶囊菜单触发器（适用于设置列表等不定宽值标签）
+ */
+@Composable
+fun NemoNativeLiquidCapsuleMenuTrigger(
+    items: List<GlassMenuItemRecord>,
+    modifier: Modifier = Modifier,
+    colorScheme: String = "auto",
+    menuWidth: Dp? = null,
+    alignment: String = "end",
+    glass: Boolean = true,
+    openOnLongPress: Boolean = true,
+    onSelect: (item: GlassMenuItemRecord, index: Int) -> Unit = { _, _ -> },
+    onLongSelect: ((item: GlassMenuItemRecord, index: Int) -> Unit)? = null,
+    onOpenChange: (Boolean) -> Unit = {},
+    content: @Composable () -> Unit
+) {
+    NemoNativeLiquidMenuTriggerHost(
+        items = items,
+        modifier = modifier,
+        colorScheme = colorScheme,
+        menuWidth = menuWidth,
+        alignment = alignment,
+        glass = glass,
+        restingInOverlay = true,
+        iconColor = null,
+        openOnLongPress = openOnLongPress,
+        matchParentChild = false,
+        onSelect = onSelect,
+        onLongSelect = onLongSelect,
+        onOpenChange = onOpenChange,
+        contentWithOpen = null,
+        content = content
+    )
+}
+
+@Composable
+private fun NemoNativeLiquidMenuTriggerHost(
+    items: List<GlassMenuItemRecord>,
+    modifier: Modifier,
+    colorScheme: String,
+    menuWidth: Dp?,
+    alignment: String,
+    glass: Boolean,
+    restingInOverlay: Boolean,
+    iconColor: Int?,
+    openOnLongPress: Boolean,
+    matchParentChild: Boolean,
+    onSelect: (item: GlassMenuItemRecord, index: Int) -> Unit,
+    onLongSelect: ((item: GlassMenuItemRecord, index: Int) -> Unit)?,
+    onOpenChange: (Boolean) -> Unit,
+    contentWithOpen: (@Composable (openMenu: () -> Unit) -> Unit)?,
+    content: (@Composable () -> Unit)?
 ) {
     val density = LocalDensity.current
     val menuWidthPx = menuWidth?.let { with(density) { it.toPx() } }
@@ -175,27 +256,150 @@ fun NemoNativeLiquidMenuTrigger(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnLongSelect by rememberUpdatedState(onLongSelect)
     val currentOnOpenChange by rememberUpdatedState(onOpenChange)
+    val currentContentWithOpen by rememberUpdatedState(contentWithOpen)
+    val currentContent by rememberUpdatedState(content)
     val isTransitionSettled = com.jian.nemo.core.ui.animation.rememberIsTransitionSettled()
 
+    if (!restingInOverlay && contentWithOpen != null) {
+        var menuViewRef by remember { mutableStateOf<NemoGlassMenuView?>(null) }
+        var isMenuVisualActive by remember { mutableStateOf(false) }
+
+        Box(modifier = modifier) {
+            AndroidView(
+                modifier = Modifier.matchParentSize(),
+                factory = { context ->
+                    NemoGlassMenuView(context).apply {
+                        this.items = currentItems
+                        this.menuWidth = menuWidthPx
+                        this.alignment = alignment
+                        this.colorScheme = colorScheme
+                        this.glass = glass
+                        this.restingInOverlay = false
+                        this.iconColor = iconColor
+                        this.openOnLongPress = false
+                        this.isTransitionSettled = isTransitionSettled
+                        this.onItemSelect = { item, index -> currentOnSelect(item, index) }
+                        this.onItemLongSelect = currentOnLongSelect?.let { cb -> { item, index -> cb(item, index) } }
+                        this.onMenuOpenChange = { open -> currentOnOpenChange(open) }
+                        this.onMenuActiveChange = { active -> isMenuVisualActive = active }
+                        menuViewRef = this
+                    }
+                },
+                update = { view ->
+                    menuViewRef = view
+                    view.items = currentItems
+                    view.menuWidth = menuWidthPx
+                    view.alignment = alignment
+                    view.colorScheme = colorScheme
+                    view.glass = glass
+                    view.restingInOverlay = false
+                    view.iconColor = iconColor
+                    view.openOnLongPress = false
+                    view.isTransitionSettled = isTransitionSettled
+                    view.onItemSelect = { item, index -> currentOnSelect(item, index) }
+                    view.onItemLongSelect = currentOnLongSelect?.let { cb -> { item, index -> cb(item, index) } }
+                    view.onMenuOpenChange = { open -> currentOnOpenChange(open) }
+                    view.onMenuActiveChange = { active -> isMenuVisualActive = active }
+                }
+            )
+
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = if (isMenuVisualActive) 0f else 1f }
+                    .pointerInput(openOnLongPress) {
+                        if (!openOnLongPress) return@pointerInput
+                        val longPressMs = ViewConfiguration.getLongPressTimeout().toLong()
+                        val slopPx = viewConfiguration.touchSlop
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            val startPos = down.position
+                            var longPressOpened = false
+
+                            val earlyExited = withTimeoutOrNull(longPressMs) {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                        ?: return@withTimeoutOrNull true
+                                    if (!change.pressed || (change.position - startPos).getDistance() > slopPx) {
+                                        return@withTimeoutOrNull true
+                                    }
+                                }
+                                @Suppress("UNREACHABLE_CODE")
+                                true
+                            }
+
+                            if (earlyExited == null) {
+                                val view = menuViewRef
+                                if (view != null && !view.isMenuActive && view.items.isNotEmpty()) {
+                                    longPressOpened = true
+                                    down.consume()
+                                    view.beginLongPressFromHost()
+                                }
+                            }
+
+                            if (longPressOpened) {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    change.consume()
+                                    val view = menuViewRef ?: break
+                                    if (change.pressed) {
+                                        view.moveLongPressFromHost(change.position.x, change.position.y)
+                                    } else {
+                                        view.endLongPressFromHost(change.position.x, change.position.y, canceled = false)
+                                        break
+                                    }
+                                }
+                            }
+                        }
+                    }
+            ) {
+                currentContentWithOpen?.invoke {
+                    val view = menuViewRef
+                    if (view != null && !view.isMenuActive) {
+                        view.open()
+                    }
+                }
+            }
+        }
+        return
+    }
+
     AndroidView(
-        modifier = modifier.size(buttonSize),
+        modifier = modifier,
         factory = { context ->
             NemoGlassMenuView(context).apply {
                 this.items = currentItems
                 this.menuWidth = menuWidthPx
                 this.alignment = alignment
                 this.colorScheme = colorScheme
+                this.glass = glass
+                this.restingInOverlay = restingInOverlay
+                this.iconColor = iconColor
+                this.openOnLongPress = openOnLongPress
                 this.isTransitionSettled = isTransitionSettled
                 this.onItemSelect = { item, index -> currentOnSelect(item, index) }
                 this.onItemLongSelect = currentOnLongSelect?.let { cb -> { item, index -> cb(item, index) } }
                 this.onMenuOpenChange = { open -> currentOnOpenChange(open) }
-                if (content != null) {
+                if (currentContentWithOpen != null || currentContent != null) {
+                    val menuView = this
                     val composeView = ComposeView(context).apply {
                         setContent {
-                            content()
+                            val openAction = {
+                                if (!menuView.isMenuActive) {
+                                    menuView.open()
+                                }
+                            }
+                            currentContentWithOpen?.invoke(openAction) ?: currentContent?.invoke()
                         }
                     }
-                    addView(composeView, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    val childSize = if (matchParentChild) {
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    } else {
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                    }
+                    addView(composeView, ViewGroup.LayoutParams(childSize, childSize))
                 }
             }
         },
@@ -204,6 +408,10 @@ fun NemoNativeLiquidMenuTrigger(
             view.menuWidth = menuWidthPx
             view.alignment = alignment
             view.colorScheme = colorScheme
+            view.glass = glass
+            view.restingInOverlay = restingInOverlay
+            view.iconColor = iconColor
+            view.openOnLongPress = openOnLongPress
             view.isTransitionSettled = isTransitionSettled
             view.onItemSelect = { item, index -> currentOnSelect(item, index) }
             view.onItemLongSelect = currentOnLongSelect?.let { cb -> { item, index -> cb(item, index) } }

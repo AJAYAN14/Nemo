@@ -120,13 +120,14 @@ fun SquircleSettingItem(
     subtitle: String? = null,
     onClick: () -> Unit = {},
     onClickWithBounds: ((Rect) -> Unit)? = null,
+    clickable: Boolean = true,
     showDivider: Boolean = true,
     trailing: (@Composable () -> Unit)? = null // 用于 Switch 或 TextArrow
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed) PRESS_SCALE else 1f,
+        targetValue = if (clickable && isPressed) PRESS_SCALE else 1f,
         label = "scale",
         animationSpec = tween(ANIMATION_DURATION)
     )
@@ -136,24 +137,31 @@ fun SquircleSettingItem(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .onGloballyPositioned { coordinates ->
-                    itemBounds = coordinates.boundsInWindow()
-                }
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null, // 自定义按压效果，去除默认 ripple
-                    onClick = {
-                        if (onClickWithBounds != null) {
-                            onClickWithBounds(itemBounds)
-                        } else {
-                            onClick()
-                        }
+                .then(
+                    if (clickable) {
+                        Modifier
+                            .onGloballyPositioned { coordinates ->
+                                itemBounds = coordinates.boundsInWindow()
+                            }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null, // 自定义按压效果，去除默认 ripple
+                                onClick = {
+                                    if (onClickWithBounds != null) {
+                                        onClickWithBounds(itemBounds)
+                                    } else {
+                                        onClick()
+                                    }
+                                }
+                            )
+                            .graphicsLayer {
+                                scaleX = scale
+                                scaleY = scale
+                            }
+                    } else {
+                        Modifier
                     }
                 )
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

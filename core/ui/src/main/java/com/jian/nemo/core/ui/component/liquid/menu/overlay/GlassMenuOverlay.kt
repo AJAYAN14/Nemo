@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.Choreographer
 import android.view.HapticFeedbackConstants
@@ -329,6 +330,42 @@ internal class GlassMenuOverlay private constructor(
         active.close()
         releaseInput()
         active.anchor.notifyOpenChange(false)
+        requestFrame()
+    }
+
+    fun beginAnchorLongPressDrag() {
+        session?.beginAnchorLongPressDrag()
+    }
+
+    fun forwardTouchFromAnchor(anchor: View, event: MotionEvent) {
+        val active = session ?: return
+        if (!active.expanded) return
+        anchor.getLocationInWindow(location)
+        val anchorWinX = location[0].toFloat()
+        val anchorWinY = location[1].toFloat()
+        getLocationInWindow(location)
+        val offsetX = anchorWinX - location[0]
+        val offsetY = anchorWinY - location[1]
+        val mapped = MotionEvent.obtain(event)
+        mapped.offsetLocation(offsetX, offsetY)
+        active.onTouch(mapped)
+        mapped.recycle()
+        requestFrame()
+    }
+
+    fun forwardActionFromAnchor(anchor: View, actionMasked: Int, localX: Float, localY: Float) {
+        val active = session ?: return
+        if (!active.expanded) return
+        anchor.getLocationInWindow(location)
+        val anchorWinX = location[0].toFloat()
+        val anchorWinY = location[1].toFloat()
+        getLocationInWindow(location)
+        val x = (anchorWinX - location[0]) + localX
+        val y = (anchorWinY - location[1]) + localY
+        val now = SystemClock.uptimeMillis()
+        val mapped = MotionEvent.obtain(now, now, actionMasked, x, y, 0)
+        active.onTouch(mapped)
+        mapped.recycle()
         requestFrame()
     }
 

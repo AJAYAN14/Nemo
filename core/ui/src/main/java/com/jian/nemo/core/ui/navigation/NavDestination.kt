@@ -17,6 +17,7 @@ object NavDestination {
     const val CLOUD_BACKUP_HISTORY = "cloud_backup_history" // 云端备份历史页
     const val CLOUD_BACKUP_HISTORY_ROUTE = "cloud_backup_history?isFromLogin={isFromLogin}"
     const val THEME_SETTINGS = "theme_settings" // 主题设置页
+    const val LEARNING_DISPLAY_SETTINGS = "learning_display_settings" // 学习界面排版设置页
     const val ADVANCED_LEARNING = "advanced_learning" // 记忆算法配置页
     const val AI_WORKSHOP = "ai_workshop"       // AI 工坊
     const val AI_READING = "ai_reading"         // AI 日语阅读

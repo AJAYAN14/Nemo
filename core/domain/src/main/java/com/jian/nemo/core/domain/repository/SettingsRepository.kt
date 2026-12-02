@@ -1,7 +1,9 @@
 package com.jian.nemo.core.domain.repository
 
+import com.jian.nemo.core.domain.model.LearningDisplaySettings
 import com.jian.nemo.core.domain.model.TestPreferences
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.Serializable
 
 /**
@@ -741,6 +743,15 @@ interface SettingsRepository {
     /** 桌面启动图标风格 Flow (默认 DEFAULT) */
     val appIconStyleFlow: Flow<AppIconStyle>
     suspend fun setAppIconStyle(style: AppIconStyle)
+
+    // ========== 学习界面显示与字体排版 ==========
+
+    val learningDisplaySettingsFlow: Flow<LearningDisplaySettings>
+        get() = flowOf(LearningDisplaySettings())
+
+    suspend fun updateLearningDisplaySettings(settings: LearningDisplaySettings) {}
+
+    suspend fun resetLearningDisplaySettings() {}
 }
 
 /**

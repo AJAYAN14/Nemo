@@ -1,6 +1,7 @@
 package com.jian.nemo.core.data.datastore
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -79,6 +80,22 @@ object PreferencesKeys {
 
     /** 桌面启动图标风格 (DEFAULT, MONOCHROME) 默认: DEFAULT */
     val APP_ICON_STYLE = stringPreferencesKey("app_icon_style")
+
+    // ========== 学习界面字体与排版 ==========
+
+    val LEARNING_FONT_GLOBAL_SCALE = floatPreferencesKey("learning_font_global_scale")
+    val LEARNING_FONT_TITLE_SCALE = floatPreferencesKey("learning_font_title_scale")
+    val LEARNING_FONT_READING_SCALE = floatPreferencesKey("learning_font_reading_scale")
+    val LEARNING_FONT_MEANING_SCALE = floatPreferencesKey("learning_font_meaning_scale")
+    val LEARNING_FONT_EXAMPLE_SCALE = floatPreferencesKey("learning_font_example_scale")
+    val LEARNING_FONT_FURIGANA_SCALE = floatPreferencesKey("learning_font_furigana_scale")
+    val LEARNING_LINE_SPACING_SCALE = floatPreferencesKey("learning_line_spacing_scale")
+    val LEARNING_TITLE_WEIGHT = stringPreferencesKey("learning_title_weight")
+    val LEARNING_READING_WEIGHT = stringPreferencesKey("learning_reading_weight")
+    val LEARNING_MEANING_WEIGHT = stringPreferencesKey("learning_meaning_weight")
+    val LEARNING_EXAMPLE_WEIGHT = stringPreferencesKey("learning_example_weight")
+    val LEARNING_JAPANESE_FONT_STYLE = stringPreferencesKey("learning_japanese_font_style")
+    val LEARNING_LETTER_SPACING = stringPreferencesKey("learning_letter_spacing")
 
 
     /** 通知开关 默认: true */

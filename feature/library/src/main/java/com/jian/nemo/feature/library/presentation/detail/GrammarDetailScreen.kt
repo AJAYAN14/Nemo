@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Report
@@ -190,16 +191,23 @@ private fun GrammarDetailContent(
 
     val isSoftTranslucent = LocalSettingIconStyle.current == SettingIconStyle.SOFT_TRANSLUCENT
     val accentColor = if (isDark) SystemColors.GreenDark else SystemColors.Green
-    val connectionColor = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
+    val connectionColor = if (isDark) SystemColors.BlueDark else SystemColors.Blue
     val notesColor = if (isDark) SystemColors.RedDark else SystemColors.Red
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+
+    val (selectedUsageIndex, setSelectedUsageIndex) = androidx.compose.runtime.remember(grammar.id) {
+        androidx.compose.runtime.mutableIntStateOf(0)
+    }
 
     // 计算滚动过渡进度：前 90dp 范围内平滑淡入渐变遮罩并过渡
     val transitionDistancePx = with(density) { 90.dp.toPx() }
     val scrollProgress = (scrollState.value / transitionDistancePx).coerceIn(0f, 1f)
-    val backgroundColor = MaterialTheme.colorScheme.background
+    val backgroundColor = if (isDark) MaterialTheme.colorScheme.background else Color.White
 
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundColor)
     ) {
         // === 1. 可滚动主体内容层 (挂载 layerBackdrop 用于背景折射采样) ===
         Column(
@@ -207,219 +215,234 @@ private fun GrammarDetailContent(
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
                 .verticalScroll(scrollState)
+                .statusBarsPadding()
+                .padding(top = 72.dp, bottom = 48.dp, start = 20.dp, end = 20.dp)
         ) {
-            // === 1.1 Immersive Hero Section ===
-            Box(
+            // === 1.1 专栏刊头眉标 ===
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = if (isDark) listOf(
-                                accentColor.copy(alpha = 0.20f),
-                                MaterialTheme.colorScheme.background
-                            ) else listOf(
-                                accentColor.copy(alpha = 0.10f),
-                                MaterialTheme.colorScheme.background
-                            )
-                        )
-                    )
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Hero Content
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        // 预留顶部固定 AppBar 的高度与安全间距
-                        .padding(top = 76.dp, bottom = 32.dp, start = 24.dp, end = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // Grammar Title
-                    com.jian.nemo.core.ui.component.text.FuriganaText(
-                        text = grammar.grammar ?: "",
-                        baseTextStyle = MaterialTheme.typography.displaySmall.copy(
-                            fontWeight = FontWeight.Black,
-                            letterSpacing = 1.sp,
-                            fontFamily = NotoSerifJP
-                        ),
-                        baseTextColor = MaterialTheme.colorScheme.onBackground,
-                        furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.85f) else accentColor.copy(alpha = 0.75f),
-                        furiganaTextSize = 12.sp,
-                        furiganaFontFamily = NotoSerifJP
-                    )
+                Text(
+                    text = stringResource(R.string.lib_grammar_detail_folio_prefix, grammar.rawId),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
 
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    // Level Tag (Enhanced)
-                    grammar.grammarLevel?.let { level ->
-                        val levelColor = when (level.uppercase()) {
-                            "N5" -> if (isDark) SystemColors.GreenDark else SystemColors.Green
-                            "N4" -> if (isDark) SystemColors.CyanDark else SystemColors.Cyan
-                            "N3" -> if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
-                            "N2" -> if (isDark) SystemColors.OrangeDark else SystemColors.Orange
-                            "N1" -> if (isDark) SystemColors.RedDark else SystemColors.Red
-                            else -> if (isDark) SystemColors.GreenDark else SystemColors.Green
-                        }
-                        DetailTag(
-                            text = level,
-                            tagColor = levelColor,
-                            height = 32.dp,
-                            horizontalPadding = 20.dp
-                        )
+                grammar.grammarLevel?.let { level ->
+                    val levelColor = when (level.uppercase()) {
+                        "N5" -> if (isDark) SystemColors.GreenDark else SystemColors.Green
+                        "N4" -> if (isDark) SystemColors.CyanDark else SystemColors.Cyan
+                        "N3" -> if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
+                        "N2" -> if (isDark) SystemColors.OrangeDark else SystemColors.Orange
+                        "N1" -> if (isDark) SystemColors.RedDark else SystemColors.Red
+                        else -> accentColor
                     }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    // Play Audio Button
-                    val grammarAudioId = "grammar_${grammar.id}"
-                    val speakerBg = if (isSoftTranslucent) accentColor.copy(alpha = if (isDark) 0.18f else 0.12f) else accentColor
-                    val speakerTint = if (isSoftTranslucent) accentColor else Color.White
-                    SpeakerButton(
-                        isPlaying = playingAudioId == grammarAudioId,
-                        onClick = { onPlayAudio(grammar.grammar ?: "", grammarAudioId) },
-                        size = 56.dp,
-                        backgroundColor = speakerBg,
-                        tint = speakerTint
+                    Text(
+                        text = level,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = levelColor
                     )
                 }
             }
 
-            // === 2. Usages ===
-            Column(
+            HorizontalDivider(color = dividerColor)
+
+            // === 1.2 头条语法标题与朗读 ===
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
+                    .padding(top = 20.dp, bottom = 20.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
             ) {
-                grammar.usages.forEachIndexed { index, usage ->
-                    // Usage Header (if multiple)
-                    if (grammar.usages.size > 1) {
-                        val subtype = usage.subtype
-                        val usageTitle = if (subtype != null) {
-                            stringResource(R.string.lib_grammar_detail_usage_title_with_subtype, index + 1, subtype)
-                        } else {
-                            stringResource(R.string.lib_grammar_detail_usage_title, index + 1)
-                        }
-                        Spacer(modifier = Modifier.height(if (index > 0) 24.dp else 16.dp))
-                        DetailSectionTitle(text = usageTitle)
-                    } else if (index == 0) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
+                Box(modifier = Modifier.weight(1f)) {
+                    com.jian.nemo.core.ui.component.text.FuriganaText(
+                        text = grammar.grammar ?: "",
+                        baseTextStyle = MaterialTheme.typography.headlineLarge.copy(
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 0.5.sp,
+                            lineHeight = 38.sp,
+                            fontFamily = NotoSerifJP
+                        ),
+                        baseTextColor = MaterialTheme.colorScheme.onBackground,
+                        furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.85f) else accentColor.copy(alpha = 0.75f),
+                        furiganaTextSize = 11.sp,
+                        furiganaFontFamily = NotoSerifJP
+                    )
+                }
 
-                    PremiumDetailCard(isDark = isDark) {
-                        Column(modifier = Modifier.padding(20.dp)) {
-                            // Explanation
-                            if (usage.explanation.isNotBlank()) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    SectionIconBadge(
-                                        icon = Icons.AutoMirrored.Rounded.MenuBook,
-                                        baseColor = accentColor
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.lib_grammar_detail_section_explanation),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = accentColor
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                com.jian.nemo.core.ui.component.text.FuriganaText(
-                                    text = usage.explanation,
-                                    baseTextStyle = MaterialTheme.typography.bodyLarge.copy(
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 17.sp,
-                                        lineHeight = 26.sp
+                Spacer(modifier = Modifier.width(12.dp))
+
+                val grammarAudioId = "grammar_${grammar.id}"
+                val speakerBg = if (isSoftTranslucent) accentColor.copy(alpha = if (isDark) 0.18f else 0.12f) else accentColor
+                val speakerTint = if (isSoftTranslucent) accentColor else Color.White
+                SpeakerButton(
+                    isPlaying = playingAudioId == grammarAudioId,
+                    onClick = { onPlayAudio(grammar.grammar ?: "", grammarAudioId) },
+                    size = 44.dp,
+                    backgroundColor = speakerBg,
+                    tint = speakerTint
+                )
+            }
+
+            // === 1.3 多用法分节切换 ===
+            val usages = grammar.usages
+            if (usages.isNotEmpty()) {
+                val safeIndex = selectedUsageIndex.coerceIn(0, usages.lastIndex)
+                val currentUsage = usages[safeIndex]
+
+                if (usages.size > 1) {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        items(usages.size) { idx ->
+                            val usageItem = usages[idx]
+                            val isSelected = idx == safeIndex
+                            val tabTitle = usageItem.subtype?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.lib_grammar_detail_usage_title, idx + 1)
+                            val prefix = "§${(idx + 1).toString().padStart(2, '0')}"
+
+                            Surface(
+                                onClick = { setSelectedUsageIndex(idx) },
+                                shape = Capsule(),
+                                color = if (isSelected) accentColor.copy(alpha = if (isDark) 0.18f else 0.12f) else Color.Transparent,
+                                border = BorderStroke(
+                                    width = 1.dp,
+                                    color = if (isSelected) accentColor.copy(alpha = 0.45f) else dividerColor
+                                )
+                            ) {
+                                Text(
+                                    text = "$prefix $tabTitle",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                     ),
-                                    baseTextColor = MaterialTheme.colorScheme.onSurface,
-                                    furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.75f) else accentColor.copy(alpha = 0.65f),
-                                    furiganaTextSize = 10.sp
+                                    color = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                 )
-                            }
-
-                            // Connection Rules (Visualized)
-                            if (usage.connection.isNotBlank()) {
-                                Spacer(modifier = Modifier.height(24.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    SectionIconBadge(
-                                        icon = Icons.Rounded.Link,
-                                        baseColor = connectionColor
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.lib_grammar_detail_section_connection),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = connectionColor
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                ConnectionPill(
-                                    text = usage.connection.trim(),
-                                    accentColor = connectionColor
-                                )
-                            }
-
-                            // Notes
-                            if (!usage.notes.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(24.dp))
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    SectionIconBadge(
-                                        icon = Icons.Rounded.Info,
-                                        baseColor = notesColor
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = stringResource(R.string.lib_grammar_detail_section_notes),
-                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                        color = notesColor
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                com.jian.nemo.core.ui.component.text.FuriganaText(
-                                    text = usage.notes?.trim() ?: "",
-                                    baseTextStyle = MaterialTheme.typography.bodyMedium,
-                                    baseTextColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.9f),
-                                    furiganaTextColor = notesColor.copy(alpha = 0.7f),
-                                    furiganaTextSize = 9.sp,
-                                    furiganaFontFamily = NotoSerifJP
-                                )
-                            }
-
-                            // Examples (Boxed inside the Card)
-                            if (usage.examples.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(24.dp))
-
-                                // Example Container
-                                Surface(
-                                    color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.3f),
-                                    shape = RoundedRectangle(16.dp),
-                                    modifier = Modifier.softCardShadow(borderRadius = 16.dp, isDark = isDark)
-                                ) {
-                                    Column(modifier = Modifier.padding(16.dp)) {
-                                        usage.examples.forEachIndexed { exIndex, example ->
-                                            GrammarExampleItem(
-                                                sentence = example.sentence,
-                                                translation = example.translation,
-                                                isDark = isDark,
-                                                playingAudioId = playingAudioId,
-                                                onPlayAudio = onPlayAudio,
-                                                grammarId = grammar.id,
-                                                usageIndex = index,
-                                                exampleIndex = exIndex,
-                                                accentColor = accentColor
-                                            )
-                                            if (exIndex < usage.examples.size - 1) {
-                                                HorizontalDivider(
-                                                    modifier = Modifier.padding(vertical = 16.dp),
-                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(48.dp))
+
+                // === 1.4 接续公式条 ===
+                if (currentUsage.connection.isNotBlank()) {
+                    Text(
+                        text = stringResource(R.string.lib_grammar_detail_section_connection),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = connectionColor
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    FormulaConnectionBox(
+                        connectionText = currentUsage.connection.trim(),
+                        accentColor = connectionColor,
+                        isDark = isDark
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
+
+                // === 1.5 意味与语感 ===
+                if (currentUsage.explanation.isNotBlank()) {
+                    Text(
+                        text = stringResource(R.string.lib_grammar_detail_section_explanation),
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                        color = accentColor
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    com.jian.nemo.core.ui.component.text.FuriganaText(
+                        text = currentUsage.explanation,
+                        baseTextStyle = MaterialTheme.typography.bodyLarge.copy(
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 16.sp,
+                            lineHeight = 27.sp
+                        ),
+                        baseTextColor = MaterialTheme.colorScheme.onSurface,
+                        furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.75f) else accentColor.copy(alpha = 0.65f),
+                        furiganaTextSize = 10.sp
+                    )
+                    Spacer(modifier = Modifier.height(20.dp))
+                }
+
+                // === 1.6 编者提醒（注意事项边注） ===
+                if (!currentUsage.notes.isNullOrBlank()) {
+                    EditorialNotesBox(
+                        notes = currentUsage.notes!!.trim(),
+                        notesColor = notesColor,
+                        isDark = isDark
+                    )
+                    Spacer(modifier = Modifier.height(22.dp))
+                }
+
+                // === 1.7 实战例句 ===
+                if (currentUsage.examples.isNotEmpty()) {
+                    HorizontalDivider(color = dividerColor)
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.lib_grammar_detail_section_examples),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = stringResource(R.string.lib_grammar_detail_examples_count, currentUsage.examples.size),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    currentUsage.examples.forEachIndexed { exIndex, example ->
+                        GrammarExampleItem(
+                            sentence = example.sentence,
+                            translation = example.translation,
+                            source = example.source,
+                            isDark = isDark,
+                            playingAudioId = playingAudioId,
+                            onPlayAudio = onPlayAudio,
+                            grammarId = grammar.id,
+                            usageIndex = safeIndex,
+                            exampleIndex = exIndex,
+                            accentColor = accentColor
+                        )
+                        if (exIndex < currentUsage.examples.lastIndex) {
+                            HorizontalDivider(
+                                modifier = Modifier.padding(vertical = 4.dp),
+                                color = dividerColor.copy(alpha = 0.65f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // === 1.8 版权页尾注 ===
+            Spacer(modifier = Modifier.height(24.dp))
+            HorizontalDivider(color = dividerColor)
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.lib_grammar_detail_colophon, grammar.stability, grammar.repetitionCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                )
+                Text(
+                    text = stringResource(R.string.lib_grammar_detail_swipe_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                )
             }
         }
 
@@ -463,7 +486,7 @@ private fun GrammarDetailContent(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Report,
+                            imageVector = Icons.Rounded.Flag,
                             contentDescription = stringResource(R.string.lib_grammar_detail_report_content_description),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -474,119 +497,119 @@ private fun GrammarDetailContent(
     }
 }
 
-/**
- * 微型级带底框图标徽标（严格 2:3 黄金比例与双轨单容器架构）
- */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SectionIconBadge(
-    icon: ImageVector,
-    baseColor: Color,
-    modifier: Modifier = Modifier
+private fun FormulaConnectionBox(
+    connectionText: String,
+    accentColor: Color,
+    isDark: Boolean
 ) {
-    val isSoftTranslucent = LocalSettingIconStyle.current == SettingIconStyle.SOFT_TRANSLUCENT
-    val containerBg = if (isSoftTranslucent) baseColor.copy(alpha = 0.15f) else baseColor
-    val iconTint = if (isSoftTranslucent) baseColor else Color.White
+    val parts = remember(connectionText) {
+        connectionText.split('＋', '+').map { it.trim() }.filter { it.isNotEmpty() }
+    }
+    val containerBg = if (isDark) accentColor.copy(alpha = 0.10f) else accentColor.copy(alpha = 0.06f)
+    val borderColor = accentColor.copy(alpha = 0.22f)
 
-    Box(
-        modifier = modifier
-            .size(24.dp)
-            .background(containerBg, RoundedRectangle(6.dp)),
-        contentAlignment = Alignment.Center
+    Surface(
+        shape = RoundedRectangle(14.dp),
+        color = containerBg,
+        border = BorderStroke(0.8.dp, borderColor),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(16.dp) // 严格保持 2:3 黄金比例 (24 * 2/3 = 16dp)
-        )
+        FlowRow(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            parts.forEachIndexed { index, part ->
+                val isLast = index == parts.lastIndex
+                if (index > 0) {
+                    Text(
+                        text = "+",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    )
+                }
+                Surface(
+                    shape = RoundedRectangle(8.dp),
+                    color = if (isLast) accentColor.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surface,
+                    border = if (isLast) null else BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                ) {
+                    Text(
+                        text = part,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontWeight = if (isLast) FontWeight.SemiBold else FontWeight.Normal
+                        ),
+                        color = if (isLast) accentColor else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
     }
 }
 
-/**
- * 分组标题标准组件（遵循标题与卡片对齐规范）
- */
 @Composable
-private fun DetailSectionTitle(
-    text: String,
-    modifier: Modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+private fun EditorialNotesBox(
+    notes: String,
+    notesColor: Color,
+    isDark: Boolean
 ) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-    )
-}
+    val bgColor = if (isDark) notesColor.copy(alpha = 0.12f) else notesColor.copy(alpha = 0.06f)
 
-/**
- * 标签胶囊（双轨单源同色、单容器架构）
- */
-@Composable
-private fun DetailTag(
-    text: String,
-    tagColor: Color,
-    height: androidx.compose.ui.unit.Dp = 28.dp,
-    horizontalPadding: androidx.compose.ui.unit.Dp = 12.dp,
-    textStyle: androidx.compose.ui.text.TextStyle? = null
-) {
-    val isSoftTranslucent = LocalSettingIconStyle.current == SettingIconStyle.SOFT_TRANSLUCENT
-    val containerBg = if (isSoftTranslucent) tagColor.copy(alpha = 0.15f) else tagColor
-    val contentColor = if (isSoftTranslucent) tagColor else Color.White
-
-    Surface(
-        shape = Capsule(),
-        color = containerBg,
-        modifier = Modifier.height(height)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .background(bgColor, RoundedRectangle(12.dp))
     ) {
         Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier.padding(horizontal = horizontalPadding)
+            modifier = Modifier
+                .width(3.dp)
+                .fillMaxHeight()
+                .background(notesColor, RoundedRectangle(2.dp))
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Text(
-                text = text,
-                style = (textStyle ?: MaterialTheme.typography.labelMedium).copy(fontWeight = FontWeight.Bold),
-                color = contentColor
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = notesColor,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.lib_grammar_detail_section_notes),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = notesColor
+                )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            com.jian.nemo.core.ui.component.text.FuriganaText(
+                text = notes,
+                baseTextStyle = MaterialTheme.typography.bodySmall.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 20.sp
+                ),
+                baseTextColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                furiganaTextColor = notesColor.copy(alpha = 0.75f),
+                furiganaTextSize = 9.sp,
+                furiganaFontFamily = NotoSerifJP
             )
         }
     }
 }
 
-/**
- * Visual Pill for Connection Rules
- */
-@Composable
-private fun ConnectionPill(
-    text: String,
-    accentColor: Color
-) {
-    Surface(
-        shape = RoundedRectangle(8.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        border = BorderStroke(
-            0.5.dp,
-            accentColor.copy(alpha = 0.25f)
-        )
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Medium
-            ),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-        )
-    }
-}
-
-/**
- * Grammar Example Item
- */
 @Composable
 private fun GrammarExampleItem(
     sentence: String,
     translation: String,
+    source: String?,
     isDark: Boolean,
     playingAudioId: String?,
     onPlayAudio: (String, String?) -> Unit,
@@ -596,31 +619,54 @@ private fun GrammarExampleItem(
     accentColor: Color = MaterialTheme.colorScheme.primary
 ) {
     val exampleId = "grammar_${grammarId}_u${usageIndex}_e${exampleIndex}"
+    val formattedIndex = (exampleIndex + 1).toString().padStart(2, '0')
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.Top
     ) {
+        Text(
+            text = formattedIndex,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Light,
+                fontFamily = NotoSerifJP
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.padding(top = 2.dp)
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
         Column(modifier = Modifier.weight(1f)) {
             com.jian.nemo.core.ui.component.text.FuriganaText(
                 text = sentence,
                 baseTextStyle = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Normal,
+                    lineHeight = 26.sp,
                     fontFamily = NotoSerifJP
                 ),
                 baseTextColor = MaterialTheme.colorScheme.onBackground,
-                furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.8f) else accentColor.copy(alpha = 0.7f),
+                furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.85f) else accentColor.copy(alpha = 0.75f),
                 furiganaTextSize = 9.sp,
                 furiganaFontFamily = NotoSerifJP
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = translation,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (!source.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "— $source",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                )
+            }
         }
 
         Spacer(modifier = Modifier.width(8.dp))
@@ -628,29 +674,52 @@ private fun GrammarExampleItem(
         SpeakerButton(
             isPlaying = playingAudioId == exampleId,
             onClick = { onPlayAudio(sentence, exampleId) },
-            size = 44.dp,
+            size = 40.dp,
             tint = accentColor
         )
     }
 }
 
-/**
- * Reusable Premium Card
- */
+@androidx.compose.ui.tooling.preview.Preview(name = "语法详情-浅色", showBackground = true)
 @Composable
-private fun PremiumDetailCard(
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val containerColor = if (isDark) MaterialTheme.colorScheme.surfaceContainer else Color.White
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .softCardShadow(borderRadius = 20.dp, isDark = isDark),
-        shape = RoundedRectangle(20.dp),
-        color = containerColor,
-        content = { Column(content = content) }
-    )
+private fun GrammarDetailContentLightPreview() {
+    NemoTheme(darkTheme = false) {
+        GrammarDetailContent(
+            grammar = Grammar(
+                id = 10001,
+                rawId = "N1_001",
+                grammar = "～あっての",
+                grammarLevel = "N1",
+                usages = listOf(
+                    com.jian.nemo.core.domain.model.GrammarUsage(
+                        subtype = null,
+                        connection = "名A＋（が）あっての＋名B",
+                        explanation = "表示条件，“正因为有了A，才有B的存在”。",
+                        notes = "①前项和后项是不同的名词。强调前项的助词「が」可以省略。\n②意思与「～があるからこそ」相同，“正因为……才……”。",
+                        examples = listOf(
+                            com.jian.nemo.core.domain.model.GrammarExample(
+                                sentence = "山田監督は私の恩[おん]人[じん]です。今の私があるのも監督あってのことです。",
+                                translation = "山田教练是我的恩人。正是因为有教练的帮助，才有今天的我。",
+                                source = "2010年12月真题",
+                                isDialog = false
+                            ),
+                            com.jian.nemo.core.domain.model.GrammarExample(
+                                sentence = "つらい治療に耐え、病気を克[こく]服[ふく]することができたのは、家族の励ましがあってのことだ。",
+                                translation = "我之所以能够克服治疗的痛苦，战胜病魔，正是因为有家人的支持和鼓励。",
+                                source = "2007年真题",
+                                isDialog = false
+                            )
+                        )
+                    )
+                ),
+                repetitionCount = 4,
+                stability = 14.0f
+            ),
+            isDark = false,
+            playingAudioId = null,
+            onPlayAudio = { _, _ -> },
+            onBack = {},
+            onReportClick = {}
+        )
+    }
 }

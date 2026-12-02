@@ -3,6 +3,7 @@ package com.jian.nemo.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jian.nemo.core.domain.model.AppVersionInfo
+import com.jian.nemo.core.domain.model.LearningDisplaySettings
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -144,6 +145,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.appIconStyleFlow.collect { style ->
                 _uiState.update { it.copy(appIconStyle = style) }
+            }
+        }
+
+        viewModelScope.launch {
+            settingsRepository.learningDisplaySettingsFlow.collect { displaySettings ->
+                _uiState.update { it.copy(learningDisplaySettings = displaySettings) }
             }
         }
     }
@@ -311,6 +318,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.SetLearnAheadLimit -> setLearnAheadLimit(event.limit)
             is SettingsEvent.SetLeechThreshold -> setLeechThreshold(event.threshold)
             is SettingsEvent.SetLeechAction -> setLeechAction(event.action)
+            is SettingsEvent.UpdateLearningDisplaySettings -> updateLearningDisplaySettings(event.settings)
+            is SettingsEvent.ResetLearningDisplaySettings -> resetLearningDisplaySettings()
             is SettingsEvent.SaveAdvancedLearningSettings -> saveAdvancedLearningSettings(
                 event.learningSteps,
                 event.relearningSteps,
@@ -708,6 +717,22 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             val normalized = if (action == "bury_today") "bury_today" else "skip"
             settingsRepository.setLeechAction(normalized)
+        }
+    }
+
+    private fun updateLearningDisplaySettings(settings: LearningDisplaySettings) {
+        val sanitized = settings.sanitized()
+        _uiState.update { it.copy(learningDisplaySettings = sanitized) }
+        viewModelScope.launch {
+            settingsRepository.updateLearningDisplaySettings(sanitized)
+        }
+    }
+
+    private fun resetLearningDisplaySettings() {
+        val defaults = LearningDisplaySettings()
+        _uiState.update { it.copy(learningDisplaySettings = defaults) }
+        viewModelScope.launch {
+            settingsRepository.resetLearningDisplaySettings()
         }
     }
 

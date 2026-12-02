@@ -86,10 +86,12 @@ import com.jian.nemo.feature.learning.presentation.components.common.WaitingBack
 import com.jian.nemo.feature.learning.presentation.components.common.WaitingContent
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackground
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackgroundDark
+import com.jian.nemo.core.designsystem.theme.NemoSurfaceCard
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.feature.learning.presentation.components.dialogs.TypingPracticeDialog
-import com.jian.nemo.feature.learning.presentation.components.cards.SRSLearningCard
-import com.jian.nemo.feature.learning.presentation.components.cards.SRSGrammarCard
+import com.jian.nemo.feature.learning.presentation.components.cards.GrammarLearningView
+import com.jian.nemo.feature.learning.presentation.components.cards.WordLearningView
+import com.jian.nemo.feature.learning.presentation.components.common.LearningStatusBar
 import com.jian.nemo.feature.learning.presentation.components.guide.RatingGuideScreen
 import com.jian.nemo.feature.learning.presentation.components.srs.SRSActionArea
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -135,7 +137,18 @@ fun LearningScreen(
     }
 
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5
-    val backgroundColor = MaterialTheme.colorScheme.screenBackground
+    val isWaiting = uiState.status == LearningStatus.Waiting
+    val isFinished = uiState.status != LearningStatus.Loading &&
+            uiState.status != LearningStatus.Idle &&
+            !isWaiting &&
+            ((uiState.learningMode == LearningMode.Word && uiState.currentWord == null) ||
+             (uiState.learningMode == LearningMode.Grammar && uiState.currentGrammar == null))
+    val isPlainCanvas = !isWaiting && !isFinished
+    val backgroundColor = if (isPlainCanvas) {
+        if (isDarkTheme) NemoSurfaceBackgroundDark else NemoSurfaceCard
+    } else {
+        MaterialTheme.colorScheme.screenBackground
+    }
 
     // 状态
     var showRatingGuide by rememberSaveable { mutableStateOf(false) }
@@ -166,12 +179,6 @@ fun LearningScreen(
         label = "learningBlur"
     )
 
-    val isWaiting = uiState.status == LearningStatus.Waiting
-    val isFinished = uiState.status != LearningStatus.Loading &&
-            uiState.status != LearningStatus.Idle &&
-            !isWaiting &&
-            ((uiState.learningMode == LearningMode.Word && uiState.currentWord == null) ||
-             (uiState.learningMode == LearningMode.Grammar && uiState.currentGrammar == null))
     val remainingTaskCount = if (uiState.learningMode == LearningMode.Word)
         uiState.wordList.size
     else
@@ -209,30 +216,31 @@ fun LearningScreen(
                     .fillMaxSize()
                     .layerBackdrop(learningBackdrop)
             ) {
-                // 顶部纯净中性明度光晕（贯穿系统状态栏，无彩色偏色，提供纯净黑白明度梯度以激发水晶水滴折射）
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(statusBarTop + 88.dp)
-                        .alpha(if (isMenuExpanded) 0f else 1f)
-                        .background(
-                            Brush.verticalGradient(
-                                colors = if (isDarkTheme) {
-                                    listOf(
-                                        Color.White.copy(alpha = 0.08f),
-                                        Color.White.copy(alpha = 0.02f),
-                                        Color.White.copy(alpha = 0f)
-                                    )
-                                } else {
-                                    listOf(
-                                        Color.White.copy(alpha = 0.85f),
-                                        Color.White.copy(alpha = 0.40f),
-                                        Color.White.copy(alpha = 0f)
-                                    )
-                                }
+                if (!isPlainCanvas) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(statusBarTop + 88.dp)
+                            .alpha(if (isMenuExpanded) 0f else 1f)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = if (isDarkTheme) {
+                                        listOf(
+                                            Color.White.copy(alpha = 0.08f),
+                                            Color.White.copy(alpha = 0.02f),
+                                            Color.White.copy(alpha = 0f)
+                                        )
+                                    } else {
+                                        listOf(
+                                            Color.White.copy(alpha = 0.85f),
+                                            Color.White.copy(alpha = 0.40f),
+                                            Color.White.copy(alpha = 0f)
+                                        )
+                                    }
+                                )
                             )
-                        )
-                )
+                    )
+                }
 
                 // 当结算完成时，在最外层绘制贯穿系统状态栏的顶部主题色渐变光晕
                 if (isFinished) {
@@ -272,6 +280,9 @@ fun LearningScreen(
                 )
 
                 // 页面主体内容 (Z = 0，全屏向上贯穿至状态栏，使得可滚动卡片向上滑动时能够穿透进入顶栏背后)
+                val isPlainCardActive = isPlainCanvas &&
+                        ((uiState.learningMode == LearningMode.Word && uiState.currentWord != null) ||
+                         (uiState.learningMode == LearningMode.Grammar && uiState.currentGrammar != null))
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -280,7 +291,9 @@ fun LearningScreen(
                             else Modifier
                         )
                         .padding(bottom = navBarBottom)
-                        .padding(horizontal = 16.dp)
+                        .then(
+                            if (isPlainCardActive) Modifier else Modifier.padding(horizontal = 16.dp)
+                        )
                 ) {
                     when (uiState.status) {
                         LearningStatus.Loading, LearningStatus.Idle -> {
@@ -317,7 +330,7 @@ fun LearningScreen(
                                     showAnswerDelayHint = true
                                 },
                                 onBackClick = onNavigateBack,
-                                topContentPadding = statusBarTop + 72.dp + 24.dp
+                                topContentPadding = statusBarTop + 68.dp
                             )
                         }
                     }
@@ -665,78 +678,98 @@ fun WordLearningContent(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
         if (uiState.currentWord != null) {
-            val cardBackdrop = rememberLayerBackdrop()
-            Box(modifier = Modifier.weight(1f)) {
-                 // Card Content
-                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(cardBackdrop),
-                    contentAlignment = Alignment.TopCenter
-                 ) {
-                     // 单卡封闭模式：禁止左右手势翻页，仅由评分与撤销驱动卡片切换动效
-                     AnimatedContent(
-                        targetState = uiState.currentWord to uiState.sessionProcessedCount,
-                        transitionSpec = {
-                            val animSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
-                            val offsetSpec = tween<IntOffset>(durationMillis = 220, easing = FastOutSlowInEasing)
-                            if (uiState.slideDirection == SlideDirection.FORWARD) {
-                                (slideInHorizontally(animationSpec = offsetSpec) { width -> width } + fadeIn(animationSpec = animSpec)).togetherWith(
-                                    slideOutHorizontally(animationSpec = offsetSpec) { width -> -width } + fadeOut(animationSpec = animSpec))
-                            } else {
-                                (slideInHorizontally(animationSpec = offsetSpec) { width -> -width } + fadeIn(animationSpec = animSpec)).togetherWith(
-                                    slideOutHorizontally(animationSpec = offsetSpec) { width -> width } + fadeOut(animationSpec = animSpec))
-                            }.using(
-                                SizeTransform(clip = false)
-                            )
+            Box(modifier = Modifier.fillMaxSize()) {
+                AnimatedContent(
+                    targetState = uiState.currentWord to uiState.sessionProcessedCount,
+                    transitionSpec = {
+                        val animSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
+                        val offsetSpec = tween<IntOffset>(durationMillis = 220, easing = FastOutSlowInEasing)
+                        if (uiState.slideDirection == SlideDirection.FORWARD) {
+                            (slideInHorizontally(animationSpec = offsetSpec) { width -> width } + fadeIn(animationSpec = animSpec)).togetherWith(
+                                slideOutHorizontally(animationSpec = offsetSpec) { width -> -width } + fadeOut(animationSpec = animSpec))
+                        } else {
+                            (slideInHorizontally(animationSpec = offsetSpec) { width -> -width } + fadeIn(animationSpec = animSpec)).togetherWith(
+                                slideOutHorizontally(animationSpec = offsetSpec) { width -> width } + fadeOut(animationSpec = animSpec))
+                        }.using(
+                            SizeTransform(clip = false)
+                        )
+                    },
+                    label = "WordCardTransition"
+                ) { (targetWord, targetCount) ->
+                    var lastAnswerShown by remember(targetWord.id) { mutableStateOf(false) }
+                    if (targetCount == uiState.sessionProcessedCount) {
+                        lastAnswerShown = uiState.isAnswerShown
+                    }
+                    val isCardAnswerShown = if (targetCount == uiState.sessionProcessedCount) {
+                        uiState.isAnswerShown
+                    } else {
+                        if (uiState.slideDirection == SlideDirection.FORWARD) true else lastAnswerShown
+                    }
+                    WordLearningView(
+                        word = targetWord,
+                        isAnswerShown = isCardAnswerShown,
+                        cardBadge = LearningItem.WordItem(targetWord).cardBadge,
+                        topPadding = topContentPadding + 53.dp,
+                        bottomPadding = 104.dp,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
+                        onPracticeClick = {
+                            showTypingDialog = true
                         },
-                        label = "WordCardTransition"
-                     ) { (targetWord, targetCount) ->
-                         var lastAnswerShown by remember(targetWord.id) { mutableStateOf(false) }
-                         if (targetCount == uiState.sessionProcessedCount) {
-                             lastAnswerShown = uiState.isAnswerShown
-                         }
-                         val isCardAnswerShown = if (targetCount == uiState.sessionProcessedCount) {
-                             uiState.isAnswerShown
-                         } else {
-                             if (uiState.slideDirection == SlideDirection.FORWARD) true else lastAnswerShown
-                         }
-                         SRSLearningCard(
-                             word = targetWord,
-                             progress = if (uiState.dailyGoal > 0) uiState.completedToday.toFloat() / uiState.dailyGoal else 0f,
-                             queueNewCount = uiState.queueNewCount,
-                             queueLearningCount = uiState.queueLearningCount,
-                             queueReviewCount = uiState.queueReviewCount,
-                             queueRelearnCount = uiState.queueRelearnCount,
-                             isAnswerShown = isCardAnswerShown,
-                             cardBadge = LearningItem.WordItem(targetWord).cardBadge,
-                             modifier = Modifier.fillMaxSize(),
-                             onPracticeClick = {
-                                 showTypingDialog = true
-                             },
-                             onSpeakWord = { onEvent(LearningEvent.SpeakWord(targetWord.hiragana, targetWord.chinese, "word_${targetWord.id}")) },
-                             onSpeakExample = { japanese, chinese, id -> onEvent(LearningEvent.SpeakExample(japanese, chinese, id)) },
-                             playingAudioId = uiState.playingAudioId,
-                             isWhiteboardEnabled = uiState.isWhiteboardEnabled,
-                             autoRevealProgress = if (uiState.isAutoRevealAnswerEnabled && !isCardAnswerShown) autoRevealAnim.value else null,
-                             topPadding = topContentPadding
-                         )
-                     }
-                 }
+                        onSpeakWord = { onEvent(LearningEvent.SpeakWord(targetWord.hiragana, targetWord.chinese, "word_${targetWord.id}")) },
+                        onSpeakExample = { japanese, chinese, id -> onEvent(LearningEvent.SpeakExample(japanese, chinese, id)) },
+                        playingAudioId = uiState.playingAudioId,
+                        displaySettings = uiState.displaySettings
+                    )
+                }
 
-                 // SRS Action Area (Bottom)
-                 SRSActionArea(
-                     isAnswerShown = uiState.isAnswerShown,
-                     isShowAnswerDelayEnabled = uiState.isShowAnswerDelayEnabled,
-                     showAnswerAvailableAt = uiState.showAnswerAvailableAt,
-                     ratingIntervals = uiState.ratingIntervals,
-                     onShowAnswer = { onEvent(LearningEvent.ShowAnswer) },
-                     onShowAnswerBlocked = onShowAnswerBlocked,
-                     onRate = { quality -> onEvent(LearningEvent.RateWord(quality)) },
-                     modifier = Modifier.align(Alignment.BottomCenter)
-                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    backgroundColor.copy(alpha = 0.96f),
+                                    backgroundColor.copy(alpha = 0.90f),
+                                    backgroundColor.copy(alpha = 0.65f),
+                                    backgroundColor.copy(alpha = 0f)
+                                )
+                            )
+                        )
+                        .padding(top = topContentPadding, bottom = 10.dp)
+                ) {
+                    LearningStatusBar(
+                        learningMode = LearningMode.Word,
+                        progress = if (uiState.dailyGoal > 0) uiState.completedToday.toFloat() / uiState.dailyGoal else 0f,
+                        completedCount = uiState.completedToday,
+                        dailyGoal = uiState.dailyGoal,
+                        remainingCount = uiState.wordList.size,
+                        queueNewCount = uiState.queueNewCount,
+                        queueLearningCount = uiState.queueLearningCount,
+                        queueReviewCount = uiState.queueReviewCount,
+                        queueRelearnCount = uiState.queueRelearnCount,
+                        autoRevealProgress = if (uiState.isAutoRevealAnswerEnabled && !uiState.isAnswerShown) autoRevealAnim.value else null,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
+                }
+
+                SRSActionArea(
+                    isAnswerShown = uiState.isAnswerShown,
+                    isShowAnswerDelayEnabled = uiState.isShowAnswerDelayEnabled,
+                    showAnswerAvailableAt = uiState.showAnswerAvailableAt,
+                    ratingIntervals = uiState.ratingIntervals,
+                    onShowAnswer = { onEvent(LearningEvent.ShowAnswer) },
+                    onShowAnswerBlocked = onShowAnswerBlocked,
+                    onRate = { quality -> onEvent(LearningEvent.RateWord(quality)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp)
+                )
             }
         } else if (uiState.status != LearningStatus.Loading && uiState.status != LearningStatus.Idle) {
             val finishTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp + 16.dp
@@ -888,75 +921,94 @@ fun GrammarLearningContent(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
         if (uiState.currentGrammar != null) {
-            val cardBackdrop = rememberLayerBackdrop()
-            Box(modifier = Modifier.weight(1f)) {
-                 // Card Content
-                 Box(
+            Box(modifier = Modifier.fillMaxSize()) {
+                AnimatedContent(
+                    targetState = uiState.currentGrammar to uiState.sessionProcessedCount,
+                    transitionSpec = {
+                        val animSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
+                        val offsetSpec = tween<IntOffset>(durationMillis = 220, easing = FastOutSlowInEasing)
+                        if (uiState.slideDirection == SlideDirection.FORWARD) {
+                            (slideInHorizontally(animationSpec = offsetSpec) { width -> width } + fadeIn(animationSpec = animSpec)).togetherWith(
+                                slideOutHorizontally(animationSpec = offsetSpec) { width -> -width } + fadeOut(animationSpec = animSpec))
+                        } else {
+                            (slideInHorizontally(animationSpec = offsetSpec) { width -> -width } + fadeIn(animationSpec = animSpec)).togetherWith(
+                                slideOutHorizontally(animationSpec = offsetSpec) { width -> width } + fadeOut(animationSpec = animSpec))
+                        }.using(
+                            SizeTransform(clip = false)
+                        )
+                    },
+                    label = "GrammarCardTransition"
+                ) { (targetGrammar, targetCount) ->
+                    var lastAnswerShown by remember(targetGrammar.id) { mutableStateOf(false) }
+                    if (targetCount == uiState.sessionProcessedCount) {
+                        lastAnswerShown = uiState.isAnswerShown
+                    }
+                    val isCardAnswerShown = if (targetCount == uiState.sessionProcessedCount) {
+                        uiState.isAnswerShown
+                    } else {
+                        if (uiState.slideDirection == SlideDirection.FORWARD) true else lastAnswerShown
+                    }
+                    GrammarLearningView(
+                        grammar = targetGrammar,
+                        isAnswerShown = isCardAnswerShown,
+                        cardBadge = LearningItem.GrammarItem(targetGrammar).cardBadge,
+                        topPadding = topContentPadding + 53.dp,
+                        bottomPadding = 104.dp,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 24.dp),
+                        onSpeakExample = { japanese, chinese, id -> onEvent(LearningEvent.SpeakExample(japanese, chinese, id)) },
+                        playingAudioId = uiState.playingAudioId,
+                        displaySettings = uiState.displaySettings
+                    )
+                }
+
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(cardBackdrop),
-                    contentAlignment = Alignment.TopCenter
-                 ) {
-                     // 单卡封闭模式：禁止左右手势翻页，仅由评分与撤销驱动卡片切换动效
-                     AnimatedContent(
-                        targetState = uiState.currentGrammar to uiState.sessionProcessedCount,
-                        transitionSpec = {
-                            val animSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
-                            val offsetSpec = tween<IntOffset>(durationMillis = 220, easing = FastOutSlowInEasing)
-                            if (uiState.slideDirection == SlideDirection.FORWARD) {
-                                (slideInHorizontally(animationSpec = offsetSpec) { width -> width } + fadeIn(animationSpec = animSpec)).togetherWith(
-                                    slideOutHorizontally(animationSpec = offsetSpec) { width -> -width } + fadeOut(animationSpec = animSpec))
-                            } else {
-                                (slideInHorizontally(animationSpec = offsetSpec) { width -> -width } + fadeIn(animationSpec = animSpec)).togetherWith(
-                                    slideOutHorizontally(animationSpec = offsetSpec) { width -> width } + fadeOut(animationSpec = animSpec))
-                            }.using(
-                                SizeTransform(clip = false)
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    backgroundColor.copy(alpha = 0.96f),
+                                    backgroundColor.copy(alpha = 0.90f),
+                                    backgroundColor.copy(alpha = 0.65f),
+                                    backgroundColor.copy(alpha = 0f)
+                                )
                             )
-                        },
-                        label = "GrammarCardTransition"
-                     ) { (targetGrammar, targetCount) ->
-                         var lastAnswerShown by remember(targetGrammar.id) { mutableStateOf(false) }
-                         if (targetCount == uiState.sessionProcessedCount) {
-                             lastAnswerShown = uiState.isAnswerShown
-                         }
-                         val isCardAnswerShown = if (targetCount == uiState.sessionProcessedCount) {
-                             uiState.isAnswerShown
-                         } else {
-                             if (uiState.slideDirection == SlideDirection.FORWARD) true else lastAnswerShown
-                         }
-                         SRSGrammarCard(
-                             grammar = targetGrammar,
-                             progress = if (uiState.dailyGoal > 0) uiState.completedToday.toFloat() / uiState.dailyGoal else 0f,
-                             queueNewCount = uiState.queueNewCount,
-                             queueLearningCount = uiState.queueLearningCount,
-                             queueReviewCount = uiState.queueReviewCount,
-                             queueRelearnCount = uiState.queueRelearnCount,
-                             isAnswerShown = isCardAnswerShown,
-                             cardBadge = LearningItem.GrammarItem(targetGrammar).cardBadge,
-                             modifier = Modifier.fillMaxSize(),
-                             onSpeakExample = { japanese, chinese, id -> onEvent(LearningEvent.SpeakExample(japanese, chinese, id)) },
-                             playingAudioId = uiState.playingAudioId,
-                             isWhiteboardEnabled = uiState.isWhiteboardEnabled,
-                             autoRevealProgress = if (uiState.isGrammarAutoRevealAnswerEnabled && !isCardAnswerShown) autoRevealAnim.value else null,
-                             topPadding = topContentPadding
-                         )
-                     }
-                 }
+                        )
+                        .padding(top = topContentPadding, bottom = 10.dp)
+                ) {
+                    LearningStatusBar(
+                        learningMode = LearningMode.Grammar,
+                        progress = if (uiState.dailyGoal > 0) uiState.completedToday.toFloat() / uiState.dailyGoal else 0f,
+                        completedCount = uiState.completedToday,
+                        dailyGoal = uiState.dailyGoal,
+                        remainingCount = uiState.grammarList.size,
+                        queueNewCount = uiState.queueNewCount,
+                        queueLearningCount = uiState.queueLearningCount,
+                        queueReviewCount = uiState.queueReviewCount,
+                        queueRelearnCount = uiState.queueRelearnCount,
+                        autoRevealProgress = if (uiState.isGrammarAutoRevealAnswerEnabled && !uiState.isAnswerShown) autoRevealAnim.value else null,
+                        modifier = Modifier.padding(horizontal = 24.dp)
+                    )
+                }
 
-
-                  // SRS Action Area (Bottom)
-                  SRSActionArea(
-                      isAnswerShown = uiState.isAnswerShown,
-                      isShowAnswerDelayEnabled = uiState.isShowAnswerDelayEnabled,
-                      showAnswerAvailableAt = uiState.showAnswerAvailableAt,
-                      ratingIntervals = uiState.ratingIntervals,
-                      onShowAnswer = { onEvent(LearningEvent.ShowAnswer) },
-                      onShowAnswerBlocked = onShowAnswerBlocked,
-                      onRate = { quality -> onEvent(LearningEvent.RateGrammar(quality)) },
-                      modifier = Modifier.align(Alignment.BottomCenter)
-                  )
+                SRSActionArea(
+                    isAnswerShown = uiState.isAnswerShown,
+                    isShowAnswerDelayEnabled = uiState.isShowAnswerDelayEnabled,
+                    showAnswerAvailableAt = uiState.showAnswerAvailableAt,
+                    ratingIntervals = uiState.ratingIntervals,
+                    onShowAnswer = { onEvent(LearningEvent.ShowAnswer) },
+                    onShowAnswerBlocked = onShowAnswerBlocked,
+                    onRate = { quality -> onEvent(LearningEvent.RateGrammar(quality)) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.BottomCenter)
+                        .padding(horizontal = 16.dp)
+                )
             }
         } else if (uiState.status != LearningStatus.Loading && uiState.status != LearningStatus.Idle) {
             val finishTopPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 60.dp + 16.dp

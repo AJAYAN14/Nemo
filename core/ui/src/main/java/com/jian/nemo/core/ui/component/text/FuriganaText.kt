@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,8 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -44,16 +47,20 @@ fun FuriganaText(
 ) {
     // 1. 解析
     val segments = remember(text) { parseFuriganaText(text) }
-    val jaLocaleList = remember { androidx.compose.ui.text.intl.LocaleList("ja") }
+    val jaLocaleList = remember { LocaleList("ja") }
     val jaBaseTextStyle = remember(baseTextStyle, jaLocaleList) {
-        baseTextStyle.copy(localeList = jaLocaleList)
+        baseTextStyle.copy(
+            localeList = jaLocaleList,
+            lineHeight = TextUnit.Unspecified,
+            platformStyle = PlatformTextStyle(includeFontPadding = false)
+        )
     }
 
     // 2. 布局
     FlowRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.Start,
-        verticalArrangement = Arrangement.Bottom, // 底部对齐确保基线一致
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.Bottom),
         maxItemsInEachRow = Int.MAX_VALUE
     ) {
         segments.forEach { segment ->
@@ -158,14 +165,18 @@ private fun RubyUnit(
                 text = furigana,
                 style = TextStyle(
                     fontSize = furiganaTextSize,
+                    lineHeight = furiganaTextSize,
                     fontFamily = furiganaFontFamily,
                     color = furiganaTextColor,
                     textAlign = TextAlign.Center,
-                    localeList = androidx.compose.ui.text.intl.LocaleList("ja")
+                    localeList = LocaleList("ja"),
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
                 ),
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.wrapContentWidth(unbounded = true)
+                modifier = Modifier
+                    .wrapContentWidth(unbounded = true)
+                    .offset(y = 3.dp)
             )
         }
         // 汉字 - 居中对齐

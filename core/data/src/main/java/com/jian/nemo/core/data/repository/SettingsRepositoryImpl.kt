@@ -14,7 +14,13 @@ import com.jian.nemo.core.domain.repository.AppIconStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import com.jian.nemo.core.domain.model.AppSettings
+import com.jian.nemo.core.domain.model.LearningBodyWeight
+import com.jian.nemo.core.domain.model.LearningDisplaySettings
+import com.jian.nemo.core.domain.model.LearningFontWeightOption
+import com.jian.nemo.core.domain.model.LearningJapaneseFontStyle
+import com.jian.nemo.core.domain.model.LearningLetterSpacing
 import com.jian.nemo.core.domain.model.TestPreferences
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import android.util.Log
 import javax.inject.Inject
@@ -2083,6 +2089,95 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences[PreferencesKeys.APP_ICON_STYLE] = style.name
             preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
+    }
+
+    override val learningDisplaySettingsFlow: Flow<LearningDisplaySettings> = dataStore.data
+        .map { preferences ->
+            LearningDisplaySettings(
+                globalFontScale = preferences[PreferencesKeys.LEARNING_FONT_GLOBAL_SCALE]
+                    ?: LearningDisplaySettings.DEFAULT_SCALE,
+                wordTitleScale = preferences[PreferencesKeys.LEARNING_FONT_TITLE_SCALE]
+                    ?: LearningDisplaySettings.DEFAULT_SCALE,
+                readingScale = preferences[PreferencesKeys.LEARNING_FONT_READING_SCALE]
+                    ?: LearningDisplaySettings.DEFAULT_SCALE,
+                meaningScale = preferences[PreferencesKeys.LEARNING_FONT_MEANING_SCALE]
+                    ?: LearningDisplaySettings.DEFAULT_SCALE,
+                exampleScale = preferences[PreferencesKeys.LEARNING_FONT_EXAMPLE_SCALE]
+                    ?: LearningDisplaySettings.DEFAULT_SCALE,
+                furiganaScale = preferences[PreferencesKeys.LEARNING_FONT_FURIGANA_SCALE]
+                    ?: LearningDisplaySettings.DEFAULT_SCALE,
+                lineSpacingScale = preferences[PreferencesKeys.LEARNING_LINE_SPACING_SCALE]
+                    ?: LearningDisplaySettings.DEFAULT_SCALE,
+                titleWeight = parseEnumOrDefault(
+                    preferences[PreferencesKeys.LEARNING_TITLE_WEIGHT],
+                    LearningFontWeightOption.BOLD
+                ),
+                readingWeight = parseEnumOrDefault(
+                    preferences[PreferencesKeys.LEARNING_READING_WEIGHT],
+                    LearningFontWeightOption.MEDIUM
+                ),
+                meaningWeight = parseEnumOrDefault(
+                    preferences[PreferencesKeys.LEARNING_MEANING_WEIGHT],
+                    LearningBodyWeight.STANDARD
+                ),
+                exampleWeight = parseEnumOrDefault(
+                    preferences[PreferencesKeys.LEARNING_EXAMPLE_WEIGHT],
+                    LearningFontWeightOption.REGULAR
+                ),
+                japaneseFontStyle = parseEnumOrDefault(
+                    preferences[PreferencesKeys.LEARNING_JAPANESE_FONT_STYLE],
+                    LearningJapaneseFontStyle.SERIF
+                ),
+                letterSpacing = parseEnumOrDefault(
+                    preferences[PreferencesKeys.LEARNING_LETTER_SPACING],
+                    LearningLetterSpacing.STANDARD
+                )
+            ).sanitized()
+        }
+        .distinctUntilChanged()
+
+    override suspend fun updateLearningDisplaySettings(settings: LearningDisplaySettings) {
+        val sanitized = settings.sanitized()
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.LEARNING_FONT_GLOBAL_SCALE] = sanitized.globalFontScale
+            preferences[PreferencesKeys.LEARNING_FONT_TITLE_SCALE] = sanitized.wordTitleScale
+            preferences[PreferencesKeys.LEARNING_FONT_READING_SCALE] = sanitized.readingScale
+            preferences[PreferencesKeys.LEARNING_FONT_MEANING_SCALE] = sanitized.meaningScale
+            preferences[PreferencesKeys.LEARNING_FONT_EXAMPLE_SCALE] = sanitized.exampleScale
+            preferences[PreferencesKeys.LEARNING_FONT_FURIGANA_SCALE] = sanitized.furiganaScale
+            preferences[PreferencesKeys.LEARNING_LINE_SPACING_SCALE] = sanitized.lineSpacingScale
+            preferences[PreferencesKeys.LEARNING_TITLE_WEIGHT] = sanitized.titleWeight.name
+            preferences[PreferencesKeys.LEARNING_READING_WEIGHT] = sanitized.readingWeight.name
+            preferences[PreferencesKeys.LEARNING_MEANING_WEIGHT] = sanitized.meaningWeight.name
+            preferences[PreferencesKeys.LEARNING_EXAMPLE_WEIGHT] = sanitized.exampleWeight.name
+            preferences[PreferencesKeys.LEARNING_JAPANESE_FONT_STYLE] = sanitized.japaneseFontStyle.name
+            preferences[PreferencesKeys.LEARNING_LETTER_SPACING] = sanitized.letterSpacing.name
+            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+        }
+    }
+
+    override suspend fun resetLearningDisplaySettings() {
+        dataStore.edit { preferences ->
+            preferences.remove(PreferencesKeys.LEARNING_FONT_GLOBAL_SCALE)
+            preferences.remove(PreferencesKeys.LEARNING_FONT_TITLE_SCALE)
+            preferences.remove(PreferencesKeys.LEARNING_FONT_READING_SCALE)
+            preferences.remove(PreferencesKeys.LEARNING_FONT_MEANING_SCALE)
+            preferences.remove(PreferencesKeys.LEARNING_FONT_EXAMPLE_SCALE)
+            preferences.remove(PreferencesKeys.LEARNING_FONT_FURIGANA_SCALE)
+            preferences.remove(PreferencesKeys.LEARNING_LINE_SPACING_SCALE)
+            preferences.remove(PreferencesKeys.LEARNING_TITLE_WEIGHT)
+            preferences.remove(PreferencesKeys.LEARNING_READING_WEIGHT)
+            preferences.remove(PreferencesKeys.LEARNING_MEANING_WEIGHT)
+            preferences.remove(PreferencesKeys.LEARNING_EXAMPLE_WEIGHT)
+            preferences.remove(PreferencesKeys.LEARNING_JAPANESE_FONT_STYLE)
+            preferences.remove(PreferencesKeys.LEARNING_LETTER_SPACING)
+            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+        }
+    }
+
+    private inline fun <reified T : Enum<T>> parseEnumOrDefault(raw: String?, default: T): T {
+        if (raw.isNullOrBlank()) return default
+        return runCatching { enumValueOf<T>(raw) }.getOrDefault(default)
     }
 
     companion object {

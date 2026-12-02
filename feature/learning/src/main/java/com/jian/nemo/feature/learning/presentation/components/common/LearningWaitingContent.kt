@@ -1,19 +1,8 @@
 package com.jian.nemo.feature.learning.presentation.components.common
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -29,19 +18,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import com.jian.nemo.core.designsystem.shape.Capsule
-import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.ui.tooling.preview.Preview
-import com.jian.nemo.core.designsystem.theme.NemoTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -62,25 +45,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.lerp
-import com.jian.nemo.core.designsystem.theme.SystemColors
-
+import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import com.jian.nemo.core.designsystem.theme.LearningPalette
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.InteractiveHighlight
-
-import com.jian.nemo.core.domain.model.LearningMode
-import com.jian.nemo.feature.learning.presentation.components.dialogs.LearningOverviewDialog
-import com.jian.nemo.feature.learning.presentation.components.dialogs.QueueExplanationDialog
-import com.kyant.backdrop.Backdrop
+import com.jian.nemo.feature.learning.R
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -92,164 +69,9 @@ import com.kyant.backdrop.highlight.Highlight
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import com.jian.nemo.core.ui.component.common.CommonHeader
-import com.jian.nemo.core.designsystem.theme.LearningPalette
-import com.jian.nemo.feature.learning.R
 import kotlin.math.sin
 import kotlin.math.tanh
 import kotlinx.coroutines.delay
-
-// 学习界面头部组件 (SRS 样式)
-// 学习界面头部组件 - 遵循 Material Design 3 TopAppBar 规范
-@Composable
-fun LearnHeader(
-    learningMode: LearningMode,
-    completedCount: Int,
-    dailyGoal: Int,
-    totalCount: Int,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-    canUndo: Boolean = false,
-    onUndo: (() -> Unit)? = null,
-    queueNewCount: Int = 0,
-    queueLearningCount: Int = 0,
-    queueReviewCount: Int = 0,
-    queueRelearnCount: Int = 0,
-    backdrop: Backdrop? = null,
-    menu: @Composable (() -> Unit)? = null
-) {
-    val haptic = LocalHapticFeedback.current
-    var showTodayOverviewDialog by remember { mutableStateOf(false) }
-
-    val remainingCount = totalCount
-    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val contentColor = MaterialTheme.colorScheme.onSurface
-    val headerTitle = if (learningMode == LearningMode.Word) {
-        stringResource(R.string.learn_common_title_word_learning)
-    } else {
-        stringResource(R.string.learn_common_title_grammar_learning)
-    }
-
-    val capsuleSurfaceColor = if (isDarkTheme) {
-        Color.White.copy(alpha = 0.08f)
-    } else {
-        Color.White.copy(alpha = 0.15f)
-    }
-
-    Box(modifier = modifier.fillMaxWidth()) {
-        CommonHeader(
-            title = headerTitle,
-            onBack = onClose,
-            backgroundColor = Color.Transparent,
-            backdrop = backdrop,
-            backButtonSize = 48.dp,
-            chromaticAberration = false,
-            actions = {
-                // 撤销上一次评分按钮 (常驻展示，通过可用/禁用状态与透明度平滑过渡，杜绝直角阴影与位移抖动)
-                if (onUndo != null) {
-                    val isUndoEnabled = canUndo
-                    val undoAlpha by animateFloatAsState(
-                        targetValue = if (isUndoEnabled) 1f else 0.35f,
-                        label = "UndoAlpha"
-                    )
-                    FrostedLiquidGlassButton(
-                        onClick = {
-                            if (isUndoEnabled) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onUndo.invoke()
-                            }
-                        },
-                        shape = CircleShape,
-                        backdrop = backdrop,
-                        hasLens = true,
-                        chromaticAberration = false,
-                        contentPadding = PaddingValues(0.dp),
-                        isInteractive = isUndoEnabled,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_undo_wght700),
-                            contentDescription = stringResource(R.string.learn_common_desc_undo),
-                            tint = contentColor.copy(alpha = undoAlpha),
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                }
-
-                // 【硬约束】剩余数量 (Remaining Count)
-                if (remainingCount > 0) {
-                    FrostedLiquidGlassButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            showTodayOverviewDialog = true
-                        },
-                        shape = Capsule(),
-                        border = null,
-                        surfaceColor = capsuleSurfaceColor,
-                        backdrop = backdrop,
-                        hasLens = true,
-                        chromaticAberration = false,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                        isInteractive = true,
-                        modifier = Modifier.height(48.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.learn_common_label_remaining_prefix).trim(),
-                                fontSize = 13.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = contentColor.copy(alpha = 0.65f),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = "$remainingCount",
-                                fontSize = 18.5.sp,
-                                fontWeight = FontWeight.Black,
-                                color = contentColor.copy(alpha = 0.95f),
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-
-                // More Menu Slot
-                menu?.invoke()
-            }
-        )
-
-        // 今日学习概览面板弹窗
-        if (showTodayOverviewDialog) {
-            LearningOverviewDialog(
-                onDismissRequest = { showTodayOverviewDialog = false },
-                learningMode = learningMode,
-                completedCount = completedCount,
-                dailyGoal = dailyGoal,
-                remainingCount = remainingCount,
-                queueNewCount = queueNewCount,
-                queueLearningCount = queueLearningCount,
-                queueReviewCount = queueReviewCount,
-                queueRelearnCount = queueRelearnCount,
-                isDarkTheme = isDarkTheme,
-
-            )
-        }
-    }
-}
-
-
-
-// ==========================================
-// 现代化短时记忆冷却仓组件 (Learn Ahead Limit Waiting Chamber)
-// 采用与登录界面完全一致的 WebGL 2 原生粒子流体背景 + 精美 Compose 交互层
-// ==========================================
 
 /**
  * 等待界面的全屏流光粒子特效背景层
@@ -279,7 +101,6 @@ fun WaitingBackground(
             onControllerReady = onControllerReady
         )
 
-        // 原生 Compose 多色流光底衬：为透镜和色散着色器注入丰富的高饱和度与高对比度折射采样源
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -295,7 +116,6 @@ fun WaitingBackground(
                 )
         )
 
-        // 纵深光影渐变遮罩层（增强文字与圆环在 WebGL 粒子之上的清晰度与呼吸层次）
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -348,18 +168,17 @@ fun WaitingContent(
     }
     var remainingSeconds by remember(until) { mutableStateOf(initialRemainingSeconds) }
 
-    // 倒计时循环
-    androidx.compose.runtime.LaunchedEffect(until) {
+    LaunchedEffect(until) {
         while (true) {
             val now = System.currentTimeMillis()
             val diff = (until - now) / 1000
             if (diff <= 0) {
                 remainingSeconds = 0L
-                onContinue() // 时间到，自动恢复并继续学习
+                onContinue()
                 break
             }
             remainingSeconds = diff
-            kotlinx.coroutines.delay(1000L)
+            delay(1000L)
         }
     }
 
@@ -373,7 +192,6 @@ fun WaitingContent(
     }
     val timeFontSize = if (hours > 0) 36.sp else 52.sp
 
-    // 快进矢量图标 (Learn Ahead)
     val learnAheadIcon = remember {
         ImageVector.Builder(
             name = "LearnAheadIcon",
@@ -383,8 +201,8 @@ fun WaitingContent(
             viewportHeight = 24f
         ).apply {
             path(
-                fill = androidx.compose.ui.graphics.SolidColor(Color.White),
-                stroke = androidx.compose.ui.graphics.SolidColor(Color.White),
+                fill = SolidColor(Color.White),
+                stroke = SolidColor(Color.White),
                 strokeLineWidth = 1.5f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round
@@ -396,7 +214,7 @@ fun WaitingContent(
             }
             path(
                 fill = null,
-                stroke = androidx.compose.ui.graphics.SolidColor(Color.White),
+                stroke = SolidColor(Color.White),
                 strokeLineWidth = 2.4f,
                 strokeLineCap = StrokeCap.Round
             ) {
@@ -406,7 +224,6 @@ fun WaitingContent(
         }.build()
     }
 
-    // 咖啡休息矢量图标 (Take Rest)
     val coffeeRestIcon = remember(isDark) {
         val strokeColor = if (isDark) LearningPalette.Slate300 else LearningPalette.Slate600
         ImageVector.Builder(
@@ -418,7 +235,7 @@ fun WaitingContent(
         ).apply {
             path(
                 fill = null,
-                stroke = androidx.compose.ui.graphics.SolidColor(strokeColor),
+                stroke = SolidColor(strokeColor),
                 strokeLineWidth = 2f,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round
@@ -448,7 +265,6 @@ fun WaitingContent(
     Box(
         modifier = modifier.fillMaxSize()
     ) {
-        // 1. 底层：原生 WebGL 2 PixelBlast 粒子流光波纹背景引擎 + 光影渐变遮罩层（挂载为物理透镜采样源）
         if (showBackground) {
             WaitingBackground(
                 backdrop = chamberBackdrop,
@@ -459,7 +275,6 @@ fun WaitingContent(
             )
         }
 
-        // 2. 业务前景交互层
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -467,7 +282,6 @@ fun WaitingContent(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // 2. 中央核心冷却仓视觉（纯圆形 + 真实物理凸透镜折射 + 原位弹性拉扯形变高光）
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -500,7 +314,6 @@ fun WaitingContent(
                                 val maxOffset = size.minDimension
                                 val initialDerivative = 0.05f
                                 val offset = interactiveHighlight.offset
-                                // 限制在原位不被移走
                                 translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
                                 translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
 
@@ -529,7 +342,6 @@ fun WaitingContent(
                         .then(interactiveHighlight.gestureModifier),
                     contentAlignment = Alignment.Center
                 ) {
-                    // 圆环内部文案（已取消外围进度弧线条）
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
@@ -567,18 +379,16 @@ fun WaitingContent(
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Normal,
                     lineHeight = 19.sp,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    textAlign = TextAlign.Center,
                     color = if (isDark) LearningPalette.CooldownMutedDark else LearningPalette.AiMutedText,
                     modifier = Modifier.padding(horizontal = 16.dp)
                 )
             }
 
-            // 3.3 底部卡片与决策按钮区
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                // 本轮学习战报卡片 (Audit Card) - 真实数据驱动
                 val displayCompleted = completedCount
                 val displayQueue = queueCount
 
@@ -597,7 +407,6 @@ fun WaitingContent(
                         modifier = Modifier.padding(13.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        // 头部：时钟图标 + 战报标题 + 冷却胶囊
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -636,12 +445,10 @@ fun WaitingContent(
                             }
                         }
 
-                        // 数据网格
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // 左项：本轮已学
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -675,7 +482,6 @@ fun WaitingContent(
                                 }
                             }
 
-                            // 右项：待巩固卡片
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -712,7 +518,6 @@ fun WaitingContent(
                     }
                 }
 
-                // 决策按钮 1：提前复习 - 实验室同款彩色液态玻璃按钮（无描边，高度54dp，圆角16dp，对齐登录界面按钮尺寸）
                 ColoredLiquidGlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -746,7 +551,6 @@ fun WaitingContent(
                     )
                 }
 
-                // 决策按钮 2：稍后复习，去休息片刻 - 实验室同款带底色磨砂液态玻璃按钮（无描边，高度54dp，圆角16dp，对齐登录界面按钮尺寸）
                 if (onRest != null) {
                     FrostedLiquidGlassButton(
                         onClick = {
@@ -781,54 +585,6 @@ fun WaitingContent(
                     }
                 }
             }
-        }
-    }
-}
-
-// ==========================================
-// Jetpack Compose Previews
-// ==========================================
-
-@Preview(name = "LearnHeader - 浅色模式", showBackground = true, backgroundColor = 0xFFF7F8FA)
-@Composable
-private fun LearnHeaderLightPreview() {
-    NemoTheme(darkTheme = false) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            LearnHeader(
-                learningMode = LearningMode.Word,
-                completedCount = 5,
-                dailyGoal = 20,
-                totalCount = 15,
-                onClose = {},
-                canUndo = true,
-                onUndo = {}
-            )
-        }
-    }
-}
-
-@Preview(name = "LearnHeader - 深色模式", showBackground = true, backgroundColor = 0xFF121212)
-@Composable
-private fun LearnHeaderDarkPreview() {
-    NemoTheme(darkTheme = true) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp)
-        ) {
-            LearnHeader(
-                learningMode = LearningMode.Word,
-                completedCount = 5,
-                dailyGoal = 20,
-                totalCount = 15,
-                onClose = {},
-                canUndo = true,
-                onUndo = {}
-            )
         }
     }
 }

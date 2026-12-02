@@ -138,11 +138,10 @@ internal class GlassRenderer(
         val base = trigger.blur + (MorphBlur - trigger.blur) * clearing
         val blurRadius = max(base + (config.blur - base) * t * t * t, .01f) * density
 
-        val shadowRadius = (4f + 20f * t) * density
+        val shadowRadius = 24f * density
         val shadowGuard = shadowRadius * 2f + 9f * density + state.smoothing
-        val shadowTop = union.top
-        shadowRect.set(union.left - shadowGuard, shadowTop, union.right + shadowGuard, union.bottom + shadowGuard)
-        shadow.setFloatUniform("shadowParams", shadowRadius, .04f + .56f * t, 8f * density, .3f)
+        shadowRect.set(union.left - shadowGuard, union.top - shadowGuard, union.right + shadowGuard, union.bottom + shadowGuard)
+        shadow.setFloatUniform("shadowParams", shadowRadius, 0.3333f + 0.2667f * t, (4f + 4f * t) * density, .3f)
         shadow.setFloatUniform("surfaceOpacity", state.surfaceOpacity)
         canvas.drawRect(shadowRect, shadowPaint)
 
@@ -193,8 +192,9 @@ internal class GlassRenderer(
         material.setFloatUniform("outerAmount", -outerAmount * refraction)
         material.setFloatUniform("keyThreshold", if (state.dark) .2588f else -.2756f)
         material.setFloatUniform("highlightAlpha", 1f)
-        material.setFloatUniform("rimAlpha", ((if (state.dark) RimAlphaDark else RimAlphaLight) * mix(trigger.rim, config.rim)).coerceIn(0f, 1f))
+        material.setFloatUniform("rimAlpha", (((if (state.dark) RimAlphaDark else RimAlphaLight) * mix(trigger.rim, config.rim)) * t).coerceIn(0f, 1f))
         material.setFloatUniform("surfaceOpacity", state.surfaceOpacity)
+        material.setFloatUniform("materialProgress", t)
         material.setFloatUniform("press", state.pressX, state.pressY, state.pressRadius, state.poolGain)
         material.setFloatUniform("pressLift", state.pressLift)
         material.setFloatUniform("rimLift", state.rimLift)

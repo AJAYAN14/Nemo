@@ -49,14 +49,10 @@ import com.jian.nemo.core.designsystem.theme.*
 import com.jian.nemo.core.ui.component.AvatarImage
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.liquid.LiquidToggle
+import com.jian.nemo.core.ui.component.common.NemoNativeLiquidCapsuleMenuTrigger
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
-import com.jian.nemo.core.ui.component.popup.NemoPopupMenu
-import com.jian.nemo.core.ui.component.popup.NemoPopupMenuState
-import com.jian.nemo.core.ui.component.popup.NemoPopupMenuItem
-import com.jian.nemo.core.ui.component.popup.NemoSelectivePopupMenuItem
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
+import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
 import com.jian.nemo.feature.settings.components.*
 import java.text.SimpleDateFormat
 import java.util.*
@@ -65,6 +61,7 @@ private enum class SettingsDetailDestination {
     ACCOUNT,
     CLOUD_BACKUP_HISTORY,
     THEME,
+    LEARNING_DISPLAY,
     ADVANCED_LEARNING,
     AI_SETTINGS,
     TTS_SETTINGS,
@@ -84,6 +81,7 @@ private enum class SettingsDetailDestination {
 fun SettingsScreen(
     onNavigateToLogin: () -> Unit,
     onNavigateToTtsSettings: () -> Unit,
+    onNavigateToLearningDisplay: () -> Unit = {},
     onNavigateToAdvancedLearning: () -> Unit,
     onNavigateToThemeSettings: () -> Unit,
     onNavigateToAiSettings: () -> Unit,
@@ -115,59 +113,6 @@ fun SettingsScreen(
     var snackbarVisible by remember { mutableStateOf(false) }
     var snackbarMessage by remember { mutableStateOf("") }
     var snackbarType by remember { mutableStateOf(NemoSnackbarType.INFO) }
-
-    // 物理折射与气泡悬浮菜单
-    val backdrop = rememberLayerBackdrop()
-    var popupMenuState by remember { mutableStateOf(NemoPopupMenuState()) }
-    var activeMenuType by remember { mutableStateOf("") }
-
-    val currentMenuItems: List<NemoPopupMenuItem> = when (activeMenuType) {
-        "dailyGoal" -> {
-            listOf(5, 10, 20, 30, 50).map { goal ->
-                NemoSelectivePopupMenuItem(
-                    text = stringResource(R.string.settings_components_format_word_goal, goal),
-                    isSelected = { uiState.dailyGoal == goal },
-                    dismissOnClick = true,
-                    onClick = {
-                        viewModel.onEvent(SettingsEvent.SetDailyGoal(goal))
-                    }
-                )
-            }
-        }
-        "grammarGoal" -> {
-            listOf(5, 10, 15, 20, 25).map { goal ->
-                NemoSelectivePopupMenuItem(
-                    text = stringResource(R.string.settings_components_format_grammar_goal, goal),
-                    isSelected = { uiState.grammarDailyGoal == goal },
-                    dismissOnClick = true,
-                    onClick = {
-                        viewModel.onEvent(SettingsEvent.SetGrammarDailyGoal(goal))
-                    }
-                )
-            }
-        }
-        "resetHour" -> {
-            listOf(0, 2, 4, 5, 6).map { hour ->
-                val label = when (hour) {
-                    0 -> stringResource(R.string.settings_components_reset_hour_midnight)
-                    2 -> stringResource(R.string.settings_components_reset_hour_2am)
-                    4 -> stringResource(R.string.settings_components_reset_hour_4am_recommended)
-                    5 -> stringResource(R.string.settings_components_reset_hour_5am)
-                    6 -> stringResource(R.string.settings_components_reset_hour_6am)
-                    else -> "${hour}:00"
-                }
-                NemoSelectivePopupMenuItem(
-                    text = label,
-                    isSelected = { uiState.learningDayResetHour == hour },
-                    dismissOnClick = true,
-                    onClick = {
-                        viewModel.onEvent(SettingsEvent.SetLearningDayResetHour(hour))
-                    }
-                )
-            }
-        }
-        else -> emptyList()
-    }
 
     val keywordFailure = stringResource(R.string.settings_keyword_label_failure)
     val keywordException = stringResource(R.string.settings_keyword_label_exception)
@@ -348,96 +293,89 @@ fun SettingsScreen(
         item {
             SettingsSectionTitle(stringResource(R.string.settings_section_title_learning), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
             PremiumCard {
+                val dailyGoalItems = listOf(5, 10, 20, 30, 50).map { goal ->
+                    GlassMenuItemRecord(
+                        id = goal.toString(),
+                        title = stringResource(R.string.settings_components_format_word_goal, goal),
+                        checked = uiState.dailyGoal == goal
+                    )
+                }
                 SquircleSettingItem(
                     icon = Icons.Rounded.TrackChanges,
                     iconColor = SystemColors.Orange,
                     title = stringResource(R.string.settings_item_title_daily_word_goal),
                     subtitle = stringResource(R.string.settings_item_subtitle_daily_word_goal),
-                    onClickWithBounds = { bounds ->
-                        activeMenuType = "dailyGoal"
-                        popupMenuState = NemoPopupMenuState(
-                            isVisible = true,
-                            anchorBounds = bounds
-                        )
-                    },
+                    clickable = false,
                     showDivider = true,
                     trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(R.string.settings_format_count_piece, uiState.dailyGoal),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 15.sp
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
+                        SettingsCapsuleMenuButton(
+                            label = stringResource(R.string.settings_format_count_piece, uiState.dailyGoal),
+                            items = dailyGoalItems,
+                            useDarkTheme = useDarkTheme,
+                            onSelect = { item ->
+                                item.id.toIntOrNull()?.let { viewModel.onEvent(SettingsEvent.SetDailyGoal(it)) }
+                            }
+                        )
                     }
                 )
 
+                val grammarGoalItems = listOf(5, 10, 15, 20, 25).map { goal ->
+                    GlassMenuItemRecord(
+                        id = goal.toString(),
+                        title = stringResource(R.string.settings_components_format_grammar_goal, goal),
+                        checked = uiState.grammarDailyGoal == goal
+                    )
+                }
                 SquircleSettingItem(
                     icon = Icons.AutoMirrored.Rounded.MenuBook,
                     iconColor = SystemColors.Green,
                     title = stringResource(R.string.settings_item_title_daily_grammar_goal),
                     subtitle = stringResource(R.string.settings_item_subtitle_daily_grammar_goal),
-                    onClickWithBounds = { bounds ->
-                        activeMenuType = "grammarGoal"
-                        popupMenuState = NemoPopupMenuState(
-                            isVisible = true,
-                            anchorBounds = bounds
-                        )
-                    },
+                    clickable = false,
                     showDivider = true,
                     trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = stringResource(R.string.settings_format_count_item, uiState.grammarDailyGoal),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 15.sp
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
+                        SettingsCapsuleMenuButton(
+                            label = stringResource(R.string.settings_format_count_item, uiState.grammarDailyGoal),
+                            items = grammarGoalItems,
+                            useDarkTheme = useDarkTheme,
+                            onSelect = { item ->
+                                item.id.toIntOrNull()?.let { viewModel.onEvent(SettingsEvent.SetGrammarDailyGoal(it)) }
+                            }
+                        )
                     }
                 )
 
+                val resetHourItems = listOf(0, 2, 4, 5, 6).map { hour ->
+                    val label = when (hour) {
+                        0 -> stringResource(R.string.settings_components_reset_hour_midnight)
+                        2 -> stringResource(R.string.settings_components_reset_hour_2am)
+                        4 -> stringResource(R.string.settings_components_reset_hour_4am_recommended)
+                        5 -> stringResource(R.string.settings_components_reset_hour_5am)
+                        6 -> stringResource(R.string.settings_components_reset_hour_6am)
+                        else -> "${hour}:00"
+                    }
+                    GlassMenuItemRecord(
+                        id = hour.toString(),
+                        title = label,
+                        checked = uiState.learningDayResetHour == hour
+                    )
+                }
                 SquircleSettingItem(
                     icon = Icons.Rounded.Timer,
                     iconColor = SystemColors.Mint,
                     title = stringResource(R.string.settings_item_title_day_reset),
                     subtitle = stringResource(R.string.settings_item_subtitle_day_reset),
-                    onClickWithBounds = { bounds ->
-                        activeMenuType = "resetHour"
-                        popupMenuState = NemoPopupMenuState(
-                            isVisible = true,
-                            anchorBounds = bounds
-                        )
-                    },
+                    clickable = false,
                     showDivider = true,
                     trailing = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "${uiState.learningDayResetHour}:00",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontSize = 15.sp
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
+                        SettingsCapsuleMenuButton(
+                            label = "${uiState.learningDayResetHour}:00",
+                            items = resetHourItems,
+                            useDarkTheme = useDarkTheme,
+                            onSelect = { item ->
+                                item.id.toIntOrNull()?.let { viewModel.onEvent(SettingsEvent.SetLearningDayResetHour(it)) }
+                            }
+                        )
                     }
                 )
 
@@ -461,6 +399,33 @@ fun SettingsScreen(
                         )
                     }
                 )
+
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.LEARNING_DISPLAY) {
+                    val displaySettings = uiState.learningDisplaySettings
+                    SquircleSettingItem(
+                        icon = Icons.Rounded.FormatSize,
+                        iconColor = SystemColors.Blue,
+                        title = stringResource(R.string.settings_item_title_learning_display),
+                        subtitle = if (displaySettings.isDefault) {
+                            stringResource(R.string.settings_item_subtitle_learning_display_default)
+                        } else {
+                            stringResource(
+                                R.string.settings_item_subtitle_learning_display_scaled,
+                                displaySettings.globalFontScale
+                            )
+                        },
+                        onClick = { navigateOrSelect(SettingsDetailDestination.LEARNING_DISPLAY, onNavigateToLearningDisplay) },
+                        showDivider = true,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    )
+                }
 
                 SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.ADVANCED_LEARNING) {
                     SquircleSettingItem(
@@ -637,8 +602,7 @@ fun SettingsScreen(
                     LazyColumn(
                         modifier = Modifier
                             .width(412.dp)
-                            .fillMaxHeight()
-                            .layerBackdrop(backdrop),
+                            .fillMaxHeight(),
                         contentPadding = PaddingValues(
                             start = 20.dp,
                             end = 16.dp,
@@ -687,6 +651,11 @@ fun SettingsScreen(
                                     viewModel = viewModel,
                                     isEmbedded = true
                                 )
+                                SettingsDetailDestination.LEARNING_DISPLAY -> LearningDisplaySettingsScreen(
+                                    onNavigateBack = {},
+                                    viewModel = viewModel,
+                                    isEmbedded = true
+                                )
                                 SettingsDetailDestination.ADVANCED_LEARNING -> AdvancedLearningSettingsScreen(
                                     onNavigateBack = {},
                                     viewModel = viewModel,
@@ -724,9 +693,7 @@ fun SettingsScreen(
                 }
             } else {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(backdrop),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.TopCenter
                 ) {
                     LazyColumn(
@@ -754,16 +721,6 @@ fun SettingsScreen(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .padding(top = statusBarHeight + 8.dp)
-            )
-
-            // 液态磨砂气泡悬浮菜单 (就地锚定、贝塞尔明度映射、物理折射、微透分割线)
-            NemoPopupMenu(
-                state = popupMenuState.copy(items = currentMenuItems),
-                backdrop = backdrop,
-                onDismiss = {
-                    popupMenuState = popupMenuState.copy(isVisible = false)
-                    activeMenuType = ""
-                }
             )
         }
     }
@@ -966,6 +923,45 @@ private fun SettingsSplitEmptyState(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsCapsuleMenuButton(
+    label: String,
+    items: List<GlassMenuItemRecord>,
+    useDarkTheme: Boolean,
+    onSelect: (GlassMenuItemRecord) -> Unit
+) {
+    NemoNativeLiquidCapsuleMenuTrigger(
+        items = items,
+        colorScheme = if (useDarkTheme) "dark" else "light",
+        alignment = "end",
+        glass = false,
+        openOnLongPress = true,
+        onSelect = { item, _ -> onSelect(item) }
+    ) {
+        Row(
+            modifier = Modifier
+                .height(32.dp)
+                .padding(start = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = label,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 15.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+            Icon(
+                imageVector = Icons.Rounded.UnfoldMore,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+                modifier = Modifier.size(16.dp)
             )
         }
     }

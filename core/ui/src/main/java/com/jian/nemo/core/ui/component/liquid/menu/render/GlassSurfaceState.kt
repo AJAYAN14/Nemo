@@ -24,7 +24,7 @@ internal data class GlassMaterialConfig(
  * 触发按钮材质与形变选项
  */
 internal data class GlassTriggerConfig(
-    val blur: Float = 1f,
+    val blur: Float = 2f,
     val tintColor: Color? = null,
     val tintOpacity: Float? = null,
     val saturation: Float = 1f,

@@ -1,5 +1,6 @@
 package com.jian.nemo.feature.learning.presentation
 
+import com.jian.nemo.core.domain.model.LearningDisplaySettings
 import com.jian.nemo.core.domain.model.LearningMode
 import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.domain.model.Grammar
@@ -113,7 +114,8 @@ data class LearningUiState(
     val maxDailyReviews: Int = 0,
     val todayReviewedCount: Int = 0,
     val dailyStreak: Int = 1,
-    val settingIconStyle: com.jian.nemo.core.domain.repository.SettingIconStyle = com.jian.nemo.core.domain.repository.SettingIconStyle.SOFT_TRANSLUCENT
+    val settingIconStyle: com.jian.nemo.core.domain.repository.SettingIconStyle = com.jian.nemo.core.domain.repository.SettingIconStyle.SOFT_TRANSLUCENT,
+    val displaySettings: LearningDisplaySettings = LearningDisplaySettings()
 ) {
     val hasPendingItems: Boolean
         get() = when (learningMode) {

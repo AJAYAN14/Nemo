@@ -60,6 +60,7 @@ import com.jian.nemo.feature.settings.SettingsScreen
 import com.jian.nemo.feature.settings.SettingsViewModel
 import com.jian.nemo.feature.settings.TtsSettingsScreen
 import com.jian.nemo.feature.settings.ThemeSettingsScreen
+import com.jian.nemo.feature.settings.LearningDisplaySettingsScreen
 import com.jian.nemo.feature.settings.AdvancedLearningSettingsScreen
 import com.jian.nemo.feature.settings.AISettingsScreen
 import com.jian.nemo.feature.settings.LiquidGlassLabScreen
@@ -657,6 +658,9 @@ fun NemoNavHost(
                 onNavigateToTtsSettings = {
                     navController.navigate(NavDestination.TTS_SETTINGS)
                 },
+                onNavigateToLearningDisplay = {
+                    navController.navigate(NavDestination.LEARNING_DISPLAY_SETTINGS)
+                },
                 onNavigateToAdvancedLearning = {
                     navController.navigate(NavDestination.ADVANCED_LEARNING)
                 },
@@ -808,6 +812,28 @@ fun NemoNavHost(
             }
         }
  
+        // 学习界面排版设置
+        composable(NavDestination.LEARNING_DISPLAY_SETTINGS) { backStackEntry ->
+            val parentEntry = remember(backStackEntry) {
+                try {
+                    navController.getBackStackEntry(NavDestination.SETTINGS)
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            val viewModel: SettingsViewModel = if (parentEntry != null) {
+                hiltViewModel(parentEntry)
+            } else {
+                hiltViewModel()
+            }
+            SubScreenContainer {
+                LearningDisplaySettingsScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    viewModel = viewModel
+                )
+            }
+        }
+
         // 记忆算法设置
         composable(NavDestination.ADVANCED_LEARNING) { backStackEntry ->
             val parentEntry = remember(backStackEntry) {

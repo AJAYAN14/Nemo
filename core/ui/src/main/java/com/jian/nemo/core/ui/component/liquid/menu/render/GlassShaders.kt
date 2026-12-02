@@ -170,6 +170,7 @@ uniform float keyThreshold;
 uniform float highlightAlpha;
 uniform float rimAlpha;
 uniform float surfaceOpacity;
+uniform float materialProgress;
 uniform float4 press;
 uniform float pressLift;
 uniform float rimLift;
@@ -205,7 +206,7 @@ half4 main(float2 coord) {
     float3 field = liquidFieldGradient(p);
     float depth = -field.x;
     float coverage = nativeGlassShapeCoverage(field);
-    float key = depth < 2.0 ? nativeGlassStrokeKeyFill(field, density, keyThreshold) : 0.0;
+    float key = (depth < 2.0 && materialProgress > 0.0) ? nativeGlassStrokeKeyFill(field, density, keyThreshold) * materialProgress : 0.0;
     float ring = 0.0;
     if (depth < 22.0 * density) {
         float shifted = liquidFieldGradient(p - float2(0.0, 8.0 * density)).x;
@@ -220,7 +221,7 @@ half4 main(float2 coord) {
         if (lensHeight > 0.0 && depth < lensHeight) {
             filtered = glassSample(coord + glassDisplacement(field.x, 1.0 / lensHeight, lensAmount) * grad);
         }
-        float weight = clamp((field.x + density) / density, 0.0, 1.0) * .6;
+        float weight = clamp((field.x + density) / density, 0.0, 1.0) * .6 * materialProgress;
         if (outerHeight > 0.0 && weight > 0.0) {
             float3 outer = glassSample(coord + glassDisplacement(field.x, 1.0 / outerHeight, outerAmount) * grad);
             filtered = mix(filtered, outer, weight);
@@ -246,8 +247,16 @@ half4 main(float2 coord) {
     float aa = max(abs(field.y) + abs(field.z), .0001);
     float strip = 0.0;
     if (depth < 9.0 * density) {
+        float backdropStrip = nativeHighlightStrip(depth, 0.5 * density, 0.75, aa);
+        float2 gradNorm = normalize(field.yz);
+        float backdropAngular = abs(dot(gradNorm, float2(0.70710678, 0.70710678)));
+        float backdropHighlight = backdropStrip * backdropAngular * 0.5 * (1.0 - materialProgress);
+        if (backdropHighlight > 0.0) {
+            covered.rgb += float3(backdropHighlight);
+        }
+
         strip = nativeHighlightStrip(depth, density, .75, aa);
-        float directional = nativeCasdfHighlightCoverage(field.x, field.yz, density, 0.0, .75) * highlightAlpha;
+        float directional = nativeCasdfHighlightCoverage(field.x, field.yz, density, 0.0, .75) * highlightAlpha * materialProgress;
         mask = clamp(max(directional, strip * rimAlpha), 0.0, 1.0);
     }
     if (mask > 0.0) {
@@ -284,12 +293,12 @@ uniform float4 shadowParams;
 uniform float surfaceOpacity;
 """ + FieldFunctions + EdgeFunctions + """
 half4 main(float2 p) {
-    float topEdge = center.y - halfSize.y;
-    if (p.y <= topEdge) return half4(0.0);
-    float cornerBand = cornerRadii.y;
-    float fade = p.y < topEdge + cornerBand ? clamp((p.y - topEdge) / max(cornerBand, 0.001), 0.0, 1.0) : 1.0;
+    float3 selfField = liquidFieldGradient(p);
+    float aa = max(abs(selfField.y) + abs(selfField.z), 0.0001);
+    float outsideMask = clamp(selfField.x / aa + 0.5, 0.0, 1.0);
+    if (outsideMask <= 0.0) return half4(0.0);
     float distance = liquidFieldGradient(p - float2(0.0, shadowParams.z)).x;
-    float shadow = nativeGaussianTail(distance / shadowParams.x) * shadowParams.y * shadowParams.w * surfaceOpacity * fade * fade;
+    float shadow = nativeGaussianTail(distance / shadowParams.x) * shadowParams.y * shadowParams.w * surfaceOpacity * outsideMask;
     return half4(0.0, 0.0, 0.0, shadow);
 }
 """

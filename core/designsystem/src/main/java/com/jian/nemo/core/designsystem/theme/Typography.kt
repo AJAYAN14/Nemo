@@ -32,6 +32,11 @@ val NotoSerifJP = FontFamily(
     Font(
         googleFont = GoogleFont("Noto Serif JP"),
         fontProvider = googleFontsProvider,
+        weight = FontWeight.SemiBold
+    ),
+    Font(
+        googleFont = GoogleFont("Noto Serif JP"),
+        fontProvider = googleFontsProvider,
         weight = FontWeight.Bold
     ),
     Font(

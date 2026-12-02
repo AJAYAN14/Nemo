@@ -40,18 +40,27 @@
     <string name="lib_grammar_list_header_title_with_level">%1$s 语法</string>
 
     <!-- 单词详情 (WordDetailScreen) -->
-    <string name="lib_word_detail_section_meaning">中文释义</string>
-    <string name="lib_word_detail_section_examples">例句</string>
+    <string name="lib_word_detail_section_meaning">核心释义</string>
+    <string name="lib_word_detail_section_examples">语境例句</string>
     <string name="lib_word_detail_examples_empty">暂无例句</string>
     <string name="lib_word_detail_report_content_description">举报内容</string>
-    <string name="lib_word_detail_section_related_words">相关词</string>
+    <string name="lib_word_detail_section_related_words">关联词索引</string>
+    <string name="lib_word_detail_folio_prefix">词条 · %1$s</string>
+    <string name="lib_word_detail_examples_count">共 %1$d 句</string>
+    <string name="lib_word_detail_colophon">记忆档案 · 稳定度 %1$.1f 天 · 第 %2$d 次</string>
+    <string name="lib_word_detail_swipe_hint">← 左滑下一词 →</string>
 
     <!-- 语法详情 (GrammarDetailScreen) -->
     <string name="lib_grammar_detail_usage_title">用法 %1$d</string>
     <string name="lib_grammar_detail_usage_title_with_subtype">用法 %1$d · %2$s</string>
-    <string name="lib_grammar_detail_section_explanation">解释</string>
-    <string name="lib_grammar_detail_section_connection">接续</string>
-    <string name="lib_grammar_detail_section_notes">注意</string>
+    <string name="lib_grammar_detail_section_explanation">意味与语感</string>
+    <string name="lib_grammar_detail_section_connection">接续公式</string>
+    <string name="lib_grammar_detail_section_notes">注意与辨析</string>
+    <string name="lib_grammar_detail_section_examples">实战例句</string>
+    <string name="lib_grammar_detail_examples_count">共 %1$d 句</string>
+    <string name="lib_grammar_detail_folio_prefix">语法专栏 · %1$s</string>
+    <string name="lib_grammar_detail_colophon">记忆档案 · 稳定度 %1$.1f 天 · 第 %2$d 次</string>
+    <string name="lib_grammar_detail_swipe_hint">← 左滑下一语法 →</string>
     <string name="lib_grammar_detail_report_content_description">举报内容</string>
 
     <!-- 分类选择 (CategoryClassificationScreen) -->

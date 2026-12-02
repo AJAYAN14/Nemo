@@ -54,6 +54,13 @@ class SettingsDelegate(
             }
         }
 
+        // 监听学习界面字体与排版设置
+        scope.launch {
+            settingsRepository.learningDisplaySettingsFlow.collect { displaySettings ->
+                stateUpdater.update { it.copy(displaySettings = displaySettings) }
+            }
+        }
+
         // 监听打卡统计数据以获取真实连续打卡天数 (Streak)
         scope.launch {
             getLearningStatsUseCase().collect { stats ->

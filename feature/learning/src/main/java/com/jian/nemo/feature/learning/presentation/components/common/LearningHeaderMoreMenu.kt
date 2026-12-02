@@ -1,6 +1,10 @@
 package com.jian.nemo.feature.learning.presentation.components.common
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -10,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -25,6 +30,7 @@ import com.jian.nemo.core.ui.component.common.LocalLiquidMenuAnchorBounds
 import com.jian.nemo.core.ui.component.common.LocalLiquidMenuMotionState
 import com.jian.nemo.core.ui.component.common.NemoLiquidMenuButton
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidMenuTrigger
+import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
 import com.jian.nemo.core.ui.component.liquid.menu.rememberLiquidMenuMotionState
 import com.jian.nemo.feature.learning.R
@@ -83,12 +89,16 @@ fun LearnHeaderMoreMenuButton(
     val haptic = LocalHapticFeedback.current
     val items = ActiveNativeLearnMenuItems.value
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val iconColor = MaterialTheme.colorScheme.onSurface
     if (items.isNotEmpty()) {
+        val useComposeResting = backdrop != null && content == null
         NemoNativeLiquidMenuTrigger(
             items = items,
             modifier = modifier,
             buttonSize = buttonSize,
             colorScheme = if (isDarkTheme) "dark" else "light",
+            restingInOverlay = !useComposeResting,
+            iconColor = iconColor.toArgb(),
             onSelect = { item, _ ->
                 ActiveNativeLearnMenuActionHandler.value?.invoke(item.id)
             },
@@ -100,6 +110,32 @@ fun LearnHeaderMoreMenuButton(
                 if (open != isExpanded) {
                     onClick()
                 }
+            },
+            contentWithOpen = if (useComposeResting) {
+                { openMenu ->
+                    FrostedLiquidGlassButton(
+                        onClick = openMenu,
+                        shape = CircleShape,
+                        backdrop = backdrop,
+                        hasLens = true,
+                        chromaticAberration = false,
+                        contentPadding = PaddingValues(0.dp),
+                        isInteractive = true,
+                        modifier = Modifier.size(buttonSize)
+                    ) {
+                        Canvas(modifier = Modifier.size(buttonSize)) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val dotRadius = 3.6.dp.toPx()
+                            val spacing = 8.5.dp.toPx()
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx - spacing, cy))
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx, cy))
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx + spacing, cy))
+                        }
+                    }
+                }
+            } else {
+                null
             },
             content = content
         )

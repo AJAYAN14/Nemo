@@ -1,6 +1,7 @@
 package com.jian.nemo.feature.settings
 import com.jian.nemo.core.data.manager.BackupInfo
 import com.jian.nemo.core.data.manager.ImportStrategy
+import com.jian.nemo.core.domain.model.LearningDisplaySettings
 
 /**
  * 试听音频通道类型
@@ -44,6 +45,7 @@ data class SettingsUiState(
     val sessionBatchSize: Int = 20, // 单组微会话容量 (10..30)
     val maxDailyReviews: Int = 0, // 每日复习上限 (0 表示不限制)
     val backlogNewItemStrategy: String = "taste", // 积压期新词策略: taste | review_only
+    val learningDisplaySettings: LearningDisplaySettings = LearningDisplaySettings(),
 
     // 弹窗状态
     val showDailyGoalDialog: Boolean = false,
@@ -143,6 +145,8 @@ sealed interface SettingsEvent {
     data class SetLearnAheadLimit(val limit: Int) : SettingsEvent
     data class SetLeechThreshold(val threshold: Int) : SettingsEvent
     data class SetLeechAction(val action: String) : SettingsEvent
+    data class UpdateLearningDisplaySettings(val settings: LearningDisplaySettings) : SettingsEvent
+    data object ResetLearningDisplaySettings : SettingsEvent
 
     /**
      * 原子保存高级学习设置

@@ -11,6 +11,7 @@ import android.util.AttributeSet
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.annotation.RequiresApi
@@ -21,6 +22,7 @@ import com.jian.nemo.core.ui.component.liquid.menu.render.GlassMaterialConfig
 import com.jian.nemo.core.ui.component.liquid.menu.render.GlassRenderer
 import com.jian.nemo.core.ui.component.liquid.menu.render.GlassSurfaceState
 import com.jian.nemo.core.ui.component.liquid.menu.render.GlassTriggerConfig
+import kotlin.math.hypot
 import kotlin.math.min
 
 class NemoGlassMenuView @JvmOverloads constructor(
@@ -32,6 +34,7 @@ class NemoGlassMenuView @JvmOverloads constructor(
     var onItemSelect: ((item: GlassMenuItemRecord, index: Int) -> Unit)? = null
     var onItemLongSelect: ((item: GlassMenuItemRecord, index: Int) -> Unit)? = null
     var onMenuOpenChange: ((open: Boolean) -> Unit)? = null
+    var onMenuActiveChange: ((active: Boolean) -> Unit)? = null
 
     private var overlay: GlassMenuOverlay? = null
     private var glassRenderer: Any? = null
@@ -68,6 +71,22 @@ class NemoGlassMenuView @JvmOverloads constructor(
             field = value
             refreshDrawing()
         }
+    var restingInOverlay = true
+        set(value) {
+            if (field != value) {
+                field = value
+                isClickable = value
+                isFocusable = value
+                refreshDrawing()
+            }
+        }
+    var iconColor: Int? = null
+        set(value) {
+            if (field != value) {
+                field = value
+                refreshDrawing()
+            }
+        }
     var cornerRadius: Float? = null
         set(value) {
             field = value
@@ -82,6 +101,25 @@ class NemoGlassMenuView @JvmOverloads constructor(
     var fontFamily: String? = null
     var alignment = "auto"
     var openOnPress = false
+    var openOnLongPress = false
+    private var longPressOpened = false
+    private var longPressDownX = 0f
+    private var longPressDownY = 0f
+    private val touchSlop by lazy { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
+    private val longPressRunnable = Runnable {
+        if (!openOnLongPress || menuActive || !isAttachedToWindow || items.isEmpty()) return@Runnable
+        longPressOpened = true
+        parent?.requestDisallowInterceptTouchEvent(true)
+        if (!restingInOverlay) {
+            val now = SystemClock.uptimeMillis()
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+        }
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        open()
+        overlay?.beginAnchorLongPressDrag()
+    }
     var isTransitionSettled: Boolean = true
         set(value) {
             if (field != value) {
@@ -91,8 +129,8 @@ class NemoGlassMenuView @JvmOverloads constructor(
         }
 
     private val supportsGlass get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-    internal val drawsGlass get() = glass && supportsGlass
-    private val overlayDrawsChildren get() = supportsGlass && overlay != null && (glass || menuActive) && effectiveAlpha() > 0f
+    internal val drawsGlass get() = glass && supportsGlass && restingInOverlay
+    private val overlayDrawsChildren get() = supportsGlass && overlay != null && ((glass && restingInOverlay) || menuActive) && effectiveAlpha() > 0f
 
     init {
         setWillNotDraw(false)
@@ -102,7 +140,7 @@ class NemoGlassMenuView @JvmOverloads constructor(
 
     override fun performClick(): Boolean {
         super.performClick()
-        if (!menuActive) {
+        if (restingInOverlay && !menuActive) {
             open()
         }
         return true
@@ -116,9 +154,13 @@ class NemoGlassMenuView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
+        removeCallbacks(longPressRunnable)
+        longPressOpened = false
         overlay?.unregister(this)
         overlay = null
+        val wasActive = menuActive
         menuActive = false
+        if (wasActive) onMenuActiveChange?.invoke(false)
         if (supportsGlass) releaseGraphics()
         super.onDetachedFromWindow()
     }
@@ -137,10 +179,40 @@ class NemoGlassMenuView @JvmOverloads constructor(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (longPressOpened) {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_MOVE -> {
+                    overlay?.forwardTouchFromAnchor(this, event)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    overlay?.forwardTouchFromAnchor(this, event)
+                    longPressOpened = false
+                    parent?.requestDisallowInterceptTouchEvent(false)
+                    if (drawsGlass) {
+                        jelly.release()
+                        overlay?.requestFrame()
+                    }
+                }
+            }
+            return true
+        }
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             pressX = event.x
             pressY = event.y
             pressTime = SystemClock.uptimeMillis()
+            longPressDownX = event.x
+            longPressDownY = event.y
+            longPressOpened = false
+            removeCallbacks(longPressRunnable)
+            if (openOnLongPress && !openOnPress && !menuActive && items.isNotEmpty()) {
+                postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
+            }
+        } else if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+            if (hypot(event.x - longPressDownX, event.y - longPressDownY) > touchSlop) {
+                removeCallbacks(longPressRunnable)
+            }
+        } else if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            removeCallbacks(longPressRunnable)
         }
         if (drawsGlass) {
             when (event.actionMasked) {
@@ -185,7 +257,7 @@ class NemoGlassMenuView @JvmOverloads constructor(
         val cy = height / 2f
         val dotRadius = 3.6f * density
         val spacing = 8.5f * density
-        dotPaint.color = if (isDark()) android.graphics.Color.WHITE else android.graphics.Color.rgb(28, 28, 30)
+        dotPaint.color = iconColor ?: if (isDark()) android.graphics.Color.WHITE else android.graphics.Color.rgb(28, 28, 30)
         canvas.drawCircle(cx - spacing, cy, dotRadius, dotPaint)
         canvas.drawCircle(cx, cy, dotRadius, dotPaint)
         canvas.drawCircle(cx + spacing, cy, dotRadius, dotPaint)
@@ -200,7 +272,7 @@ class NemoGlassMenuView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (overlayDrawsChildren) return
+        if (!glass || !restingInOverlay || overlayDrawsChildren) return
 
         val w = width.toFloat()
         val h = height.toFloat()
@@ -210,9 +282,9 @@ class NemoGlassMenuView @JvmOverloads constructor(
         val isDark = isDark()
 
         restingBackgroundPaint.color = if (isDark) {
-            android.graphics.Color.argb((255 * 0.12f).toInt(), 255, 255, 255)
+            android.graphics.Color.argb((255 * 0.15f).toInt(), 255, 255, 255)
         } else {
-            android.graphics.Color.argb((255 * 0.24f).toInt(), 255, 255, 255)
+            android.graphics.Color.argb((255 * 0.30f).toInt(), 255, 255, 255)
         }
         canvas.drawRoundRect(0f, 0f, w, h, radius, radius, restingBackgroundPaint)
 
@@ -227,7 +299,7 @@ class NemoGlassMenuView @JvmOverloads constructor(
     }
 
     override fun dispatchDraw(canvas: Canvas) {
-        if (overlayDrawsChildren) return
+        if (overlayDrawsChildren || !restingInOverlay) return
         if (childCount == 0) {
             drawDefaultEllipsis(canvas)
         }
@@ -248,10 +320,11 @@ class NemoGlassMenuView @JvmOverloads constructor(
         node.setTranslationY(0f)
         node.setRenderEffect(null)
         val recording = node.beginRecording(w, h)
-        if (childCount == 0) {
+        if (childCount == 0 || !restingInOverlay) {
             drawDefaultEllipsis(recording)
+        } else {
+            super.dispatchDraw(recording)
         }
-        super.dispatchDraw(recording)
         node.endRecording()
         return node
     }
@@ -296,9 +369,30 @@ class NemoGlassMenuView @JvmOverloads constructor(
             )
         } else null
         menuActive = true
+        onMenuActiveChange?.invoke(true)
         performHapticFeedback(HapticFeedbackConstants.TEXT_HANDLE_MOVE)
         target.open(this, through)
         invalidate()
+    }
+
+    fun beginLongPressFromHost() {
+        if (menuActive || items.isEmpty() || !isAttachedToWindow) return
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        open()
+        overlay?.beginAnchorLongPressDrag()
+    }
+
+    fun moveLongPressFromHost(localX: Float, localY: Float) {
+        overlay?.forwardActionFromAnchor(this, MotionEvent.ACTION_MOVE, localX, localY)
+    }
+
+    fun endLongPressFromHost(localX: Float, localY: Float, canceled: Boolean) {
+        overlay?.forwardActionFromAnchor(
+            this,
+            if (canceled) MotionEvent.ACTION_CANCEL else MotionEvent.ACTION_UP,
+            localX,
+            localY
+        )
     }
 
     internal val followsPress get() = false
@@ -331,6 +425,7 @@ class NemoGlassMenuView @JvmOverloads constructor(
 
     internal fun onSessionFinished() {
         menuActive = false
+        onMenuActiveChange?.invoke(false)
         invalidate()
     }
 

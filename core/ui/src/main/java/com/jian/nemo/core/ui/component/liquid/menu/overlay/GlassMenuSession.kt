@@ -65,6 +65,7 @@ internal class GlassMenuSession(
     private var touchStartScroll = 0f
     private var scrolling = false
     private var touchInside = false
+    private var anchorLongPressDrag = false
     private var animating = true
     private var dismissOnUp = false
     private var longPressTriggered = false
@@ -342,11 +343,23 @@ internal class GlassMenuSession(
         canvas.restoreToCount(save)
     }
 
+    fun beginAnchorLongPressDrag() {
+        anchorLongPressDrag = true
+        touchInside = true
+        dismissOnUp = false
+        scrolling = false
+        longPressTriggered = false
+        touchStartX = throughRect.centerX()
+        touchStartY = throughRect.centerY()
+        touchStartScroll = scroll
+    }
+
     fun onTouch(event: MotionEvent) {
         val x = event.x
         val y = event.y
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                anchorLongPressDrag = false
                 touchInside = target.contains(x, y)
                 dismissOnUp = !touchInside
                 touchStartX = x
@@ -364,6 +377,15 @@ internal class GlassMenuSession(
                 }
             }
             MotionEvent.ACTION_MOVE -> {
+                if (anchorLongPressDrag) {
+                    if (target.contains(x, y)) {
+                        jelly.move(x, y)
+                        highlight(rowFor(x, y), immediate = false)
+                    } else {
+                        highlight(null, immediate = false)
+                    }
+                    return
+                }
                 if (!touchInside) return
                 val dx = x - touchStartX
                 val dy = y - touchStartY
@@ -393,6 +415,16 @@ internal class GlassMenuSession(
             MotionEvent.ACTION_UP -> {
                 overlay.removeCallbacks(longPressRunnable)
                 jelly.release()
+                if (anchorLongPressDrag) {
+                    anchorLongPressDrag = false
+                    val row = content.rowAt(x - target.left, y - target.top + scroll)
+                    if (row != null) {
+                        select(row.index)
+                    } else {
+                        highlight(null, immediate = false)
+                    }
+                    return
+                }
                 if (longPressTriggered) {
                     longPressTriggered = false
                     highlight(null, immediate = false)
@@ -407,6 +439,7 @@ internal class GlassMenuSession(
             }
             MotionEvent.ACTION_CANCEL -> {
                 overlay.removeCallbacks(longPressRunnable)
+                anchorLongPressDrag = false
                 longPressTriggered = false
                 jelly.release()
                 highlight(null, immediate = false)

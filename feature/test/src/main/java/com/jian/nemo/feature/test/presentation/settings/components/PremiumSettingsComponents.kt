@@ -138,6 +138,28 @@ fun PremiumSettingRow(
 }
 
 @Composable
+fun PremiumSettingRow(
+    label: String,
+    trailing: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        trailing()
+    }
+}
+
+@Composable
 fun PremiumSwitchRow(
     label: String,
     checked: Boolean,

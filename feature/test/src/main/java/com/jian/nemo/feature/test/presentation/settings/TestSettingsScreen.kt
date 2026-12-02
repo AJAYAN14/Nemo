@@ -39,14 +39,9 @@ import com.jian.nemo.feature.test.domain.model.QuestionSource
 import com.jian.nemo.feature.test.domain.model.TestContentType
 import kotlinx.coroutines.launch
 
+import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
 import com.jian.nemo.feature.test.presentation.settings.components.BasicSettingsSection
 import com.jian.nemo.feature.test.presentation.settings.components.QuizSettingsSection
-import com.jian.nemo.core.ui.component.popup.NemoActionPopupMenuItem
-import com.jian.nemo.core.ui.component.popup.NemoPopupMenu
-import com.jian.nemo.core.ui.component.popup.NemoPopupMenuDivider
-import com.jian.nemo.core.ui.component.popup.NemoPopupMenuState
-import com.jian.nemo.core.ui.component.popup.NemoPopupMenuItem
-import com.jian.nemo.core.ui.component.popup.NemoSelectivePopupMenuItem
 
 
 /**
@@ -116,10 +111,6 @@ fun TestSettingsScreen(
             else -> titleDefault
         }
     }
-
-    // 液态气泡悬浮菜单状态控制
-    var popupMenuState by remember { mutableStateOf(NemoPopupMenuState()) }
-    var activeSettingType by remember { mutableStateOf("") }
 
     // 自定义输入对话框
     var showCustomQuestionCountDialog by remember { mutableStateOf(false) }
@@ -262,86 +253,76 @@ fun TestSettingsScreen(
     }
     val allLevels = remember { listOf("N5", "N4", "N3", "N2", "N1") }
 
-    // 动态构建当前激活的气泡菜单项
-    val currentMenuItems = remember(activeSettingType, config, uiState, isRestrictedMode) {
-        when (activeSettingType) {
-            "questionCount" -> {
-                val list = mutableListOf<NemoPopupMenuItem>()
+    val questionSourceList = remember {
+        listOf(
+            QuestionSource.TODAY to labelTodaySource,
+            QuestionSource.WRONG to labelWrongSource,
+            QuestionSource.FAVORITE to labelFavoriteSource,
+            QuestionSource.TODAY_REVIEWED to labelTodayReviewedSource,
+            QuestionSource.LEARNED to labelLearnedSource,
+            QuestionSource.ALL to labelAllSource
+        )
+    }
+
+    val buildMenuItems: (String) -> List<GlassMenuItemRecord> = { settingType ->
+        when (settingType) {
+            "questionCount" -> buildList {
                 questionCountOptions.forEach { count ->
-                    list.add(
-                        NemoSelectivePopupMenuItem(
-                            text = String.format(formatQuestionCount, count),
-                            isSelected = { config.questionCount == count },
-                            dismissOnClick = true,
-                            onClick = { updateConfig { it.copy(questionCount = count) } }
+                    add(
+                        GlassMenuItemRecord(
+                            id = "preset_$count",
+                            title = String.format(formatQuestionCount, count),
+                            checked = config.questionCount == count
                         )
                     )
                 }
-                list.add(NemoPopupMenuDivider)
-                list.add(
-                    NemoActionPopupMenuItem(
-                        text = customText,
-                        onClick = { showCustomQuestionCountDialog = true }
+                add(GlassMenuItemRecord(separator = true))
+                add(
+                    GlassMenuItemRecord(
+                        id = "custom",
+                        title = customText
                     )
                 )
-                list
             }
 
-            "timeLimit" -> {
-                val list = mutableListOf<NemoPopupMenuItem>()
+            "timeLimit" -> buildList {
                 timeLimitOptions.forEach { minutes ->
                     val label = if (minutes == 0) {
                         timeLimitUnlimitedText
                     } else {
                         String.format(formatTimeLimitMinutes, minutes)
                     }
-                    list.add(
-                        NemoSelectivePopupMenuItem(
-                            text = label,
-                            isSelected = { config.timeLimitMinutes == minutes },
-                            dismissOnClick = true,
-                            onClick = { updateConfig { it.copy(timeLimitMinutes = minutes) } }
+                    add(
+                        GlassMenuItemRecord(
+                            id = "preset_$minutes",
+                            title = label,
+                            checked = config.timeLimitMinutes == minutes
                         )
                     )
                 }
-                list.add(NemoPopupMenuDivider)
-                list.add(
-                    NemoActionPopupMenuItem(
-                        text = customText,
-                        onClick = { showCustomTimeLimitDialog = true }
+                add(GlassMenuItemRecord(separator = true))
+                add(
+                    GlassMenuItemRecord(
+                        id = "custom",
+                        title = customText
                     )
                 )
-                list
             }
 
-            "questionSource" -> {
-                listOf(
-                    QuestionSource.TODAY to labelTodaySource,
-                    QuestionSource.WRONG to labelWrongSource,
-                    QuestionSource.FAVORITE to labelFavoriteSource,
-                    QuestionSource.TODAY_REVIEWED to labelTodayReviewedSource,
-                    QuestionSource.LEARNED to labelLearnedSource,
-                    QuestionSource.ALL to labelAllSource
-                ).map { (source, label) ->
-                    NemoSelectivePopupMenuItem(
-                        text = label,
-                        isSelected = { config.questionSource == source },
-                        dismissOnClick = true,
-                        onClick = { updateConfig { it.copy(questionSource = source) } }
-                    )
-                }
+            "questionSource" -> questionSourceList.map { (source, label) ->
+                GlassMenuItemRecord(
+                    id = source.key,
+                    title = label,
+                    checked = config.questionSource == source
+                )
             }
 
-            "wrongAnswerRemoval" -> {
-                listOf(0, 3, 5, 7, 10).map { count ->
-                    val label = wrongAnswerRemovalLabels[count] ?: ""
-                    NemoSelectivePopupMenuItem(
-                        text = label,
-                        isSelected = { config.wrongAnswerRemovalThreshold == count },
-                        dismissOnClick = true,
-                        onClick = { updateConfig { it.copy(wrongAnswerRemovalThreshold = count) } }
-                    )
-                }
+            "wrongAnswerRemoval" -> listOf(0, 3, 5, 7, 10).map { count ->
+                GlassMenuItemRecord(
+                    id = count.toString(),
+                    title = wrongAnswerRemovalLabels[count] ?: "",
+                    checked = config.wrongAnswerRemovalThreshold == count
+                )
             }
 
             "contentType" -> {
@@ -356,64 +337,119 @@ fun TestSettingsScreen(
                         TestContentType.GRAMMAR -> labelGrammarContentType
                         TestContentType.MIXED -> labelMixedContentType
                     }
-                    NemoSelectivePopupMenuItem(
-                        text = label,
-                        isSelected = { config.testContentType == type },
-                        dismissOnClick = true,
-                        onClick = { updateConfig { it.copy(testContentType = type) } }
+                    GlassMenuItemRecord(
+                        id = type.key,
+                        title = label,
+                        checked = config.testContentType == type
                     )
                 }
             }
 
-            "wordLevel" -> {
-                val list = mutableListOf<NemoPopupMenuItem>()
-                list.add(
-                    NemoSelectivePopupMenuItem(
-                        text = allLevelsText,
-                        isSelected = { uiState.isAllWordLevelsSelected },
-                        dismissOnClick = false,
-                        onClick = { viewModel.toggleAllLevels(false) }
+            "wordLevel" -> buildList {
+                add(
+                    GlassMenuItemRecord(
+                        id = "all",
+                        title = allLevelsText,
+                        checked = uiState.isAllWordLevelsSelected,
+                        keepOpen = true
                     )
                 )
-                list.add(NemoPopupMenuDivider)
+                add(GlassMenuItemRecord(separator = true))
                 allLevels.forEach { level ->
-                    list.add(
-                        NemoSelectivePopupMenuItem(
-                            text = level,
-                            isSelected = { level in config.selectedWordLevels },
-                            dismissOnClick = false,
-                            onClick = { viewModel.toggleLevel(level, false) }
+                    add(
+                        GlassMenuItemRecord(
+                            id = "level_$level",
+                            title = level,
+                            checked = level in config.selectedWordLevels,
+                            keepOpen = true
                         )
                     )
                 }
-                list
             }
 
-            "grammarLevel" -> {
-                val list = mutableListOf<NemoPopupMenuItem>()
-                list.add(
-                    NemoSelectivePopupMenuItem(
-                        text = allLevelsText,
-                        isSelected = { uiState.isAllGrammarLevelsSelected },
-                        dismissOnClick = false,
-                        onClick = { viewModel.toggleAllLevels(true) }
+            "grammarLevel" -> buildList {
+                add(
+                    GlassMenuItemRecord(
+                        id = "all",
+                        title = allLevelsText,
+                        checked = uiState.isAllGrammarLevelsSelected,
+                        keepOpen = true
                     )
                 )
-                list.add(NemoPopupMenuDivider)
+                add(GlassMenuItemRecord(separator = true))
                 allLevels.forEach { level ->
-                    list.add(
-                        NemoSelectivePopupMenuItem(
-                            text = level,
-                            isSelected = { level in config.selectedGrammarLevels },
-                            dismissOnClick = false,
-                            onClick = { viewModel.toggleLevel(level, true) }
+                    add(
+                        GlassMenuItemRecord(
+                            id = "level_$level",
+                            title = level,
+                            checked = level in config.selectedGrammarLevels,
+                            keepOpen = true
                         )
                     )
                 }
-                list
             }
 
             else -> emptyList()
+        }
+    }
+
+    val handleMenuSelect: (String, GlassMenuItemRecord) -> Unit = { settingType, item ->
+        when (settingType) {
+            "questionCount" -> {
+                if (item.id == "custom") {
+                    showCustomQuestionCountDialog = true
+                } else {
+                    item.id.removePrefix("preset_").toIntOrNull()?.let { count ->
+                        updateConfig { it.copy(questionCount = count) }
+                    }
+                }
+            }
+
+            "timeLimit" -> {
+                if (item.id == "custom") {
+                    showCustomTimeLimitDialog = true
+                } else {
+                    item.id.removePrefix("preset_").toIntOrNull()?.let { minutes ->
+                        updateConfig { it.copy(timeLimitMinutes = minutes) }
+                    }
+                }
+            }
+
+            "questionSource" -> {
+                questionSourceList.find { (source, _) -> source.key == item.id }?.first?.let { source ->
+                    updateConfig { it.copy(questionSource = source) }
+                }
+            }
+
+            "wrongAnswerRemoval" -> {
+                item.id.toIntOrNull()?.let { count ->
+                    updateConfig { it.copy(wrongAnswerRemovalThreshold = count) }
+                }
+            }
+
+            "contentType" -> {
+                listOf(TestContentType.WORDS, TestContentType.GRAMMAR, TestContentType.MIXED)
+                    .find { it.key == item.id }
+                    ?.let { type ->
+                        updateConfig { it.copy(testContentType = type) }
+                    }
+            }
+
+            "wordLevel" -> {
+                if (item.id == "all") {
+                    viewModel.toggleAllLevels(false)
+                } else {
+                    viewModel.toggleLevel(item.id.removePrefix("level_"), false)
+                }
+            }
+
+            "grammarLevel" -> {
+                if (item.id == "all") {
+                    viewModel.toggleAllLevels(true)
+                } else {
+                    viewModel.toggleLevel(item.id.removePrefix("level_"), true)
+                }
+            }
         }
     }
 
@@ -461,13 +497,12 @@ fun TestSettingsScreen(
                     questionSourceOptions = questionSourceOptions,
                     wrongAnswerRemovalLabels = wrongAnswerRemovalLabels,
                     currentContentTypeLabel = currentContentTypeLabel,
-                    onSettingClick = { setting, bounds ->
-                        activeSettingType = setting
-                        popupMenuState = NemoPopupMenuState(
-                            isVisible = true,
-                            anchorBounds = bounds,
-                            items = emptyList() // items 由 remember(activeSettingType, ...) 绑定
-                        )
+                    menuItemsFor = buildMenuItems,
+                    onMenuSelect = handleMenuSelect,
+                    onMenuOpenChange = { setting, open ->
+                        if (!open && (setting == "wordLevel" || setting == "grammarLevel")) {
+                            viewModel.ensureValidLevels()
+                        }
                     }
                 )
 
@@ -575,17 +610,6 @@ fun TestSettingsScreen(
                      }
                  }
             }
-
-            // 4. 液态气泡悬浮菜单 (就地停靠、物理折射、微触觉震动)
-            NemoPopupMenu(
-                state = popupMenuState.copy(items = currentMenuItems),
-                backdrop = backdrop,
-                onDismiss = {
-                    viewModel.ensureValidLevels()
-                    popupMenuState = popupMenuState.copy(isVisible = false)
-                    activeSettingType = ""
-                }
-            )
         }
     }
 }

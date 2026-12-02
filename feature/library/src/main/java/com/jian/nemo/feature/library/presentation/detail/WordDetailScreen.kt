@@ -32,6 +32,7 @@ import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.Report
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import androidx.compose.foundation.shape.CircleShape
@@ -204,14 +205,17 @@ private fun WordDetailContent(
 
     val isSoftTranslucent = LocalSettingIconStyle.current == SettingIconStyle.SOFT_TRANSLUCENT
     val accentColor = if (isDark) SystemColors.BlueDark else SystemColors.Blue
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 
     // 计算滚动过渡进度：前 90dp 范围内平滑淡入渐变遮罩并过渡
     val transitionDistancePx = with(density) { 90.dp.toPx() }
     val scrollProgress = (scrollState.value / transitionDistancePx).coerceIn(0f, 1f)
-    val backgroundColor = MaterialTheme.colorScheme.background
+    val backgroundColor = if (isDark) MaterialTheme.colorScheme.background else Color.White
 
     Box(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(backgroundColor)
     ) {
         // === 1. 可滚动主体内容层 (挂载 layerBackdrop 用于背景折射采样) ===
         Column(
@@ -219,33 +223,66 @@ private fun WordDetailContent(
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
                 .verticalScroll(scrollState)
+                .statusBarsPadding()
+                .padding(top = 72.dp, bottom = 48.dp, start = 20.dp, end = 20.dp)
         ) {
-            // === 1.1 Immersive Hero Section ===
-            Box(
+            // === 1.1 刊头眉标 ===
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(
-                        brush = Brush.verticalGradient(
-                            colors = if (isDark) listOf(
-                                accentColor.copy(alpha = 0.20f),
-                                MaterialTheme.colorScheme.background
-                            ) else listOf(
-                                accentColor.copy(alpha = 0.10f),
-                                MaterialTheme.colorScheme.background
-                            )
-                        )
-                    )
+                    .padding(bottom = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Hero Content (Centered)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        // 预留顶部固定 AppBar 的高度与安全间距
-                        .padding(top = 76.dp, bottom = 32.dp, start = 24.dp, end = 24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Text(
+                    text = stringResource(R.string.lib_word_detail_folio_prefix, word.rawId),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Word (Kanji)
+                    val levelColor = when (word.level.uppercase()) {
+                        "N5" -> if (isDark) SystemColors.GreenDark else SystemColors.Green
+                        "N4" -> if (isDark) SystemColors.CyanDark else SystemColors.Cyan
+                        "N3" -> if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
+                        "N2" -> if (isDark) SystemColors.OrangeDark else SystemColors.Orange
+                        "N1" -> if (isDark) SystemColors.RedDark else SystemColors.Red
+                        else -> accentColor
+                    }
+                    Text(
+                        text = word.level,
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = levelColor
+                    )
+                    word.pos?.takeIf { it.isNotBlank() }?.let { pos ->
+                        Text(
+                            text = "/",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                        )
+                        Text(
+                            text = pos,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = dividerColor)
+
+            // === 1.2 头条主词条区 ===
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 20.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = word.japanese,
                         style = MaterialTheme.typography.displayMedium.copy(
@@ -256,137 +293,144 @@ private fun WordDetailContent(
                         color = MaterialTheme.colorScheme.onBackground
                     )
 
-                    if (word.hiragana != word.japanese) {
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Hiragana
+                    if (word.hiragana.isNotBlank() && word.hiragana != word.japanese) {
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = word.hiragana,
-                            style = MaterialTheme.typography.titleLarge.copy(
+                            style = MaterialTheme.typography.titleMedium.copy(
                                 fontWeight = FontWeight.Medium,
+                                letterSpacing = 1.5.sp,
                                 fontFamily = NotoSerifJP
                             ),
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.7f)
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                }
 
-                    Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
-                    // Play Audio Button (Hero Style)
-                    val wordAudioId = "word_${word.id}"
-                    val speakerBg = if (isSoftTranslucent) accentColor.copy(alpha = if (isDark) 0.18f else 0.12f) else accentColor
-                    val speakerTint = if (isSoftTranslucent) accentColor else Color.White
-                    SpeakerButton(
-                        isPlaying = playingAudioId == wordAudioId,
-                        onClick = { onPlayAudio(word.japanese, wordAudioId) },
-                        size = 56.dp,
-                        backgroundColor = speakerBg,
-                        tint = speakerTint
+                val wordAudioId = "word_${word.id}"
+                val speakerBg = if (isSoftTranslucent) accentColor.copy(alpha = if (isDark) 0.18f else 0.12f) else accentColor
+                val speakerTint = if (isSoftTranslucent) accentColor else Color.White
+                SpeakerButton(
+                    isPlaying = playingAudioId == wordAudioId,
+                    onClick = { onPlayAudio(word.japanese, wordAudioId) },
+                    size = 48.dp,
+                    backgroundColor = speakerBg,
+                    tint = speakerTint
+                )
+            }
+
+            // === 1.3 核心释义导语（左侧强调竖线） ===
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .padding(bottom = 24.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(3.dp)
+                        .fillMaxHeight()
+                        .background(accentColor, RoundedRectangle(2.dp))
+                )
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.padding(vertical = 2.dp)) {
+                    Text(
+                        text = stringResource(R.string.lib_word_detail_section_meaning),
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = accentColor
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = word.chinese,
+                        style = MaterialTheme.typography.headlineSmall.copy(
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 30.sp
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground
                     )
                 }
             }
 
-            // === 1.2 Meaning & Tags ===
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-            ) {
-                PremiumDetailCard(isDark = isDark) {
-                    Column(modifier = Modifier.padding(20.dp)) {
-                        // Chinese Meaning
-                        Text(
-                            text = stringResource(R.string.lib_word_detail_section_meaning),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = accentColor
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = word.chinese,
-                            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-
-                        Spacer(modifier = Modifier.height(20.dp))
-
-                        // Tags Row
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            // Level Tag
-                            val levelColor = when (word.level.uppercase()) {
-                                "N5" -> if (isDark) SystemColors.GreenDark else SystemColors.Green
-                                "N4" -> if (isDark) SystemColors.CyanDark else SystemColors.Cyan
-                                "N3" -> if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
-                                "N2" -> if (isDark) SystemColors.OrangeDark else SystemColors.Orange
-                                "N1" -> if (isDark) SystemColors.RedDark else SystemColors.Red
-                                else -> if (isDark) SystemColors.BlueDark else SystemColors.Blue
-                            }
-                            DetailTag(
-                                text = word.level,
-                                tagColor = levelColor
-                            )
-
-                            // POS Tag
-                            word.pos?.let { pos ->
-                                val posColor = if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
-                                DetailTag(
-                                    text = pos,
-                                    tagColor = posColor
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // === 1.3 Related Words ===
-                if (relatedWords.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(24.dp))
-                    DetailSectionTitle(stringResource(R.string.lib_word_detail_section_related_words))
-                    RelatedWordsSection(
-                        relatedWords = relatedWords,
-                        isDark = isDark,
-                        onWordClick = onNavigateToWordDetail
-                    )
-                }
-
-                // === 1.4 Example Sentences ===
-                Spacer(modifier = Modifier.height(24.dp))
-                DetailSectionTitle(stringResource(R.string.lib_word_detail_section_examples))
-
-                val examples = listOfNotNull(
-                    if (!word.example1.isNullOrBlank() && !word.gloss1.isNullOrBlank()) Triple(word.example1!!, word.gloss1!!, 1) else null,
-                    if (!word.example2.isNullOrBlank() && !word.gloss2.isNullOrBlank()) Triple(word.example2!!, word.gloss2!!, 2) else null,
-                    if (!word.example3.isNullOrBlank() && !word.gloss3.isNullOrBlank()) Triple(word.example3!!, word.gloss3!!, 3) else null
+            // === 1.4 关联词索引 ===
+            if (relatedWords.isNotEmpty()) {
+                HorizontalDivider(color = dividerColor)
+                Spacer(modifier = Modifier.height(14.dp))
+                DetailSectionHeader(
+                    title = stringResource(R.string.lib_word_detail_section_related_words)
                 )
+                Spacer(modifier = Modifier.height(10.dp))
+                RelatedWordsSection(
+                    relatedWords = relatedWords,
+                    isDark = isDark,
+                    onWordClick = onNavigateToWordDetail
+                )
+                Spacer(modifier = Modifier.height(24.dp))
+            }
 
-                if (examples.isNotEmpty()) {
-                    examples.forEach { (sentence, translation, index) ->
-                        ExampleCard(
-                            sentence = sentence,
-                            translation = translation,
-                            isDark = isDark,
-                            index = index,
-                            playingAudioId = playingAudioId,
-                            onPlayAudio = onPlayAudio,
-                            wordId = word.id,
-                            accentColor = accentColor
-                        )
-                        if (index < examples.size) {
-                             Spacer(modifier = Modifier.height(12.dp))
-                        }
-                    }
-                } else {
-                     Text(
-                        text = stringResource(R.string.lib_word_detail_examples_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 0.dp)
+            // === 1.5 语境例句（左栏序号 + 引文排版） ===
+            val examples = listOfNotNull(
+                if (!word.example1.isNullOrBlank() && !word.gloss1.isNullOrBlank()) Triple(word.example1!!, word.gloss1!!, 1) else null,
+                if (!word.example2.isNullOrBlank() && !word.gloss2.isNullOrBlank()) Triple(word.example2!!, word.gloss2!!, 2) else null,
+                if (!word.example3.isNullOrBlank() && !word.gloss3.isNullOrBlank()) Triple(word.example3!!, word.gloss3!!, 3) else null
+            )
+
+            HorizontalDivider(color = dividerColor)
+            Spacer(modifier = Modifier.height(14.dp))
+            DetailSectionHeader(
+                title = stringResource(R.string.lib_word_detail_section_examples),
+                trailing = if (examples.isNotEmpty()) stringResource(R.string.lib_word_detail_examples_count, examples.size) else null
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            if (examples.isNotEmpty()) {
+                examples.forEachIndexed { idx, (sentence, translation, index) ->
+                    EditorialExampleRow(
+                        sentence = sentence,
+                        translation = translation,
+                        isDark = isDark,
+                        index = index,
+                        playingAudioId = playingAudioId,
+                        onPlayAudio = onPlayAudio,
+                        wordId = word.id,
+                        accentColor = accentColor
                     )
+                    if (idx < examples.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = 4.dp),
+                            color = dividerColor.copy(alpha = 0.65f)
+                        )
+                    }
                 }
+            } else {
+                Text(
+                    text = stringResource(R.string.lib_word_detail_examples_empty),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
 
-                Spacer(modifier = Modifier.height(48.dp))
+            // === 1.6 版权页尾注 ===
+            Spacer(modifier = Modifier.height(24.dp))
+            HorizontalDivider(color = dividerColor)
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.lib_word_detail_colophon, word.stability, word.repetitionCount),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                )
+                Text(
+                    text = stringResource(R.string.lib_word_detail_swipe_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                )
             }
         }
 
@@ -430,7 +474,7 @@ private fun WordDetailContent(
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Rounded.Report,
+                            imageVector = Icons.Rounded.Flag,
                             contentDescription = stringResource(R.string.lib_word_detail_report_content_description),
                             tint = MaterialTheme.colorScheme.onSurface
                         )
@@ -441,58 +485,41 @@ private fun WordDetailContent(
     }
 }
 
-/**
- * Premium Card Container
- */
 @Composable
-private fun PremiumDetailCard(
-    isDark: Boolean,
-    modifier: Modifier = Modifier,
-    borderRadius: androidx.compose.ui.unit.Dp = 24.dp,
-    content: @Composable ColumnScope.() -> Unit
+private fun DetailSectionHeader(
+    title: String,
+    trailing: String? = null
 ) {
-    val containerColor = if (isDark) MaterialTheme.colorScheme.surfaceContainer else Color.White
-
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .softCardShadow(borderRadius = borderRadius, isDark = isDark),
-        shape = RoundedRectangle(borderRadius),
-        color = containerColor,
-        content = { Column(content = content) }
-    )
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (trailing != null) {
+            Text(
+                text = trailing,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+            )
+        }
+    }
 }
 
-/**
- * Detail Section Title (遵循标题与卡片对齐规范)
- */
-@Composable
-private fun DetailSectionTitle(
-    text: String,
-    modifier: Modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
-) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier
-    )
-}
-
-/**
- * Detail Tag (双轨单源同色、单容器架构)
- */
 @Composable
 private fun DetailTag(
     text: String,
     tagColor: Color,
-    height: androidx.compose.ui.unit.Dp = 28.dp,
-    horizontalPadding: androidx.compose.ui.unit.Dp = 12.dp,
+    height: androidx.compose.ui.unit.Dp = 24.dp,
+    horizontalPadding: androidx.compose.ui.unit.Dp = 10.dp,
     textStyle: androidx.compose.ui.text.TextStyle? = null
 ) {
     val isSoftTranslucent = LocalSettingIconStyle.current == SettingIconStyle.SOFT_TRANSLUCENT
-    val containerBg = if (isSoftTranslucent) tagColor.copy(alpha = 0.15f) else tagColor
+    val containerBg = if (isSoftTranslucent) tagColor.copy(alpha = 0.14f) else tagColor
     val contentColor = if (isSoftTranslucent) tagColor else Color.White
 
     Surface(
@@ -506,18 +533,15 @@ private fun DetailTag(
         ) {
             Text(
                 text = text,
-                style = (textStyle ?: MaterialTheme.typography.labelMedium).copy(fontWeight = FontWeight.Bold),
+                style = (textStyle ?: MaterialTheme.typography.labelMedium).copy(fontWeight = FontWeight.SemiBold),
                 color = contentColor
             )
         }
     }
 }
 
-/**
- * Example Sentence Card
- */
 @Composable
-private fun ExampleCard(
+private fun EditorialExampleRow(
     sentence: String,
     translation: String,
     isDark: Boolean,
@@ -525,60 +549,61 @@ private fun ExampleCard(
     playingAudioId: String?,
     onPlayAudio: (String, String?) -> Unit,
     wordId: Int,
-    accentColor: Color = MaterialTheme.colorScheme.primary
+    accentColor: Color
 ) {
     val exampleId = "example_${wordId}_$index"
+    val formattedIndex = index.toString().padStart(2, '0')
 
-    PremiumDetailCard(isDark = isDark) {
-        Row(
-            modifier = Modifier.padding(20.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            // Index Number
-            Text(
-                text = "$index.",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                color = accentColor.copy(alpha = 0.5f),
-                modifier = Modifier.padding(top = 2.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = formattedIndex,
+            style = MaterialTheme.typography.headlineSmall.copy(
+                fontWeight = FontWeight.Light,
+                fontFamily = NotoSerifJP
+            ),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+            modifier = Modifier.padding(top = 2.dp)
+        )
+
+        Spacer(modifier = Modifier.width(12.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            com.jian.nemo.core.ui.component.text.FuriganaText(
+                text = sentence,
+                baseTextStyle = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Normal,
+                    lineHeight = 26.sp,
+                    fontFamily = NotoSerifJP
+                ),
+                baseTextColor = MaterialTheme.colorScheme.onSurface,
+                furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.85f) else accentColor.copy(alpha = 0.75f),
+                furiganaTextSize = 10.sp,
+                furiganaFontFamily = NotoSerifJP
             )
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                com.jian.nemo.core.ui.component.text.FuriganaText(
-                    text = sentence,
-                    baseTextStyle = MaterialTheme.typography.bodyLarge.copy(
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Normal,
-                        lineHeight = 24.sp,
-                        fontFamily = NotoSerifJP
-                    ),
-                    baseTextColor = MaterialTheme.colorScheme.onSurface,
-                    furiganaTextColor = if (isDark) accentColor.copy(alpha = 0.8f) else accentColor.copy(alpha = 0.7f),
-                    furiganaTextSize = 10.sp,
-                    furiganaFontFamily = NotoSerifJP
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Translation
-                Text(
-                    text = translation,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Speaker Button
-            SpeakerButton(
-                isPlaying = playingAudioId == exampleId,
-                onClick = { onPlayAudio(sentence, exampleId) },
-                size = 44.dp,
-                tint = accentColor
+            Text(
+                text = translation,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+
+        Spacer(modifier = Modifier.width(8.dp))
+
+        SpeakerButton(
+            isPlaying = playingAudioId == exampleId,
+            onClick = { onPlayAudio(sentence, exampleId) },
+            size = 40.dp,
+            tint = accentColor
+        )
     }
 }
 
@@ -590,7 +615,7 @@ private fun RelatedWordsSection(
 ) {
     androidx.compose.foundation.lazy.LazyRow(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(relatedWords.size) { index ->
             val item = relatedWords[index]
@@ -610,18 +635,23 @@ private fun RelatedWordCard(
     onClick: () -> Unit
 ) {
     val tagColor = if (isDark) SystemColors.TealDark else SystemColors.Teal
+    val containerColor = if (isDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLowest
 
-    PremiumDetailCard(
-        isDark = isDark,
-        borderRadius = 16.dp,
+    Surface(
+        shape = RoundedRectangle(14.dp),
+        color = containerColor,
+        border = androidx.compose.foundation.BorderStroke(
+            width = 1.dp,
+            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        ),
         modifier = Modifier
-            .width(160.dp)
+            .width(156.dp)
             .clickable { onClick() }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(14.dp),
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.Start
         ) {
@@ -633,12 +663,11 @@ private fun RelatedWordCard(
                 textStyle = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp)
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
-            // Japanese
             Text(
                 text = item.relatedWord.japanese,
-                style = MaterialTheme.typography.titleLarge.copy(
+                style = MaterialTheme.typography.titleMedium.copy(
                     fontWeight = FontWeight.Bold,
                     fontFamily = NotoSerifJP
                 ),
@@ -648,12 +677,11 @@ private fun RelatedWordCard(
             )
 
             Spacer(modifier = Modifier.height(2.dp))
-            
-            // Hiragana (or placeholder to maintain height)
+
             if (item.relatedWord.hiragana.isNotEmpty() && item.relatedWord.hiragana != item.relatedWord.japanese) {
                 Text(
                     text = item.relatedWord.hiragana,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
@@ -661,20 +689,50 @@ private fun RelatedWordCard(
             } else {
                 Text(
                     text = " ",
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
-            // Meaning
             Text(
                 text = item.relatedWord.chinese,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@androidx.compose.ui.tooling.preview.Preview(name = "单词详情-浅色", showBackground = true)
+@Composable
+private fun WordDetailContentLightPreview() {
+    NemoTheme(darkTheme = false) {
+        WordDetailContent(
+            word = Word(
+                id = 10001,
+                rawId = "N1_0001",
+                japanese = "相容れない",
+                hiragana = "あいいれない",
+                chinese = "不相容，势不两立",
+                level = "N1",
+                pos = "連語",
+                example1 = "相[あ]い容[い]れない関[かん]係[けい]",
+                gloss1 = "势不两立的关系",
+                example2 = "両[りょう]者[しゃ]は相[あ]い容[い]れない。",
+                gloss2 = "双方互不相容。",
+                example3 = "性[せい]格[かく]が相[あ]い容[い]れない。",
+                gloss3 = "性格不合。",
+                repetitionCount = 5,
+                stability = 14.2f
+            ),
+            isDark = false,
+            playingAudioId = null,
+            onPlayAudio = { _, _ -> },
+            onBack = {},
+            onReportClick = {}
+        )
     }
 }

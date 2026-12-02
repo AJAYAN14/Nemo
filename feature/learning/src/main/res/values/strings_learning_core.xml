@@ -68,4 +68,46 @@
     <string name="learning_card_preview_mock_chinese">吃</string>
     <string name="learning_card_preview_mock_pos">动词</string>
     <string name="learning_card_preview_mock_example">ご飯を食べる</string>
+
+    <!-- 单词平面学习界面文案 -->
+    <string name="learning_word_remaining_count">剩余 %1$d</string>
+    <string name="learning_word_recall_hint">读音 · 含义</string>
+    <string name="learning_word_example_count">例句 · %1$d</string>
+
+    <!-- 单词学习页面预览数据 -->
+    <string name="learning_preview_word_japanese">下がる</string>
+    <string name="learning_preview_word_hiragana">さがる</string>
+    <string name="learning_preview_word_chinese">下降，降低；（本领、功能等）退步、衰退；后退</string>
+    <string name="learning_preview_word_level">N4</string>
+    <string name="learning_preview_word_pos">自动词 · 五段动词</string>
+    <string name="learning_preview_word_example1">旗[はた]が下[さ]がる。</string>
+    <string name="learning_preview_word_gloss1">旗子下降。</string>
+    <string name="learning_preview_word_example2">値段[ねだん]が下[さ]がる。</string>
+    <string name="learning_preview_word_gloss2">价格下降。</string>
+    <string name="learning_preview_word_example3">効率[こうりつ]が下[さ]がる。</string>
+    <string name="learning_preview_word_gloss3">效率降低。</string>
+    <string name="learning_preview_interval_again">1m</string>
+    <string name="learning_preview_interval_hard">10m</string>
+    <string name="learning_preview_interval_good">1d</string>
+    <string name="learning_preview_interval_easy">1d</string>
+
+    <!-- 语法平面学习界面文案与预览数据 -->
+    <string name="learning_grammar_recall_hint">接续 · 用法</string>
+    <string name="learning_grammar_usage_count">%1$d 种用法</string>
+    <string name="learning_grammar_example_count">例句 · %1$d</string>
+    <string name="learning_preview_grammar_title">〜うちに</string>
+    <string name="learning_preview_grammar_level">N3</string>
+    <string name="learning_preview_grammar_u1_subtype">趁着……（未变化前）</string>
+    <string name="learning_preview_grammar_u1_conn">动词基本形 / ない形 / ている形 ＋ うちに</string>
+    <string name="learning_preview_grammar_u1_exp">表示趁着某个状态还没有发生变化之前，赶紧做某事。后半句通常带有说话人的意志或行动。</string>
+    <string name="learning_preview_grammar_u1_tips">「〜ないうちに」表示“趁还没有……的时候”，后项多为积极主动的动作。</string>
+    <string name="learning_preview_grammar_u1_ex1">若[わか]いうちに、いろいろな経験[けいけん]をしておきたい。</string>
+    <string name="learning_preview_grammar_u1_tr1">想趁着年轻，积累各种各样的经验。</string>
+    <string name="learning_preview_grammar_u1_ex2">冷[さ]めないうちに、どうぞお召[め]し上[あ]がりください。</string>
+    <string name="learning_preview_grammar_u1_tr2">请趁热享用。</string>
+    <string name="learning_preview_grammar_u2_subtype">在……期间（不知不觉）</string>
+    <string name="learning_preview_grammar_u2_conn">动词ている形 / 动词基本形 ＋ うちに</string>
+    <string name="learning_preview_grammar_u2_exp">表示在某种动作或状态持续的过程中，不知不觉间自然发生了某种变化或结果。</string>
+    <string name="learning_preview_grammar_u2_ex1">音楽[おんがく]を聞[き]いているうちに、眠[ねむ]ってしまった。</string>
+    <string name="learning_preview_grammar_u2_tr1">听着音乐的过程中，不知不觉睡着了。</string>
 </resources>
