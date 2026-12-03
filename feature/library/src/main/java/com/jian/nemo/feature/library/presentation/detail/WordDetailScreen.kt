@@ -62,6 +62,7 @@ fun WordDetailScreen(
     val contextIds by viewModel.contextIds.collectAsState()
     val initialWord by viewModel.currentWord.collectAsState()
     val playingAudioId by viewModel.playingAudioId.collectAsState()
+    val resetHour by viewModel.learningDayResetHour.collectAsState()
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     // Reporting states
@@ -105,7 +106,8 @@ fun WordDetailScreen(
                     onBack = onNavigateBack,
                     onReportClick = viewModel::openReportDialog,
                     relatedWords = relatedWords,
-                    onNavigateToWordDetail = onNavigateToWordDetail
+                    onNavigateToWordDetail = onNavigateToWordDetail,
+                    resetHour = resetHour
                 )
             } else {
                 Box(
@@ -138,7 +140,8 @@ fun WordDetailScreen(
                         onBack = onNavigateBack,
                         onReportClick = viewModel::openReportDialog,
                         relatedWords = relatedWords,
-                        onNavigateToWordDetail = onNavigateToWordDetail
+                        onNavigateToWordDetail = onNavigateToWordDetail,
+                        resetHour = resetHour
                     )
                 } else {
                      Box(
@@ -197,7 +200,8 @@ private fun WordDetailContent(
     onBack: () -> Unit,
     onReportClick: () -> Unit,
     relatedWords: List<com.jian.nemo.core.domain.model.RelatedWordItem> = emptyList(),
-    onNavigateToWordDetail: (Int) -> Unit = {}
+    onNavigateToWordDetail: (Int) -> Unit = {},
+    resetHour: Int = 4
 ) {
     val backdrop = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
@@ -461,6 +465,7 @@ private fun WordDetailContent(
                     SrsStatusChip(
                         nextReviewDay = word.nextReviewDate,
                         repetitionCount = word.repetitionCount,
+                        resetHour = resetHour,
                         backdrop = backdrop
                     )
                 },

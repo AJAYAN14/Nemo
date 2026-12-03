@@ -1,10 +1,15 @@
 package com.jian.nemo.feature.learning.presentation.delegate
 
 import com.jian.nemo.core.common.Result
+import com.jian.nemo.core.domain.model.DictionarySyncResult
 import com.jian.nemo.core.domain.model.Word
+import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.repository.DictionarySyncStatus
 import com.jian.nemo.core.domain.repository.GrammarRepository
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.WordRepository
+import com.jian.nemo.core.domain.sync.InitialSyncStatus
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import com.jian.nemo.core.domain.usecase.grammar.GetDueGrammarsUseCase
 import com.jian.nemo.core.domain.usecase.grammar.GetLearningGrammarsUseCase
 import com.jian.nemo.core.domain.usecase.grammar.GetNewGrammarsUseCase
@@ -223,5 +228,220 @@ class SessionLifecycleDelegateTest {
         assertEquals(20, testStateUpdater.currentState.dailyGoal)
         assertEquals(5, testStateUpdater.currentState.completedToday)
         verify(exactly = 1) { undoDelegate.clearSnapshots() }
+    }
+
+    @Test
+    fun `handleStart - enters PreparingData and never clears session when dictionary fails to prepare`() = testScope.runTest {
+        val dictManager = mockk<DictionarySyncManager>(relaxed = true)
+        val syncController = mockk<RealtimeSyncController>(relaxed = true)
+        every { dictManager.isSyncingFlow } returns MutableStateFlow(false)
+        every { dictManager.syncStatusFlow } returns MutableStateFlow(DictionarySyncStatus.Failed)
+        coEvery { dictManager.isDictionaryReady() } returns false
+        coEvery { dictManager.performDictionarySync(any(), any()) } returns DictionarySyncResult()
+        every { syncController.initialSyncStatusFlow } returns MutableStateFlow(InitialSyncStatus.Ready)
+        coEvery { syncController.isInitialSyncCompletedForCurrentUser() } returns true
+
+        val guardedDelegate = SessionLifecycleDelegate(
+            sessionLoader = sessionLoader,
+            learningSessionPolicy = learningSessionPolicy,
+            wordRepository = wordRepository,
+            grammarRepository = grammarRepository,
+            getNewWordsUseCase = getNewWordsUseCase,
+            getDueWordsUseCase = getDueWordsUseCase,
+            getLearningWordsUseCase = getLearningWordsUseCase,
+            getTodayLearnedWordsCountUseCase = getTodayLearnedWordsCountUseCase,
+            getNewGrammarsUseCase = getNewGrammarsUseCase,
+            getDueGrammarsUseCase = getDueGrammarsUseCase,
+            getLearningGrammarsUseCase = getLearningGrammarsUseCase,
+            getTodayLearnedGrammarsCountUseCase = getTodayLearnedGrammarsCountUseCase,
+            settingsRepository = settingsRepository,
+            cloudBackupManager = cloudBackupManager,
+            sessionState = sessionState,
+            stateUpdater = testStateUpdater,
+            scope = testScope,
+            settingsDelegate = settingsDelegate,
+            undoDelegate = undoDelegate,
+            statsTimerDelegate = statsTimerDelegate,
+            queueNavigationDelegate = queueNavigationDelegate,
+            srsIntervalPreview = srsIntervalPreview,
+            dictionarySyncManager = dictManager,
+            realtimeSyncController = syncController
+        )
+
+        guardedDelegate.handleStart()
+        advanceUntilIdle()
+
+        assertEquals(LearningStatus.Error, testStateUpdater.currentState.status)
+        verify(exactly = 0) { queueNavigationDelegate.clearSession() }
+    }
+
+    @Test
+    fun `handleStart - waits in PreparingData then loads session once dictionary and initial sync become ready`() = testScope.runTest {
+        val word = createTestWord(2)
+        val dictManager = mockk<DictionarySyncManager>(relaxed = true)
+        val syncController = mockk<RealtimeSyncController>(relaxed = true)
+        var ready = false
+        val syncStatusFlow = MutableStateFlow(DictionarySyncStatus.Syncing)
+        val initialStatusFlow = MutableStateFlow(InitialSyncStatus.Syncing)
+
+        every { dictManager.isSyncingFlow } returns MutableStateFlow(false)
+        every { dictManager.syncStatusFlow } returns syncStatusFlow
+        coEvery { dictManager.isDictionaryReady() } answers { ready }
+        coEvery { dictManager.performDictionarySync(any(), any()) } answers {
+            ready = true
+            syncStatusFlow.value = DictionarySyncStatus.Ready
+            DictionarySyncResult(updatedWords = 1000, updatedGrammars = 200)
+        }
+        every { syncController.initialSyncStatusFlow } returns initialStatusFlow
+        coEvery { syncController.isInitialSyncCompletedForCurrentUser() } answers {
+            initialStatusFlow.value == InitialSyncStatus.Ready
+        }
+        coEvery {
+            sessionLoader.loadSession<Word>(
+                level = any(),
+                dailyGoal = any(),
+                completedToday = any(),
+                savedSession = any(),
+                getItemsByIds = any(),
+                getDueItems = any(),
+                getNewItems = any(),
+                getLearningItems = any(),
+                getItemId = any(),
+                filterByLevel = any(),
+                isItemNew = any(),
+                sessionBatchSize = any(),
+                backlogStrategy = any(),
+                maxDailyReviews = any(),
+                todayReviewedCount = any(),
+                todayEpochDay = any()
+            )
+        } returns SessionLoadResult.NewSession(
+            items = listOf(word),
+            dueCount = 0,
+            newCount = 1,
+            dailyGoal = 20,
+            completedToday = 5
+        )
+
+        val guardedDelegate = SessionLifecycleDelegate(
+            sessionLoader = sessionLoader,
+            learningSessionPolicy = learningSessionPolicy,
+            wordRepository = wordRepository,
+            grammarRepository = grammarRepository,
+            getNewWordsUseCase = getNewWordsUseCase,
+            getDueWordsUseCase = getDueWordsUseCase,
+            getLearningWordsUseCase = getLearningWordsUseCase,
+            getTodayLearnedWordsCountUseCase = getTodayLearnedWordsCountUseCase,
+            getNewGrammarsUseCase = getNewGrammarsUseCase,
+            getDueGrammarsUseCase = getDueGrammarsUseCase,
+            getLearningGrammarsUseCase = getLearningGrammarsUseCase,
+            getTodayLearnedGrammarsCountUseCase = getTodayLearnedGrammarsCountUseCase,
+            settingsRepository = settingsRepository,
+            cloudBackupManager = cloudBackupManager,
+            sessionState = sessionState,
+            stateUpdater = testStateUpdater,
+            scope = testScope,
+            settingsDelegate = settingsDelegate,
+            undoDelegate = undoDelegate,
+            statsTimerDelegate = statsTimerDelegate,
+            queueNavigationDelegate = queueNavigationDelegate,
+            srsIntervalPreview = srsIntervalPreview,
+            dictionarySyncManager = dictManager,
+            realtimeSyncController = syncController
+        )
+
+        guardedDelegate.handleStart()
+        runCurrent()
+        assertEquals(LearningStatus.PreparingData, testStateUpdater.currentState.status)
+        verify(exactly = 0) { queueNavigationDelegate.clearSession() }
+
+        initialStatusFlow.value = InitialSyncStatus.Ready
+        advanceUntilIdle()
+
+        assertEquals(LearningStatus.Learning, testStateUpdater.currentState.status)
+        assertEquals(word, testStateUpdater.currentState.currentWord)
+    }
+
+    @Test
+    fun `handleBonusStart - uses learningDayResetHourFlow to lock session day and partition overdue items`() = testScope.runTest {
+        val customResetHour = 6
+        val expectedLogicalDay = com.jian.nemo.core.common.util.DateTimeUtils.getLearningDay(customResetHour)
+        val dueWord = createTestWord(101).copy(repetitionCount = 2, type = 2, interval = 3)
+        every { settingsRepository.learningDayResetHourFlow } returns flowOf(customResetHour)
+        every { getDueWordsUseCase() } returns flowOf(Result.Success(listOf(dueWord)))
+        every {
+            learningSessionPolicy.partitionOverdueItems(listOf(dueWord), expectedLogicalDay)
+        } returns com.jian.nemo.feature.learning.domain.OverduePartition(
+            p0UrgentRescue = emptyList(),
+            p1DeepOverdue = emptyList(),
+            p2RegularCurrent = listOf(dueWord),
+            p3Stale = emptyList()
+        )
+
+        sessionLifecycleDelegate.handleBonusStart(
+            count = 10,
+            bonusMode = com.jian.nemo.core.ui.component.dialog.BonusMode.ReviewBacklog
+        )
+        advanceUntilIdle()
+
+        assertEquals(expectedLogicalDay, sessionState.sessionLockedDay)
+        verify(exactly = 1) {
+            learningSessionPolicy.partitionOverdueItems(listOf(dueWord), expectedLogicalDay)
+        }
+        assertEquals(LearningStatus.Learning, testStateUpdater.currentState.status)
+        assertEquals(dueWord, testStateUpdater.currentState.currentWord)
+    }
+
+    @Test
+    fun `reconcileActiveSessionForGoalChange - dynamically trims untouched new cards while keeping step-0 card`() = testScope.runTest {
+        val step0Word = createTestWord(1).copy(type = 1)
+        val untouchedWord = createTestWord(2)
+        val realLoader = SessionLoader(LearningSessionPolicy())
+        val delegateWithRealLoader = SessionLifecycleDelegate(
+            sessionLoader = realLoader,
+            learningSessionPolicy = learningSessionPolicy,
+            wordRepository = wordRepository,
+            grammarRepository = grammarRepository,
+            getNewWordsUseCase = getNewWordsUseCase,
+            getDueWordsUseCase = getDueWordsUseCase,
+            getLearningWordsUseCase = getLearningWordsUseCase,
+            getTodayLearnedWordsCountUseCase = getTodayLearnedWordsCountUseCase,
+            getNewGrammarsUseCase = getNewGrammarsUseCase,
+            getDueGrammarsUseCase = getDueGrammarsUseCase,
+            getLearningGrammarsUseCase = getLearningGrammarsUseCase,
+            getTodayLearnedGrammarsCountUseCase = getTodayLearnedGrammarsCountUseCase,
+            settingsRepository = settingsRepository,
+            cloudBackupManager = cloudBackupManager,
+            sessionState = sessionState,
+            stateUpdater = testStateUpdater,
+            scope = testScope,
+            settingsDelegate = settingsDelegate,
+            undoDelegate = undoDelegate,
+            statsTimerDelegate = statsTimerDelegate,
+            queueNavigationDelegate = queueNavigationDelegate,
+            srsIntervalPreview = srsIntervalPreview
+        )
+
+        coEvery { wordRepository.getWordsByIds(any()) } returns listOf(step0Word, untouchedWord)
+        every { getTodayLearnedWordsCountUseCase() } returns flowOf(Result.Success(10))
+        sessionState.learningSteps[1] = 0
+        testStateUpdater.update {
+            it.copy(
+                learningMode = LearningMode.Word,
+                status = LearningStatus.Learning,
+                wordList = listOf(step0Word, untouchedWord),
+                currentIndex = 0,
+                currentWord = step0Word,
+                dailyGoal = 20,
+                completedToday = 10
+            )
+        }
+
+        delegateWithRealLoader.reconcileActiveSessionForGoalChange(5)
+        advanceUntilIdle()
+
+        assertEquals(listOf(1), testStateUpdater.currentState.wordList.map { it.id })
+        assertEquals(5, testStateUpdater.currentState.dailyGoal)
+        assertEquals(0, sessionState.learningSteps[1])
     }
 }

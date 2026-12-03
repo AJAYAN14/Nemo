@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Update
+import androidx.room.Upsert
 import com.jian.nemo.core.data.local.entity.GrammarEntity
 import com.jian.nemo.core.data.local.entity.GrammarStudyStateUpdate
 import com.jian.nemo.core.data.local.entity.GrammarStudyStateEntity
@@ -40,9 +41,9 @@ interface GrammarDao {
     suspend fun getIdsIn(ids: List<Int>): List<Int>
 
     /**
-     * 批量插入或更新 (用于同步)
+     * 批量插入或更新（ON CONFLICT DO UPDATE，避免 DELETE+INSERT 触发外键约束或级联删除错题）
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(grammars: List<GrammarEntity>)
 
     /**
@@ -90,6 +91,16 @@ interface GrammarDao {
         WHERE last_modified_time > :timestamp
     """)
     suspend fun countModifiedSince(timestamp: Long): Int
+
+    @Query("SELECT * FROM grammars WHERE raw_id = :rawId LIMIT 1")
+    suspend fun getGrammarByRawId(rawId: String): GrammarEntity?
+
+    @Query("SELECT raw_id FROM grammars WHERE id = :id LIMIT 1")
+    suspend fun getRawIdByIdSync(id: Int): String?
+
+    @Transaction
+    @Query("SELECT * FROM grammars WHERE id = :id LIMIT 1")
+    suspend fun getGrammarWithUsagesSync(id: Int): GrammarWithUsages?
 
     @Query("""
         SELECT g.* FROM grammars g

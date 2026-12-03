@@ -305,6 +305,7 @@ class LearningBehaviorContractTest {
 
         coEvery { updateWordUseCase(any()) } returns Result.Success(Unit)
         coEvery { studyRecordRepository.incrementLearnedWords(any()) } returns Result.Success(Unit)
+        coEvery { studyRecordRepository.incrementLearnedWordsOnDate(any(), any()) } returns Result.Success(Unit)
 
         val originalWord = createTestWord(42, "記憶")
         val snapshot = UndoSnapshot(
@@ -339,7 +340,7 @@ class LearningBehaviorContractTest {
 
         // 1. 验证数据库/UseCase 恢复调用
         coVerify(exactly = 1) { updateWordUseCase(originalWord) }
-        coVerify(exactly = 1) { studyRecordRepository.incrementLearnedWords(-1) }
+        coVerify(exactly = 1) { studyRecordRepository.incrementLearnedWordsOnDate(-1, any()) }
 
         // 2. 验证内存 Map/Set 恢复
         assertEquals(mapOf(42 to 1), sessionState.learningSteps)

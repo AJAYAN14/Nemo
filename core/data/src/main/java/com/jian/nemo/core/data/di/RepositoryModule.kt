@@ -45,6 +45,8 @@ import com.jian.nemo.core.domain.repository.TestRecordRepository
 import com.jian.nemo.core.data.repository.TestRecordRepositoryImpl
 import com.jian.nemo.core.domain.repository.AvatarStorageRepository
 import com.jian.nemo.core.data.repository.DefaultAvatarStorageRepository
+import com.jian.nemo.core.data.sync.RealtimeSyncEngine
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
 /**
  * Repository 依赖注入模块
@@ -222,4 +224,10 @@ abstract class RepositoryModule {
     abstract fun bindAvatarStorageRepository(
         impl: DefaultAvatarStorageRepository
     ): AvatarStorageRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindRealtimeSyncController(
+        impl: RealtimeSyncEngine
+    ): RealtimeSyncController
 }

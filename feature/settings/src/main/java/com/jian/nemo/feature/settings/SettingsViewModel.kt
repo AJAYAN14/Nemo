@@ -16,6 +16,8 @@ import android.util.Log
 import javax.inject.Inject
 import com.jian.nemo.feature.settings.R
 import com.jian.nemo.core.data.manager.CloudBackupManager
+import com.jian.nemo.core.domain.sync.InitialSyncStatus
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
 /**
  * 设置界面ViewModel
@@ -37,6 +39,7 @@ class SettingsViewModel @Inject constructor(
     private val audioRepository: com.jian.nemo.core.domain.repository.AudioRepository,
     private val cloudBackupManager: CloudBackupManager,
     private val dictionarySyncManager: com.jian.nemo.core.domain.repository.DictionarySyncManager,
+    private val realtimeSyncController: RealtimeSyncController,
     private val appVersionInfo: AppVersionInfo,
     private val application: android.app.Application
 ) : ViewModel() {
@@ -68,6 +71,12 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             dictionarySyncManager.isSyncingFlow.collect { isSyncing ->
                 _uiState.update { it.copy(isDictionarySyncing = isSyncing) }
+            }
+        }
+        viewModelScope.launch {
+            realtimeSyncController.initialSyncStatusFlow.collect { status ->
+                val ready = !uiState.value.isLoggedIn || status == InitialSyncStatus.Ready
+                _uiState.update { it.copy(isInitialSyncReady = ready) }
             }
         }
     }
@@ -413,6 +422,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun importData(uri: android.net.Uri) {
+         if (!_uiState.value.isDictionaryReady) {
+            _uiState.update { it.copy(toastMessage = application.getString(R.string.settings_toast_dictionary_preparing)) }
+            return
+         }
          viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             try {
@@ -431,13 +444,20 @@ class SettingsViewModel @Inject constructor(
     private val BACKUP_DEBOUNCE_INTERVAL = 60_000L
 
     private fun backupToCloud() {
-        val currentTime = System.currentTimeMillis()
-        if (currentTime - lastSuccessfulBackupTime < BACKUP_DEBOUNCE_INTERVAL) {
-            _uiState.update { it.copy(toastMessage = application.getString(R.string.settings_toast_backup_too_frequent)) }
+        if (!_uiState.value.isDictionaryReady) {
+            _uiState.update { it.copy(toastMessage = application.getString(R.string.settings_toast_dictionary_preparing)) }
             return
         }
-
         viewModelScope.launch {
+            if (!realtimeSyncController.isInitialSyncCompletedForCurrentUser()) {
+                _uiState.update { it.copy(toastMessage = application.getString(R.string.settings_toast_syncing_before_backup)) }
+                return@launch
+            }
+            val currentTime = System.currentTimeMillis()
+            if (currentTime - lastSuccessfulBackupTime < BACKUP_DEBOUNCE_INTERVAL) {
+                _uiState.update { it.copy(toastMessage = application.getString(R.string.settings_toast_backup_too_frequent)) }
+                return@launch
+            }
             _uiState.update { it.copy(isCloudSyncing = true) }
             try {
                 cloudBackupManager.uploadBackup()

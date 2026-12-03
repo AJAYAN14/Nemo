@@ -6,7 +6,11 @@ import com.jian.nemo.core.data.repository.NotificationRepositoryImpl
 import com.jian.nemo.core.domain.model.AppNotification
 import com.jian.nemo.core.domain.model.User
 import com.jian.nemo.core.domain.repository.ConfigRepository
+import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.repository.DictionarySyncStatus
 import com.jian.nemo.core.domain.repository.SettingIconStyle
+import com.jian.nemo.core.domain.sync.InitialSyncStatus
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import com.jian.nemo.core.domain.usecase.auth.GetUserFlowUseCase
 import com.jian.nemo.core.domain.model.LearningMode
 import com.jian.nemo.feature.learning.R
@@ -25,7 +29,9 @@ class HomeViewModel @Inject constructor(
     private val settingsRepository: com.jian.nemo.core.domain.repository.SettingsRepository,
     private val notificationRepository: NotificationRepositoryImpl,
     private val configRepository: ConfigRepository,
-    private val getUserFlowUseCase: GetUserFlowUseCase
+    private val getUserFlowUseCase: GetUserFlowUseCase,
+    private val dictionarySyncManager: DictionarySyncManager,
+    private val realtimeSyncController: RealtimeSyncController
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
@@ -36,6 +42,27 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             getUserFlowUseCase().collect { user ->
                 _uiState.update { it.copy(user = user) }
+            }
+        }
+
+        // 监听词库与首次云端对账状态，未就绪前保护主入口按钮
+        viewModelScope.launch {
+            combine(
+                dictionarySyncManager.isDictionaryReadyFlow,
+                dictionarySyncManager.syncStatusFlow,
+                realtimeSyncController.initialSyncStatusFlow,
+                getUserFlowUseCase()
+            ) { isDictReady, dictStatus, initialStatus, user ->
+                when {
+                    !isDictReady && dictStatus == DictionarySyncStatus.Failed -> HomeReadinessState.SyncFailed
+                    !isDictReady -> HomeReadinessState.PreparingDictionary
+                    user != null && initialStatus == InitialSyncStatus.Failed -> HomeReadinessState.SyncFailed
+                    user != null && initialStatus == InitialSyncStatus.Syncing ->
+                        HomeReadinessState.SyncingUserData
+                    else -> HomeReadinessState.Ready
+                }
+            }.collect { readiness ->
+                _uiState.update { it.copy(readinessState = readiness) }
             }
         }
 
@@ -151,6 +178,17 @@ class HomeViewModel @Inject constructor(
             _uiState.update { it.copy(activeNotification = null) }
         }
     }
+
+    fun retryDataPreparation() {
+        realtimeSyncController.retryInitialSync()
+    }
+}
+
+enum class HomeReadinessState {
+    PreparingDictionary,
+    SyncingUserData,
+    SyncFailed,
+    Ready
 }
 
 data class HomeUiState(
@@ -174,7 +212,10 @@ data class HomeUiState(
     val user: User? = null,
 
     // 图标视觉风格
-    val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID
+    val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID,
+
+    // 词库与首次同步就绪状态
+    val readinessState: HomeReadinessState = HomeReadinessState.PreparingDictionary
 ) {
     val progressFraction: Float
         get() = if (dailyGoal > 0) (currentProgress.toFloat() / dailyGoal).coerceIn(0f, 1f) else 0f

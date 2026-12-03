@@ -104,10 +104,12 @@ class RatingDelegate(
                         stateUpdater.update { it.copy(status = LearningStatus.Learning) }
                         return@launch
                     }
+                    val hasStep = sessionState.learningSteps.containsKey(word.id)
                     currentItem = LearningItem.WordItem(
                         word = word,
                         step = sessionState.learningSteps[word.id] ?: 0,
-                        dueTime = sessionState.learningDueTimes[word.id] ?: 0L
+                        dueTime = sessionState.learningDueTimes[word.id] ?: 0L,
+                        type = if (word.type == 0 && hasStep) 1 else word.type
                     )
                 } else {
                     val (rearrangedList, newIndex) = learningQueueManager.handleSkippedItemsOnRating(state.grammarList, state.currentGrammarIndex)
@@ -124,10 +126,12 @@ class RatingDelegate(
                         stateUpdater.update { it.copy(status = LearningStatus.Learning) }
                         return@launch
                     }
+                    val hasStep = sessionState.learningSteps.containsKey(grammar.id)
                     currentItem = LearningItem.GrammarItem(
                         grammar = grammar,
                         step = sessionState.learningSteps[grammar.id] ?: 0,
-                        dueTime = sessionState.learningDueTimes[grammar.id] ?: 0L
+                        dueTime = sessionState.learningDueTimes[grammar.id] ?: 0L,
+                        type = if (grammar.type == 0 && hasStep) 1 else grammar.type
                     )
                 }
 
@@ -440,8 +444,8 @@ class RatingDelegate(
                         }
 
                         if (isGraduation) {
-                            if (isNew) studyRecordRepository.incrementLearnedWords(1)
-                            else studyRecordRepository.incrementReviewedWords(1)
+                            if (isNew) studyRecordRepository.incrementLearnedWordsOnDate(1, today)
+                            else studyRecordRepository.incrementReviewedWordsOnDate(1, today)
 
                             if (!isNew) {
                                 settingsRepository.addTodayTestedWordId(word.id)
@@ -486,8 +490,8 @@ class RatingDelegate(
                         }
 
                         if (isGraduation) {
-                            if (isNew) studyRecordRepository.incrementLearnedGrammars(1)
-                            else studyRecordRepository.incrementReviewedGrammars(1)
+                            if (isNew) studyRecordRepository.incrementLearnedGrammarsOnDate(1, today)
+                            else studyRecordRepository.incrementReviewedGrammarsOnDate(1, today)
 
                             if (!isNew) {
                                 settingsRepository.addTodayTestedGrammarId(grammar.id)

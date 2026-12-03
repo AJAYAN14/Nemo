@@ -64,11 +64,7 @@ class StatsTimerDelegate(
         return sessionStatsManager.completeSession(mode, today)
     }
 
-    /** 触发即时云端备份（供 SessionLifecycleDelegate.Completed 分支调用） */
     fun triggerCloudBackup() {
-        scope.launch(Dispatchers.IO) {
-            cloudBackupManager.performImmediateAutoBackup()
-        }
     }
 
     /** 恢复计时器原始调用（供 SessionLifecycleDelegate 在加载会话时调用，无守卫） */
@@ -111,11 +107,6 @@ class StatsTimerDelegate(
         undoDelegate.syncUndoAvailability()
         syncTodayCounts()
 
-        // 触发即时自动备份
-        scope.launch(Dispatchers.IO) {
-            cloudBackupManager.performImmediateAutoBackup()
-        }
-
         println("会话完成！")
     }
 
@@ -125,8 +116,17 @@ class StatsTimerDelegate(
             val today = sessionState.lockedDayOrToday()
             val isWordMode = stateUpdater.currentState.learningMode == LearningMode.Word
 
+            val currentLiveDay = DateTimeUtils.getLearningDay(sessionState.resetHour)
+            val isDayCrossedMidSession = sessionState.sessionLockedDay != null && sessionState.sessionLockedDay != currentLiveDay
+
             val newCount = try {
-                if (isWordMode) {
+                if (isDayCrossedMidSession) {
+                    if (isWordMode) {
+                        wordRepository.getTodayLearnedWords(today).first().size
+                    } else {
+                        grammarRepository.getTodayLearnedGrammars(today).first().size
+                    }
+                } else if (isWordMode) {
                     getTodayLearnedWordsCountUseCase()
                         .first { it !is Result.Loading }
                         .let { if (it is Result.Success) it.data else 0 }
@@ -151,6 +151,7 @@ class StatsTimerDelegate(
 
             stateUpdater.update {
                 it.copy(
+                    completedToday = newCount,
                     sessionNewCount = newCount,
                     sessionReviewCount = reviewCount,
                     todayReviewedCount = reviewCount,

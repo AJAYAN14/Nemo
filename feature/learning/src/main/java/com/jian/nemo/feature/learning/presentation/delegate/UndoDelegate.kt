@@ -52,7 +52,7 @@ class UndoDelegate(
     /** 保存评分前快照（原 VM.saveUndoSnapshot） */
     fun saveUndoSnapshot() {
         val state = stateUpdater.currentState
-        val currentItem = state.currentLearningItem() ?: return
+        val currentItem = state.currentLearningItem(sessionState) ?: return
 
         val snapshot = UndoSnapshot(
             item = currentItem,
@@ -69,7 +69,8 @@ class UndoDelegate(
             completedToday = state.completedToday,
             completedThisSession = state.completedThisSession,
             sessionProcessedCount = state.sessionProcessedCount,
-            wasNew = currentItem.isNew
+            wasNew = currentItem.isNew,
+            recordDay = sessionState.lockedDayOrToday()
         )
 
         learningUndoHelper.saveSnapshot(snapshot)
@@ -88,6 +89,13 @@ class UndoDelegate(
     fun clearSnapshots() {
         learningUndoHelper.clear()
         syncUndoAvailability()
+    }
+
+    fun clearIfMatches(itemId: Int) {
+        if (learningUndoHelper.peekItemId() == itemId) {
+            learningUndoHelper.clear()
+            syncUndoAvailability()
+        }
     }
 
     /** 撤销上一次评分（原 VM.undo） */
@@ -137,22 +145,23 @@ class UndoDelegate(
             try {
                 previousPersistJob?.join()
 
+                val targetDay = if (snapshot.recordDay > 0L) snapshot.recordDay else sessionState.lockedDayOrToday()
                 // 恢复数据库状态
                 when (snapshot.item) {
                     is LearningItem.WordItem -> {
                         snapshot.originalWord?.let { updateWordUseCase(it) }
                         if (snapshot.wasNew) {
-                            studyRecordRepository.incrementLearnedWords(-1)
+                            studyRecordRepository.incrementLearnedWordsOnDate(-1, targetDay)
                         } else {
-                            studyRecordRepository.incrementReviewedWords(-1)
+                            studyRecordRepository.incrementReviewedWordsOnDate(-1, targetDay)
                         }
                     }
                     is LearningItem.GrammarItem -> {
                         snapshot.originalGrammar?.let { updateGrammarUseCase(it) }
                         if (snapshot.wasNew) {
-                            studyRecordRepository.incrementLearnedGrammars(-1)
+                            studyRecordRepository.incrementLearnedGrammarsOnDate(-1, targetDay)
                         } else {
-                            studyRecordRepository.incrementReviewedGrammars(-1)
+                            studyRecordRepository.incrementReviewedGrammarsOnDate(-1, targetDay)
                         }
                     }
                 }

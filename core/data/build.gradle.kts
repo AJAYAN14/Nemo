@@ -64,13 +64,20 @@ dependencies {
 
 
 
-    // Supabase (Auth + Storage + Postgrest + Functions)
+    // Supabase (Auth + Storage + Postgrest + Realtime + Functions)
     implementation(platform(libs.supabase.bom))
     implementation(libs.supabase.auth)
     implementation(libs.supabase.storage)
     implementation(libs.supabase.postgrest)
-    implementation(libs.supabase.functions) // Add Functions module
-    implementation(libs.ktor.client.android)
+    implementation(libs.supabase.realtime)
+    implementation(libs.supabase.functions)
+    implementation(libs.ktor.client.okhttp)
+
+    // Lifecycle & WorkManager
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.work.runtime.ktx)
+    implementation(libs.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
 
     // OkHttp
     implementation(libs.okhttp)

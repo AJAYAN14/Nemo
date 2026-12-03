@@ -16,9 +16,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import com.jian.nemo.core.domain.repository.AudioRepository
 import com.jian.nemo.core.domain.repository.ContentReportRepository
+import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.TtsEvent
 import com.jian.nemo.core.domain.usecase.audio.PlayTtsUseCase
 import com.jian.nemo.core.ui.navigation.DetailContextHolder
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 
 /**
  * 语法详情 ViewModel
@@ -32,8 +35,12 @@ class GrammarDetailViewModel @Inject constructor(
     private val grammarRepository: GrammarRepository,
     private val playTtsUseCase: PlayTtsUseCase,
     private val audioRepository: AudioRepository,
-    private val contentReportRepository: ContentReportRepository
+    private val contentReportRepository: ContentReportRepository,
+    settingsRepository: SettingsRepository
 ) : ViewModel() {
+
+    val learningDayResetHour = settingsRepository.learningDayResetHourFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 4)
 
     // Audio Status
     private val _playingAudioId = MutableStateFlow<String?>(null)

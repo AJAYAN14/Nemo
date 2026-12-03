@@ -224,6 +224,13 @@ interface SettingsRepository {
     suspend fun updateDailyStreak()
 
     /**
+     * 按指定逻辑学习日更新连续学习天数（用于跨重置整点锁定的学习会话）
+     */
+    suspend fun updateDailyStreakForDate(date: Long) {
+        updateDailyStreak()
+    }
+
+    /**
      * 连续测试天数Flow
      * 默认值: 0
      */
@@ -437,6 +444,18 @@ interface SettingsRepository {
      */
     suspend fun saveWordSession(ids: List<Int>, currentIndex: Int, level: String, steps: Map<Int, Int>, waitingUntil: Long = 0L, isAnswerShown: Boolean = false)
 
+    suspend fun saveWordSession(
+        ids: List<Int>,
+        currentIndex: Int,
+        level: String,
+        steps: Map<Int, Int>,
+        waitingUntil: Long,
+        isAnswerShown: Boolean,
+        dueTimes: Map<Int, Long>
+    ) {
+        saveWordSession(ids, currentIndex, level, steps, waitingUntil, isAnswerShown)
+    }
+
     /**
      * 获取单词学习会话
      * @return Triple(IDs, CurrentIndex, Level, Steps) or null if invalid/empty
@@ -468,6 +487,18 @@ interface SettingsRepository {
      */
     suspend fun saveGrammarSession(ids: List<Int>, currentIndex: Int, level: String, steps: Map<Int, Int>, waitingUntil: Long = 0L, isAnswerShown: Boolean = false)
 
+    suspend fun saveGrammarSession(
+        ids: List<Int>,
+        currentIndex: Int,
+        level: String,
+        steps: Map<Int, Int>,
+        waitingUntil: Long,
+        isAnswerShown: Boolean,
+        dueTimes: Map<Int, Long>
+    ) {
+        saveGrammarSession(ids, currentIndex, level, steps, waitingUntil, isAnswerShown)
+    }
+
     /**
      * 获取语法学习会话
      */
@@ -495,6 +526,11 @@ interface SettingsRepository {
     val lastContentVersionFlow: Flow<Int>
     suspend fun getLastContentVersion(): Int
     suspend fun setLastContentVersion(version: Int)
+
+    /** 词库是否已完成完整全量拉取 */
+    val isFullDictionarySyncedFlow: Flow<Boolean>
+    suspend fun getIsFullDictionarySynced(): Boolean
+    suspend fun setIsFullDictionarySynced(synced: Boolean)
 
     /** v23 数据库同形异义词 Bug 修复标记 */
     suspend fun getHasAppliedV23Fix(): Boolean
@@ -790,7 +826,8 @@ data class SessionData(
     val level: String,
     val steps: Map<Int, Int>, // ID -> Step Index
     val waitingUntil: Long = 0L,
-    val isAnswerShown: Boolean = false
+    val isAnswerShown: Boolean = false,
+    val dueTimes: Map<Int, Long> = emptyMap()
 )
 
 /**

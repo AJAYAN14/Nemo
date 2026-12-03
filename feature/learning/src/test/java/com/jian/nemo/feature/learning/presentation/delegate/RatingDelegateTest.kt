@@ -110,6 +110,8 @@ class RatingDelegateTest {
         coEvery { updateGrammarUseCase(any()) } returns Result.Success(Unit)
         coEvery { studyRecordRepository.incrementLearnedWords(any()) } returns Result.Success(Unit)
         coEvery { studyRecordRepository.incrementReviewedWords(any()) } returns Result.Success(Unit)
+        coEvery { studyRecordRepository.incrementLearnedWordsOnDate(any(), any()) } returns Result.Success(Unit)
+        coEvery { studyRecordRepository.incrementReviewedWordsOnDate(any(), any()) } returns Result.Success(Unit)
 
         every { srsCalculator.calculate(any(), any(), any()) } returns SrsUpdateResult(
             repetitionCount = 2,
@@ -287,5 +289,33 @@ class RatingDelegateTest {
 
         // 由于防抖处于 Processing，不执行任何保存快照或调度
         verify(exactly = 0) { undoDelegate.saveUndoSnapshot() }
+    }
+
+    @Test
+    fun `rate - graduating new word records study count on sessionLockedDay across reset boundary`() = testScope.runTest {
+        val lockedDay = 20500L
+        sessionState.sessionLockedDay = lockedDay
+        val word = createTestWord(99, isNew = true)
+        testStateUpdater.update {
+            it.copy(
+                learningMode = LearningMode.Word,
+                wordList = listOf(word),
+                currentIndex = 0,
+                currentWord = word,
+                status = LearningStatus.Learning
+            )
+        }
+        every {
+            learningScheduler.schedulePass(any(), any(), any(), any())
+        } returns ScheduleResult.Graduate(
+            item = LearningItem.WordItem(word),
+            quality = 4
+        )
+
+        ratingDelegate.rate(4)
+        sessionState.persistJob?.join()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { studyRecordRepository.incrementLearnedWordsOnDate(1, lockedDay) }
     }
 }

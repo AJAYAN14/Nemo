@@ -10,10 +10,12 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.realtime.Realtime
 import io.github.jan.supabase.functions.Functions
 import io.github.jan.supabase.serializer.KotlinXSerializer
 import io.github.jan.supabase.compose.auth.ComposeAuth
 import io.github.jan.supabase.compose.auth.googleNativeLogin
+import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.serialization.json.Json
 import javax.inject.Singleton
 
@@ -27,6 +29,7 @@ object SupabaseModule {
         supabaseUrl = BuildConfig.SUPABASE_URL,
         supabaseKey = BuildConfig.SUPABASE_ANON_KEY
     ) {
+        httpEngine = OkHttp.create()
         install(Auth)
         install(ComposeAuth) {
             googleNativeLogin(serverClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID)
@@ -40,6 +43,7 @@ object SupabaseModule {
                 isLenient = true
             })
         }
+        install(Realtime)
         install(Functions)
 
         applyHttpConfig()

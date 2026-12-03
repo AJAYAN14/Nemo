@@ -31,8 +31,8 @@
     <string name="settings_format_toast_backup_list_failed">获取备份列表失败: %1$s</string>
     <string name="settings_format_toast_restore_preview_failed">预览失败: %1$s</string>
     <string name="settings_format_toast_restore_failed">恢复失败: %1$s</string>
-    <string name="settings_toast_daily_goal_updated">每日目标已更新，将在下一个学习日生效</string>
-    <string name="settings_toast_daily_grammar_goal_updated">每日语法目标已更新，将在下一个学习日生效</string>
+    <string name="settings_toast_daily_goal_updated">每日单词目标已更新</string>
+    <string name="settings_toast_daily_grammar_goal_updated">每日语法目标已更新</string>
 
     <!-- 算法组件细节文案 -->
     <string name="settings_algorithm_label_burden_light">清爽微负荷</string>

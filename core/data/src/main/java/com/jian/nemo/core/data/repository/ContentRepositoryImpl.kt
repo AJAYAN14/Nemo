@@ -71,19 +71,11 @@ class ContentRepositoryImpl @Inject constructor(
             while (true) {
                 val batch = supabase.postgrest["dictionary_words"]
                     .select(columns = Columns.ALL) {
-                        filter {
-                            eq("is_delisted", false)
-                        }
                         order("id", Order.ASCENDING)
                         range(offset, offset + pageSize - 1)
                     }.decodeList<WordDto>()
 
                 if (batch.isEmpty()) break
-                
-                // 诊断日志：捕获染色数据，验证数据源是否包含修改
-                batch.find { it.hiragana.contains("14安卓") }?.let {
-                    Log.w(TAG, "🎯 捕获到目标单词: ID=${it.id}, Japanese=${it.japanese}, Hiragana=${it.hiragana}")
-                }
 
                 allWords.addAll(batch)
                 Log.d(TAG, "已拉取单词批次: ${batch.size} 条 (总计: ${allWords.size})")
@@ -93,7 +85,7 @@ class ContentRepositoryImpl @Inject constructor(
             allWords
         } catch (e: Exception) {
             Log.e(TAG, "fetchAllRemoteWords failed: ${e.message}", e)
-            emptyList()
+            throw e
         }
     }
 
@@ -105,9 +97,6 @@ class ContentRepositoryImpl @Inject constructor(
             while (true) {
                 val batch = supabase.postgrest["dictionary_grammars"]
                     .select(columns = Columns.ALL) {
-                        filter {
-                            eq("is_delisted", false)
-                        }
                         order("id", Order.ASCENDING)
                         range(offset, offset + pageSize - 1)
                     }.decodeList<GrammarDto>()
@@ -121,7 +110,7 @@ class ContentRepositoryImpl @Inject constructor(
             allGrammars
         } catch (e: Exception) {
             Log.e(TAG, "fetchAllRemoteGrammars failed: ${e.message}", e)
-            emptyList()
+            throw e
         }
     }
 
@@ -148,7 +137,7 @@ class ContentRepositoryImpl @Inject constructor(
             allWords
         } catch (e: Exception) {
             Log.e(TAG, "fetchWordsModifiedSince failed: ${e.message}", e)
-            emptyList()
+            throw e
         }
     }
 
@@ -175,7 +164,7 @@ class ContentRepositoryImpl @Inject constructor(
             allGrammars
         } catch (e: Exception) {
             Log.e(TAG, "fetchGrammarsModifiedSince failed: ${e.message}", e)
-            emptyList()
+            throw e
         }
     }
     override suspend fun fetchAllRemoteWordRelations(): List<WordRelationDto> = withContext(Dispatchers.IO) {
@@ -198,7 +187,7 @@ class ContentRepositoryImpl @Inject constructor(
             allRelations
         } catch (e: Exception) {
             Log.e(TAG, "fetchAllRemoteWordRelations failed: ${e.message}", e)
-            emptyList()
+            throw e
         }
     }
 
@@ -223,7 +212,7 @@ class ContentRepositoryImpl @Inject constructor(
             allRelations
         } catch (e: Exception) {
             Log.e(TAG, "fetchWordRelationsModifiedSince failed: ${e.message}", e)
-            emptyList()
+            throw e
         }
     }
     

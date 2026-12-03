@@ -33,7 +33,8 @@ data class UndoSnapshot(
 
     // 是否为新词（用于恢复统计）
     val wasNew: Boolean,
-    val wasLeech: Boolean = false
+    val wasLeech: Boolean = false,
+    val recordDay: Long = 0L
 )
 
 /**
@@ -74,5 +75,9 @@ class LearningUndoHelper @Inject constructor() {
      */
     fun canUndo(): Boolean {
         return snapshot != null
+    }
+
+    fun peekItemId(): Int? {
+        return snapshot?.item?.id
     }
 }

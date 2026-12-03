@@ -36,6 +36,7 @@ class StatisticsViewModel @Inject constructor(
 
     private val initialToday = preloadCache.todayListsState.value
     private val initialStats = preloadCache.learningStatsState.value
+    private var lastLogicalToday: Long = initialToday?.date ?: -1L
 
     private val _uiState = MutableStateFlow(
         if (initialToday != null) {
@@ -84,19 +85,30 @@ class StatisticsViewModel @Inject constructor(
     }
 
     /**
-     * 同步今天的初始日期（基于重置时间）
+     * 监听学习日重置时间并同步逻辑今日日期
      */
     private fun syncTodayDate() {
         viewModelScope.launch {
-            val resetHour = settingsRepository.learningDayResetHourFlow.first()
-            val today = DateTimeUtils.getLearningDay(resetHour)
-            preloadCache.refreshTodayIfDateChanged(today)
-            if (_uiState.value.selectedDate != today) {
-                _uiState.update {
-                    it.copy(
-                        selectedDate = today,
-                        isListsLoading = preloadCache.todayListsState.value?.date != today
-                    )
+            settingsRepository.learningDayResetHourFlow.collect { resetHour ->
+                val today = DateTimeUtils.getLearningDay(resetHour)
+                val previousLogicalToday = lastLogicalToday
+                lastLogicalToday = today
+                preloadCache.refreshTodayIfDateChanged(today)
+
+                val currentSelected = _uiState.value.selectedDate
+                if (currentSelected < 0L || currentSelected == previousLogicalToday) {
+                    if (currentSelected != today) {
+                        _uiState.update {
+                            it.copy(
+                                selectedDate = today,
+                                isListsLoading = preloadCache.todayListsState.value?.date != today
+                            )
+                        }
+                    } else {
+                        updateSelectedDateReviewCount(today, _uiState.value.reviewForecast)
+                    }
+                } else {
+                    updateSelectedDateReviewCount(currentSelected, _uiState.value.reviewForecast)
                 }
             }
         }

@@ -87,10 +87,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        // 进入前台时检查是否达到 2 小时保底备份时间
-        lifecycleScope.launch(Dispatchers.IO) {
-            cloudBackupManager.tryAutoBackup()
-        }
     }
 
     override fun onStop() {

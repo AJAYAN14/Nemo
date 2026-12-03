@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -77,6 +78,32 @@ import kotlin.math.roundToInt
  * 4. 时间胶囊序号像素级绝对居中，阈值计数器与目标保留率均配备大号字号与机械翻牌物理动效；
  * 5. 悬浮操作岛改用全透明无底色液态玻璃（ClearLiquidGlassButton），实时透镜折射。
  */
+private data class AlgorithmDraftBaseline(
+    val learningSteps: String,
+    val relearningSteps: String,
+    val learnAheadLimit: Int,
+    val leechThreshold: Int,
+    val leechAction: String,
+    val targetRetention: Float,
+    val sessionBatchSize: Int,
+    val maxDailyReviews: Int,
+    val backlogNewItemStrategy: String
+)
+
+private fun SettingsUiState.toAlgorithmBaseline(): AlgorithmDraftBaseline {
+    return AlgorithmDraftBaseline(
+        learningSteps = learningSteps.trim(),
+        relearningSteps = relearningSteps.trim(),
+        learnAheadLimit = learnAheadLimit,
+        leechThreshold = leechThreshold.coerceIn(1, 12),
+        leechAction = if (leechAction == "bury_today") "bury_today" else "skip",
+        targetRetention = targetRetention,
+        sessionBatchSize = sessionBatchSize,
+        maxDailyReviews = maxDailyReviews,
+        backlogNewItemStrategy = backlogNewItemStrategy
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdvancedLearningSettingsScreen(
@@ -86,18 +113,56 @@ fun AdvancedLearningSettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
+    var baseline by remember { mutableStateOf(uiState.toAlgorithmBaseline()) }
+
     // 本地即时响应状态
-    var stepsInput by remember(uiState.learningSteps) { mutableStateOf(uiState.learningSteps) }
-    var relearningStepsInput by remember(uiState.relearningSteps) { mutableStateOf(uiState.relearningSteps) }
-    var limitInput by remember(uiState.learnAheadLimit) { mutableFloatStateOf(uiState.learnAheadLimit.toFloat()) }
-    var leechThresholdInput by remember(uiState.leechThreshold) { mutableIntStateOf(uiState.leechThreshold.coerceIn(1, 12)) }
-    var leechActionInput by remember(uiState.leechAction) {
-        mutableStateOf(if (uiState.leechAction == "bury_today") "bury_today" else "skip")
+    var stepsInput by remember { mutableStateOf(baseline.learningSteps) }
+    var relearningStepsInput by remember { mutableStateOf(baseline.relearningSteps) }
+    var limitInput by remember { mutableFloatStateOf(baseline.learnAheadLimit.toFloat()) }
+    var leechThresholdInput by remember { mutableIntStateOf(baseline.leechThreshold) }
+    var leechActionInput by remember { mutableStateOf(baseline.leechAction) }
+    var retentionInput by remember { mutableFloatStateOf(baseline.targetRetention) }
+    var batchSizeInput by remember { mutableIntStateOf(baseline.sessionBatchSize) }
+    var maxReviewsInput by remember { mutableIntStateOf(baseline.maxDailyReviews) }
+    var strategyInput by remember { mutableStateOf(baseline.backlogNewItemStrategy) }
+
+    // 远端同步到达时，仅在用户没有未保存草稿的情况下无感刷新表单；若用户正在编辑草稿则予以保留
+    LaunchedEffect(
+        uiState.learningSteps,
+        uiState.relearningSteps,
+        uiState.learnAheadLimit,
+        uiState.leechThreshold,
+        uiState.leechAction,
+        uiState.targetRetention,
+        uiState.sessionBatchSize,
+        uiState.maxDailyReviews,
+        uiState.backlogNewItemStrategy
+    ) {
+        val incoming = uiState.toAlgorithmBaseline()
+        val hasDraftDirty =
+            stepsInput.trim() != baseline.learningSteps ||
+            relearningStepsInput.trim() != baseline.relearningSteps ||
+            limitInput.toInt() != baseline.learnAheadLimit ||
+            leechThresholdInput != baseline.leechThreshold ||
+            leechActionInput != baseline.leechAction ||
+            (retentionInput * 100).roundToInt() != (baseline.targetRetention * 100).roundToInt() ||
+            batchSizeInput != baseline.sessionBatchSize ||
+            maxReviewsInput != baseline.maxDailyReviews ||
+            strategyInput != baseline.backlogNewItemStrategy
+
+        if (!hasDraftDirty) {
+            stepsInput = incoming.learningSteps
+            relearningStepsInput = incoming.relearningSteps
+            limitInput = incoming.learnAheadLimit.toFloat()
+            leechThresholdInput = incoming.leechThreshold
+            leechActionInput = incoming.leechAction
+            retentionInput = incoming.targetRetention
+            batchSizeInput = incoming.sessionBatchSize
+            maxReviewsInput = incoming.maxDailyReviews
+            strategyInput = incoming.backlogNewItemStrategy
+        }
+        baseline = incoming
     }
-    var retentionInput by remember(uiState.targetRetention) { mutableFloatStateOf(uiState.targetRetention) }
-    var batchSizeInput by remember(uiState.sessionBatchSize) { mutableIntStateOf(uiState.sessionBatchSize) }
-    var maxReviewsInput by remember(uiState.maxDailyReviews) { mutableIntStateOf(uiState.maxDailyReviews) }
-    var strategyInput by remember(uiState.backlogNewItemStrategy) { mutableStateOf(uiState.backlogNewItemStrategy) }
 
     // 弹窗状态管理
     var showExitConfirmation by remember { mutableStateOf(false) }

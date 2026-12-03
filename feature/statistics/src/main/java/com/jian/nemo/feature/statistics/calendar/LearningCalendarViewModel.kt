@@ -31,30 +31,34 @@ class LearningCalendarViewModel @Inject constructor(
     private val _uiState = MutableStateFlow(LearningCalendarUiState())
     val uiState: StateFlow<LearningCalendarUiState> = _uiState.asStateFlow()
 
-    private val _selectedDate = MutableStateFlow(getDateWithZeroTime(Date()))
+    private val _selectedDate = MutableStateFlow(epochDayToZeroTimeDate(DateTimeUtils.getLearningDay(4)))
+    private var lastLogicalTodayEpoch: Long? = null
 
     init {
         loadInitialData()
         observeSelectedDate()
-        syncSelectedDate()
     }
 
-    private fun syncSelectedDate() {
-        viewModelScope.launch {
-            val resetHour = settingsRepository.learningDayResetHourFlow.first()
-            val todayEpoch = DateTimeUtils.getLearningDay(resetHour)
-            val localDate = java.time.LocalDate.ofEpochDay(todayEpoch)
-            val cal = Calendar.getInstance().apply {
-                set(localDate.year, localDate.monthValue - 1, localDate.dayOfMonth, 0, 0, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            _selectedDate.value = cal.time
-        }
+    private fun epochDayToZeroTimeDate(epochDay: Long): Date {
+        val localDate = java.time.LocalDate.ofEpochDay(epochDay)
+        return Calendar.getInstance().apply {
+            set(localDate.year, localDate.monthValue - 1, localDate.dayOfMonth, 0, 0, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.time
     }
 
+    private fun dateToEpochDay(date: Date): Long {
+        val cal = Calendar.getInstance().apply { time = date }
+        return java.time.LocalDate.of(
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH) + 1,
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).toEpochDay()
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     private fun loadInitialData() {
         viewModelScope.launch {
-            // Load Today Stats
             getLearningStatsUseCase()
                 .catch { e -> _uiState.update { it.copy(error = e.message) } }
                 .collect { stats ->
@@ -63,7 +67,6 @@ class LearningCalendarViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            // Load Week Forecast
             getReviewForecastUseCase()
                 .catch { e -> _uiState.update { it.copy(error = e.message) } }
                 .collect { forecastList ->
@@ -73,27 +76,34 @@ class LearningCalendarViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-             // Load Heatmap Data
-             getHeatmapDataUseCase()
+            getHeatmapDataUseCase()
                 .collect { data ->
                     _uiState.update { it.copy(heatmapData = data) }
                 }
         }
 
         viewModelScope.launch {
-            settingsRepository.learningDayResetHourFlow.collect { resetHour ->
-                val today = DateTimeUtils.getLearningDay(resetHour)
-                _uiState.update { it.copy(todayEpochDay = today) }
-
-                // 加载最近 90 天记录，供周三环与月度三环日历直接展示
-                val startDay = today - 90
-                studyRecordRepository.getRecordsBetween(startDay, today).collect { records ->
+            settingsRepository.learningDayResetHourFlow
+                .map { resetHour -> DateTimeUtils.getLearningDay(resetHour) }
+                .distinctUntilChanged()
+                .onEach { today ->
+                    val prevToday = lastLogicalTodayEpoch
+                    lastLogicalTodayEpoch = today
+                    _uiState.update { it.copy(todayEpochDay = today) }
+                    if (prevToday == null || dateToEpochDay(_selectedDate.value) == prevToday) {
+                        _selectedDate.value = epochDayToZeroTimeDate(today)
+                    }
+                }
+                .flatMapLatest { today ->
+                    val startDay = today - 90
+                    studyRecordRepository.getRecordsBetween(startDay, today)
+                }
+                .collect { records ->
                     val map = records.associateBy { it.date }
                     _uiState.update { state ->
                         state.copy(recordsMap = state.recordsMap + map)
                     }
                 }
-            }
         }
     }
 
@@ -114,23 +124,14 @@ class LearningCalendarViewModel @Inject constructor(
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeSelectedDate() {
         viewModelScope.launch {
-            _selectedDate
-                .flatMapLatest { date ->
-                    val cal = Calendar.getInstance().apply { time = date }
-                    val epochDay = java.time.LocalDate.of(
-                        cal.get(Calendar.YEAR),
-                        cal.get(Calendar.MONTH) + 1,
-                        cal.get(Calendar.DAY_OF_MONTH)
-                    ).toEpochDay()
-
-                    val resetHour = settingsRepository.learningDayResetHourFlow.first()
-                    val todayEpochDay = DateTimeUtils.getLearningDay(resetHour)
-
+            combine(_selectedDate, settingsRepository.learningDayResetHourFlow) { date, resetHour ->
+                dateToEpochDay(date) to DateTimeUtils.getLearningDay(resetHour)
+            }
+                .distinctUntilChanged()
+                .flatMapLatest { (epochDay, todayEpochDay) ->
                     if (epochDay < todayEpochDay) {
-                        // Past date: load from repository
                         studyRecordRepository.getRecordByDate(epochDay)
                     } else {
-                        // Today or Future: return null flow (we rely on todayStats or forecast)
                         flowOf(null)
                     }
                 }
@@ -165,10 +166,10 @@ data class LearningCalendarUiState(
     val isLoading: Boolean = false,
     val selectedDate: Date = Date(),
     val todayStats: LearningStats? = null,
-    val weekForecast: Map<Long, ReviewForecast> = emptyMap(), // EpochDay -> ReviewForecast
-    val heatmapData: List<HeatmapDay> = emptyList(), // Added
-    val recordsMap: Map<Long, StudyRecord> = emptyMap(), // EpochDay -> StudyRecord 供微型三环使用
+    val weekForecast: Map<Long, ReviewForecast> = emptyMap(),
+    val heatmapData: List<HeatmapDay> = emptyList(),
+    val recordsMap: Map<Long, StudyRecord> = emptyMap(),
     val selectedDateRecord: StudyRecord? = null,
-    val todayEpochDay: Long = DateTimeUtils.getCurrentEpochDay(),
+    val todayEpochDay: Long = DateTimeUtils.getLearningDay(4),
     val error: String? = null
 )

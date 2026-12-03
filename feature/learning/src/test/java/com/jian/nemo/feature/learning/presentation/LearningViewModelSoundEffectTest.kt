@@ -113,6 +113,13 @@ class LearningViewModelSoundEffectTest {
             reviewLogRepository = mockk<ReviewLogRepository>(relaxed = true),
             getLearningStatsUseCase = getLearningStatsUseCase,
             sessionStatsManager = mockk<LearningSessionStatsManager>(relaxed = true),
+            syncEventBus = com.jian.nemo.core.domain.sync.SyncEventBus(),
+            dictionarySyncManager = mockk(relaxed = true) {
+                io.mockk.coEvery { isDictionaryReady() } returns true
+            },
+            realtimeSyncController = mockk(relaxed = true) {
+                io.mockk.coEvery { isInitialSyncCompletedForCurrentUser() } returns true
+            },
             context = mockk<Context>(relaxed = true)
         )
     }

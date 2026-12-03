@@ -214,7 +214,9 @@ fun HomeScreen(
                         dailyGoal = uiState.dailyGoal,
                         itemsDue = uiState.itemsDue,
                         reviewedToday = uiState.reviewedToday,
+                        hasActiveSession = uiState.hasCurrentModeSession,
                         dailyCompletionRate = uiState.dailyCompletionRate,
+                        readinessState = uiState.readinessState,
                         primaryModeColor = primaryModeColor,
                         reviewColor = reviewColor,
                         completionColor = completionColor,
@@ -233,10 +235,14 @@ fun HomeScreen(
                         navigationBarHeight = navigationBarHeight,
                         onModeChanged = { viewModel.setLearningMode(it) },
                         onStartLearning = {
-                            val now = System.currentTimeMillis()
-                            if (now - lastClickTime > 2000L) {
-                                lastClickTime = now
-                                onNavigateToLearning(uiState.learningMode)
+                            if (uiState.readinessState == HomeReadinessState.SyncFailed) {
+                                viewModel.retryDataPreparation()
+                            } else if (uiState.readinessState == HomeReadinessState.Ready) {
+                                val now = System.currentTimeMillis()
+                                if (now - lastClickTime > 2000L) {
+                                    lastClickTime = now
+                                    onNavigateToLearning(uiState.learningMode)
+                                }
                             }
                         },
                         onNavigateToHeatmap = onNavigateToHeatmap,
@@ -261,7 +267,9 @@ fun HomeScreen(
                         dailyGoal = uiState.dailyGoal,
                         itemsDue = uiState.itemsDue,
                         reviewedToday = uiState.reviewedToday,
+                        hasActiveSession = uiState.hasCurrentModeSession,
                         dailyCompletionRate = uiState.dailyCompletionRate,
+                        readinessState = uiState.readinessState,
                         primaryModeColor = primaryModeColor,
                         reviewColor = reviewColor,
                         completionColor = completionColor,
@@ -279,10 +287,14 @@ fun HomeScreen(
                         navigationBarHeight = navigationBarHeight,
                         onModeChanged = { viewModel.setLearningMode(it) },
                         onStartLearning = {
-                            val now = System.currentTimeMillis()
-                            if (now - lastClickTime > 2000L) {
-                                lastClickTime = now
-                                onNavigateToLearning(uiState.learningMode)
+                            if (uiState.readinessState == HomeReadinessState.SyncFailed) {
+                                viewModel.retryDataPreparation()
+                            } else if (uiState.readinessState == HomeReadinessState.Ready) {
+                                val now = System.currentTimeMillis()
+                                if (now - lastClickTime > 2000L) {
+                                    lastClickTime = now
+                                    onNavigateToLearning(uiState.learningMode)
+                                }
                             }
                         },
                         onNavigateToHeatmap = onNavigateToHeatmap,
@@ -307,7 +319,9 @@ fun HomeScreen(
                         dailyGoal = uiState.dailyGoal,
                         itemsDue = uiState.itemsDue,
                         reviewedToday = uiState.reviewedToday,
+                        hasActiveSession = uiState.hasCurrentModeSession,
                         dailyCompletionRate = uiState.dailyCompletionRate,
+                        readinessState = uiState.readinessState,
                         primaryModeColor = primaryModeColor,
                         reviewColor = reviewColor,
                         completionColor = completionColor,
@@ -326,10 +340,14 @@ fun HomeScreen(
                         navigationBarHeight = navigationBarHeight,
                         onModeChanged = { viewModel.setLearningMode(it) },
                         onStartLearning = {
-                            val now = System.currentTimeMillis()
-                            if (now - lastClickTime > 2000L) {
-                                lastClickTime = now
-                                onNavigateToLearning(uiState.learningMode)
+                            if (uiState.readinessState == HomeReadinessState.SyncFailed) {
+                                viewModel.retryDataPreparation()
+                            } else if (uiState.readinessState == HomeReadinessState.Ready) {
+                                val now = System.currentTimeMillis()
+                                if (now - lastClickTime > 2000L) {
+                                    lastClickTime = now
+                                    onNavigateToLearning(uiState.learningMode)
+                                }
                             }
                         },
                         onNavigateToHeatmap = onNavigateToHeatmap,
@@ -368,7 +386,9 @@ private fun PhoneHomeLayout(
     dailyGoal: Int,
     itemsDue: Int,
     reviewedToday: Int,
+    hasActiveSession: Boolean = false,
     dailyCompletionRate: Int,
+    readinessState: HomeReadinessState,
     primaryModeColor: Color,
     reviewColor: Color,
     completionColor: Color,
@@ -481,6 +501,9 @@ private fun PhoneHomeLayout(
             BentoStartButton(
                 btnColor = primaryModeColor,
                 currentProgress = currentProgress,
+                reviewedToday = reviewedToday,
+                hasActiveSession = hasActiveSession,
+                readinessState = readinessState,
                 isDark = isDark,
                 onClick = onStartLearning
             )
@@ -586,7 +609,9 @@ private fun TabletPortraitHomeLayout(
     dailyGoal: Int,
     itemsDue: Int,
     reviewedToday: Int,
+    hasActiveSession: Boolean = false,
     dailyCompletionRate: Int,
+    readinessState: HomeReadinessState,
     primaryModeColor: Color,
     reviewColor: Color,
     completionColor: Color,
@@ -692,6 +717,9 @@ private fun TabletPortraitHomeLayout(
             BentoStartButton(
                 btnColor = primaryModeColor,
                 currentProgress = currentProgress,
+                reviewedToday = reviewedToday,
+                hasActiveSession = hasActiveSession,
+                readinessState = readinessState,
                 isDark = isDark,
                 onClick = onStartLearning
             )
@@ -777,7 +805,9 @@ private fun TabletLandscapeHomeLayout(
     dailyGoal: Int,
     itemsDue: Int,
     reviewedToday: Int,
+    hasActiveSession: Boolean = false,
     dailyCompletionRate: Int,
+    readinessState: HomeReadinessState,
     primaryModeColor: Color,
     reviewColor: Color,
     completionColor: Color,
@@ -917,6 +947,9 @@ private fun TabletLandscapeHomeLayout(
                 BentoStartButton(
                     btnColor = primaryModeColor,
                     currentProgress = currentProgress,
+                    reviewedToday = reviewedToday,
+                    hasActiveSession = hasActiveSession,
+                    readinessState = readinessState,
                     isDark = isDark,
                     onClick = onStartLearning
                 )
@@ -1642,14 +1675,18 @@ private val BentoStartShape = RoundedRectangle(24.dp)
 private fun BentoStartButton(
     btnColor: Color,
     currentProgress: Int,
+    reviewedToday: Int = 0,
+    hasActiveSession: Boolean = false,
+    readinessState: HomeReadinessState,
     isDark: Boolean,
     onClick: () -> Unit
 ) {
+    val isReady = readinessState == HomeReadinessState.Ready
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
     val isTransitionSettled = rememberIsTransitionSettled()
     val isDecorativePaused = LocalDecorativeAnimationsPaused.current?.value == true
-    val shouldRun = lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && isTransitionSettled && !isDecorativePaused
+    val shouldRun = isReady && lifecycleState.isAtLeast(Lifecycle.State.RESUMED) && isTransitionSettled && !isDecorativePaused
     val shouldRunState = rememberUpdatedState(shouldRun)
 
     val pulseAlpha = remember { Animatable(1f) }
@@ -1683,8 +1720,18 @@ private fun BentoStartButton(
         }
     }
 
-    val isLearned = currentProgress > 0
-    val iconVector = if (isLearned) Icons.Rounded.KeyboardDoubleArrowRight else Icons.Rounded.PlayArrow
+    val isLearned = currentProgress > 0 || reviewedToday > 0 || hasActiveSession
+    val buttonText = when (readinessState) {
+        HomeReadinessState.PreparingDictionary -> stringResource(R.string.home_btn_preparing_dictionary)
+        HomeReadinessState.SyncingUserData -> stringResource(R.string.home_btn_syncing_data)
+        HomeReadinessState.SyncFailed -> stringResource(R.string.home_btn_sync_retry)
+        HomeReadinessState.Ready -> if (isLearned) stringResource(R.string.btn_continue_home) else stringResource(R.string.btn_start_home)
+    }
+    val effectiveBtnColor = if (isReady) btnColor else btnColor.copy(alpha = 0.72f)
+    val iconVector = when (readinessState) {
+        HomeReadinessState.SyncFailed -> Icons.Rounded.Refresh
+        else -> if (isLearned) Icons.Rounded.KeyboardDoubleArrowRight else Icons.Rounded.PlayArrow
+    }
     val iconPainter = rememberVectorPainter(iconVector)
     val whiteColorFilter = remember { ColorFilter.tint(Color.White) }
     val shimmerAlpha = if (isDark) 0.15f else 0.25f
@@ -1695,7 +1742,7 @@ private fun BentoStartButton(
             .fillMaxWidth()
             .height(64.dp)
             .softCardShadow(borderRadius = 24.dp, isDark = isDark),
-        backgroundColor = btnColor,
+        backgroundColor = effectiveBtnColor,
         shape = BentoStartShape,
         elevation = 0.dp,
         clipToShape = false
@@ -1706,26 +1753,36 @@ private fun BentoStartButton(
             modifier = Modifier.fillMaxSize()
         ) {
             Text(
-                text = if (isLearned) stringResource(R.string.btn_continue_home) else stringResource(R.string.btn_start_home),
+                text = buttonText,
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
                 color = Color.White
             )
-            Box(
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(24.dp)
-                    .graphicsLayer {
-                        alpha = if (shouldRunState.value) pulseAlpha.value else 1f
-                    }
-                    .drawBehind {
-                        with(iconPainter) {
-                            draw(
-                                size = size,
-                                colorFilter = whiteColorFilter
-                            )
+            if (readinessState == HomeReadinessState.PreparingDictionary || readinessState == HomeReadinessState.SyncingUserData) {
+                CircularProgressIndicator(
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .size(18.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .padding(start = 4.dp)
+                        .size(24.dp)
+                        .graphicsLayer {
+                            alpha = if (shouldRunState.value) pulseAlpha.value else 1f
                         }
-                    }
-            )
+                        .drawBehind {
+                            with(iconPainter) {
+                                draw(
+                                    size = size,
+                                    colorFilter = whiteColorFilter
+                                )
+                            }
+                        }
+                )
+            }
         }
         Box(
             modifier = Modifier

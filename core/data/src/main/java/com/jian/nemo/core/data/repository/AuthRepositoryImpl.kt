@@ -40,6 +40,8 @@ import io.ktor.http.ContentType
 import java.io.File
 import javax.inject.Inject
 import com.jian.nemo.core.common.di.ApplicationScope
+import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
 /**
  * AuthRepository implementation using Supabase (Auth + Storage).
@@ -51,6 +53,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val database: com.jian.nemo.core.data.local.NemoDatabase,
     private val settingsRepository: com.jian.nemo.core.domain.repository.SettingsRepository,
     private val dataSeedService: com.jian.nemo.core.data.util.DataSeedService,
+    private val realtimeSyncController: RealtimeSyncController,
+    private val dictionarySyncManager: dagger.Lazy<DictionarySyncManager>,
     @ApplicationScope private val externalScope: CoroutineScope
 ) : AuthRepository {
 
@@ -101,6 +105,12 @@ class AuthRepositoryImpl @Inject constructor(
             val user = userInfo.toDomainModel()
             // 确保基础数据已填充（应对 clearAllTables 后重新登录的场景）
             dataSeedService.ensureDataSeeded()
+            externalScope.launch(Dispatchers.IO) {
+                val syncManager = dictionarySyncManager.get()
+                if (!syncManager.isDictionaryReady()) {
+                    syncManager.performDictionarySync(forceIncremental = true)
+                }
+            }
             Result.Success(user)
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
@@ -130,6 +140,12 @@ class AuthRepositoryImpl @Inject constructor(
             val user = current.toDomainModel().copy(username = username)
             // 确保基础数据已填充（应对 clearAllTables 后重新注册的场景）
             dataSeedService.ensureDataSeeded()
+            externalScope.launch(Dispatchers.IO) {
+                val syncManager = dictionarySyncManager.get()
+                if (!syncManager.isDictionaryReady()) {
+                    syncManager.performDictionarySync(forceIncremental = true)
+                }
+            }
             Result.Success(user)
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
@@ -138,7 +154,10 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // 1. 云端登出
+            // 1. 停止实时同步引擎并清理出站队列，防止清库期间并发写入
+            realtimeSyncController.stopAndClearOnLogout()
+
+            // 2. 云端登出
             try {
                 supabase.auth.signOut()
             } catch (e: Exception) {
@@ -146,7 +165,7 @@ class AuthRepositoryImpl @Inject constructor(
                 e.printStackTrace()
             }
 
-            // 2. 本地核清理 (单用户模式隔离策略)
+            // 3. 本地核清理 (单用户模式隔离策略)
             // 清除所有数据库表 (包括 User, Word, StudyRecord...)
             database.clearAllTables()
 

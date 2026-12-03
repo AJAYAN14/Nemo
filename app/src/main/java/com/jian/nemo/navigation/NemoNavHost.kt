@@ -1157,8 +1157,7 @@ fun NemoNavHost(
                         popUpTo(ROUTE_LOGIN) { inclusive = true }
                     }
                 } else {
-                    // 老用户登录成功后引导至云端备份恢复界面，选择备份恢复数据；若跳过或恢复成功则进入主页
-                    navController.navigate(NavDestination.cloudBackupHistory(isFromLogin = true)) {
+                    navController.navigate(NavDestination.LEARNING) {
                         popUpTo(ROUTE_LOGIN) { inclusive = true }
                     }
                 }

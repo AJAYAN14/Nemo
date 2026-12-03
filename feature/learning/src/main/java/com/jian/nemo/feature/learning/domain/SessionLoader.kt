@@ -19,7 +19,9 @@ sealed class SessionLoadResult<T> {
         val dailyGoal: Int,
         val completedToday: Int,
         val waitingUntil: Long = 0L,
-        val isAnswerShown: Boolean = false // 新增
+        val isAnswerShown: Boolean = false,
+        val wasAdjusted: Boolean = false,
+        val dueTimes: Map<Int, Long> = emptyMap()
     ) : SessionLoadResult<T>()
 
     /**
@@ -51,7 +53,8 @@ data class SavedSession(
     val level: String,
     val steps: Map<Int, Int>,
     val waitingUntil: Long = 0L,
-    val isAnswerShown: Boolean = false // 新增
+    val isAnswerShown: Boolean = false,
+    val dueTimes: Map<Int, Long> = emptyMap()
 )
 
 /**
@@ -112,31 +115,118 @@ class SessionLoader @Inject constructor(
         todayEpochDay: Long = LocalDate.now().toEpochDay()
     ): SessionLoadResult<T> {
 
-        // 1. 尝试恢复会话
+        // 1. 尝试恢复会话并按最新每日目标动态校准队列
         if (savedSession != null && savedSession.level == level) {
             val (ids, index, _, steps) = savedSession
+            val safeIndex = index.coerceAtLeast(0)
             val allItems = getItemsByIds(ids)
 
             // 按照 ID 列表的顺序重建 Session 列表 (保持原有的穿插顺序)
             val itemMap = allItems.associateBy { getItemId(it) }
             val restoredItems = ids.mapNotNull { itemMap[it] }
 
-            // 恢复已保存的会话队列：全量保留已保存的卡片，不受中途目标修改与微会话容量切片干扰
-            val prunedItems = restoredItems.toMutableList()
-
             // 确保恢复后的列表不为空，且索引有效
-            if (prunedItems.isNotEmpty() && index < prunedItems.size) {
-                println("✅ 恢复学习会话: Index $index / ${prunedItems.size} (会话卡片数: ${prunedItems.size})")
+            if (restoredItems.isNotEmpty() && safeIndex < restoredItems.size) {
+                val effectiveBatchSize = sessionBatchSize.coerceIn(5, 100)
+                val remainingNewQuota = (dailyGoal - completedToday).coerceAtLeast(0)
+                val prefixItems = restoredItems.take(safeIndex)
+                val tailItems = restoredItems.drop(safeIndex)
+                val isUntouchedNew: (T) -> Boolean = { item ->
+                    val itemId = getItemId(item)
+                    isItemNew(item) && item.type == 0 && !steps.containsKey(itemId)
+                }
+                val untouchedNewCount = restoredItems.count(isUntouchedNew)
+
+                var finalItems = restoredItems
+                var finalIndex = safeIndex
+                var wasAdjusted = false
+
+                if (untouchedNewCount > remainingNewQuota) {
+                    var keptNew = 0
+                    val adjustedTail = tailItems.filter { item ->
+                        if (!isUntouchedNew(item)) {
+                            true
+                        } else if (keptNew < remainingNewQuota) {
+                            keptNew++
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    val adjustedPrefix = prefixItems.filter { item ->
+                        if (!isUntouchedNew(item)) {
+                            true
+                        } else if (keptNew < remainingNewQuota) {
+                            keptNew++
+                            true
+                        } else {
+                            false
+                        }
+                    }
+                    if (adjustedTail.isEmpty() && adjustedPrefix.isEmpty()) {
+                        println("🏁 会话校准后剩余待学为空，直接结算今日完成")
+                        return SessionLoadResult.Completed(
+                            dailyGoal = dailyGoal,
+                            completedToday = completedToday
+                        )
+                    }
+                    if (adjustedTail.isEmpty()) {
+                        finalItems = adjustedPrefix
+                        finalIndex = 0
+                    } else {
+                        finalItems = adjustedPrefix + adjustedTail
+                        finalIndex = adjustedPrefix.size
+                    }
+                    wasAdjusted = finalItems.size != restoredItems.size || finalIndex != safeIndex
+                } else if (untouchedNewCount < remainingNewQuota) {
+                    val extraCapacity = (effectiveBatchSize - restoredItems.size).coerceAtLeast(0)
+                    val nonNewCount = restoredItems.count { !isUntouchedNew(it) }
+                    val isBacklog = nonNewCount >= effectiveBatchSize
+                    val backlogCap = when {
+                        !isBacklog -> Int.MAX_VALUE
+                        backlogStrategy == "review_only" -> 0
+                        else -> (3 - untouchedNewCount).coerceAtLeast(0)
+                    }
+                    val needExtraNew = minOf(
+                        remainingNewQuota - untouchedNewCount,
+                        extraCapacity,
+                        backlogCap
+                    ).coerceAtLeast(0)
+
+                    if (needExtraNew > 0) {
+                        val existingIds = restoredItems.map(getItemId).toSet()
+                        val extraNewItems = getNewItems()
+                            .asSequence()
+                            .filter { filterByLevel(it) && getItemId(it) !in existingIds }
+                            .take(needExtraNew)
+                            .toList()
+                        if (extraNewItems.isNotEmpty()) {
+                            finalItems = restoredItems + extraNewItems
+                            wasAdjusted = true
+                        }
+                    }
+                }
+
+                val retainedIds = finalItems.map(getItemId).toSet()
+                val cleanedSteps = steps.filterKeys { it in retainedIds }
+                val cleanedDueTimes = savedSession.dueTimes.filterKeys { it in retainedIds }
+                val originalCurrentId = restoredItems.getOrNull(safeIndex)?.let(getItemId)
+                val finalCurrentId = finalItems.getOrNull(finalIndex)?.let(getItemId)
+                val keepAnswerShown = savedSession.isAnswerShown && originalCurrentId != null && originalCurrentId == finalCurrentId
+
+                println("✅ 恢复学习会话: Index $finalIndex / ${finalItems.size} (目标校准=$wasAdjusted)")
                 return SessionLoadResult.Restored(
-                    items = prunedItems,
-                    index = index,
-                    steps = steps,
+                    items = finalItems,
+                    index = finalIndex,
+                    steps = cleanedSteps,
                     dailyGoal = dailyGoal,
                     completedToday = completedToday,
                     waitingUntil = savedSession.waitingUntil,
-                    isAnswerShown = savedSession.isAnswerShown
+                    isAnswerShown = keepAnswerShown,
+                    wasAdjusted = wasAdjusted,
+                    dueTimes = cleanedDueTimes
                 )
-            } else if (prunedItems.isNotEmpty() && index >= prunedItems.size) {
+            } else if (restoredItems.isNotEmpty() && safeIndex >= restoredItems.size) {
                 println("🏁 会话已完成")
                 return SessionLoadResult.Completed(
                     dailyGoal = dailyGoal,

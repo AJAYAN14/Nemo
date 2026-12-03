@@ -94,8 +94,9 @@ data class SettingsUiState(
     val pendingRestoreContent: String? = null,
     val restorePreview: com.jian.nemo.core.data.manager.ImportPreview? = null,
     val restoreSuccessMessage: String? = null,
-    val isDictionaryReady: Boolean = true,
-    val isDictionarySyncing: Boolean = false
+    val isDictionaryReady: Boolean = false,
+    val isDictionarySyncing: Boolean = false,
+    val isInitialSyncReady: Boolean = false
 )
 
 /**

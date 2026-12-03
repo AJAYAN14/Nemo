@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 import com.jian.nemo.core.data.local.entity.WordEntity
 import com.jian.nemo.core.data.local.entity.WordStudyStateUpdate
 import com.jian.nemo.core.data.local.entity.WordStudyStateEntity
@@ -66,11 +67,16 @@ interface WordDao {
     @Query("SELECT * FROM words WHERE raw_id = :rawId LIMIT 1")
     suspend fun getWordByRawId(rawId: String): WordEntity?
 
+    @Query("SELECT * FROM words WHERE id = :id LIMIT 1")
+    suspend fun getWordByIdSync(id: Int): WordEntity?
+
+    @Query("SELECT raw_id FROM words WHERE id = :id LIMIT 1")
+    suspend fun getRawIdByIdSync(id: Int): String?
+
     /**
-     * 批量插入或更新 (用于同步 - 全量覆盖场景慎用)
-     * 注意：对于增量同步，建议使用 updateProgress + insert 组合
+     * 批量插入或更新（ON CONFLICT DO UPDATE，避免 DELETE+INSERT 触发外键约束或级联删除错题）
      */
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(words: List<WordEntity>)
 
     /**

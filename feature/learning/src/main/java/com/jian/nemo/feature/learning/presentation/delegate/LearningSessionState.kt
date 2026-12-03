@@ -70,6 +70,9 @@ class LearningSessionState {
     /** 异步持久化 Job (串行化追踪，RatingDelegate / UndoDelegate 共享) */
     var persistJob: Job? = null
 
+    /** 会话进行中每日目标变更时的队列校准回调 */
+    var onActiveDailyGoalChanged: ((Int) -> Unit)? = null
+
     /** 当前会话锁定的学习日（兜底实时计算），零点跨天保护统一入口 */
     fun lockedDayOrToday(): Long =
         sessionLockedDay ?: DateTimeUtils.getLearningDay(resetHour)
@@ -91,11 +94,27 @@ object DebounceConstants {
  * 从 UiState 构建当前 LearningItem（原 ViewModel.getCurrentItem，
  * RatingDelegate / SettingsDelegate / UndoDelegate / CardOpsDelegate 共用）
  */
-fun LearningUiState.currentLearningItem(): LearningItem? = when (learningMode) {
+fun LearningUiState.currentLearningItem(sessionState: LearningSessionState? = null): LearningItem? = when (learningMode) {
     is com.jian.nemo.core.domain.model.LearningMode.Word ->
-        currentWord?.let { LearningItem.WordItem(it) }
+        currentWord?.let { word ->
+            val hasStep = sessionState?.learningSteps?.containsKey(word.id) == true
+            LearningItem.WordItem(
+                word = word,
+                step = sessionState?.learningSteps?.get(word.id) ?: 0,
+                dueTime = sessionState?.learningDueTimes?.get(word.id) ?: 0L,
+                type = if (word.type == 0 && hasStep) 1 else word.type
+            )
+        }
     is com.jian.nemo.core.domain.model.LearningMode.Grammar ->
-        currentGrammar?.let { LearningItem.GrammarItem(it) }
+        currentGrammar?.let { grammar ->
+            val hasStep = sessionState?.learningSteps?.containsKey(grammar.id) == true
+            LearningItem.GrammarItem(
+                grammar = grammar,
+                step = sessionState?.learningSteps?.get(grammar.id) ?: 0,
+                dueTime = sessionState?.learningDueTimes?.get(grammar.id) ?: 0L,
+                type = if (grammar.type == 0 && hasStep) 1 else grammar.type
+            )
+        }
 }
 
 /**

@@ -31,8 +31,8 @@ android {
         applicationId = "com.jian.nemo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.2.5"
+        versionCode = 10
+        versionName = "1.2.7"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -130,15 +130,22 @@ dependencies {
     implementation(libs.supabase.auth)
     implementation(libs.supabase.storage)
     implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.realtime)
     implementation(libs.supabase.functions)
     implementation(libs.supabase.compose.auth)
     implementation(libs.supabase.compose.auth.ui)
     implementation(libs.androidx.credentials)
     implementation(libs.androidx.credentials.play.services.auth)
     implementation(libs.googleid)
-    implementation(libs.ktor.client.android)
+    implementation(libs.ktor.client.okhttp)
     implementation(libs.okhttp)
     implementation(libs.okhttp.logging.interceptor)
+
+    // Lifecycle & WorkManager
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.work.runtime.ktx)
+    implementation(libs.hilt.work)
+    ksp(libs.androidx.hilt.compiler)
 
     // AndroidX Core
     implementation(libs.androidx.core.ktx)

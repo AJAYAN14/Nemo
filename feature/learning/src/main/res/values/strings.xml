@@ -578,4 +578,14 @@
     <string name="learning_share_time_min_sec_format">%1$d分%2$d秒</string>
     <string name="learning_share_time_sec_format">%1$d秒</string>
     <string name="learning_share_intent_chooser_title">分享今日学习成就</string>
+
+    <!-- 词库与云端数据准备状态文案 -->
+    <string name="home_btn_preparing_dictionary">正在准备词库…</string>
+    <string name="home_btn_syncing_data">正在同步数据…</string>
+    <string name="home_btn_sync_retry">加载失败，点击重试</string>
+    <string name="learning_preparing_dictionary_title">正在准备词库与学习数据</string>
+    <string name="learning_preparing_dictionary_desc">首次加载或重装恢复需要同步基础词库，完成后将自动开始</string>
+    <string name="learning_preparing_failed_title">词库或学习数据准备失败</string>
+    <string name="learning_preparing_failed_desc">请检查网络连接后点击下方按钮重新加载</string>
+    <string name="learning_btn_retry_prepare">重新加载</string>
 </resources>

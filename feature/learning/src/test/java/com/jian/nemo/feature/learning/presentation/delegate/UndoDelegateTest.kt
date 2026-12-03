@@ -109,6 +109,10 @@ class UndoDelegateTest {
         coEvery { studyRecordRepository.incrementReviewedWords(any()) } returns Result.Success(Unit)
         coEvery { studyRecordRepository.incrementLearnedGrammars(any()) } returns Result.Success(Unit)
         coEvery { studyRecordRepository.incrementReviewedGrammars(any()) } returns Result.Success(Unit)
+        coEvery { studyRecordRepository.incrementLearnedWordsOnDate(any(), any()) } returns Result.Success(Unit)
+        coEvery { studyRecordRepository.incrementReviewedWordsOnDate(any(), any()) } returns Result.Success(Unit)
+        coEvery { studyRecordRepository.incrementLearnedGrammarsOnDate(any(), any()) } returns Result.Success(Unit)
+        coEvery { studyRecordRepository.incrementReviewedGrammarsOnDate(any(), any()) } returns Result.Success(Unit)
 
         undoDelegate = UndoDelegate(
             learningUndoHelper = learningUndoHelper,
@@ -203,7 +207,7 @@ class UndoDelegateTest {
 
         // 验证数据库回滚 (还原 originalWord，递减新学计数)
         coVerify(exactly = 1) { updateWordUseCase(originalWord) }
-        coVerify(exactly = 1) { studyRecordRepository.incrementLearnedWords(-1) }
+        coVerify(exactly = 1) { studyRecordRepository.incrementLearnedWordsOnDate(-1, any()) }
 
         verify(exactly = 1) { queueNavigationDelegate.updateQueueBadgeCounts() }
         verify(exactly = 1) { queueNavigationDelegate.saveCurrentSessionState() }
@@ -296,7 +300,7 @@ class UndoDelegateTest {
 
         // 验证数据库回滚 (还原 originalGrammar，递减文法新学计数)
         coVerify(exactly = 1) { updateGrammarUseCase(originalGrammar) }
-        coVerify(exactly = 1) { studyRecordRepository.incrementLearnedGrammars(-1) }
+        coVerify(exactly = 1) { studyRecordRepository.incrementLearnedGrammarsOnDate(-1, any()) }
 
         verify(exactly = 1) { queueNavigationDelegate.updateQueueBadgeCounts() }
         verify(exactly = 1) { queueNavigationDelegate.saveCurrentSessionState() }
@@ -343,5 +347,28 @@ class UndoDelegateTest {
 
         assertFalse(learningUndoHelper.canUndo())
         assertFalse(testStateUpdater.currentState.canUndo)
+    }
+
+    @Test
+    fun `undo - decrements study record on snapshot locked day even after day rolls over`() = testScope.runTest {
+        val originalWord = createTestWord(77, isNew = true)
+        sessionState.sessionLockedDay = 20500L
+        testStateUpdater.update {
+            it.copy(
+                learningMode = LearningMode.Word,
+                wordList = listOf(originalWord),
+                currentIndex = 0,
+                currentWord = originalWord,
+                status = LearningStatus.Learning
+            )
+        }
+        undoDelegate.saveUndoSnapshot()
+
+        sessionState.sessionLockedDay = 20501L
+        undoDelegate.undo()
+        sessionState.persistJob?.join()
+        advanceUntilIdle()
+
+        coVerify(exactly = 1) { studyRecordRepository.incrementLearnedWordsOnDate(-1, 20500L) }
     }
 }

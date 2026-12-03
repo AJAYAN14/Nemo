@@ -350,7 +350,13 @@ class QueueNavigationDelegate(
 
                     val direction = if (index > state.currentIndex) SlideDirection.FORWARD else SlideDirection.BACKWARD
                     val targetWord = state.wordList[index]
-                    val targetItem = LearningItem.WordItem(targetWord)
+                    val hasStep = sessionState.learningSteps.containsKey(targetWord.id)
+                    val targetItem = LearningItem.WordItem(
+                        word = targetWord,
+                        step = sessionState.learningSteps[targetWord.id] ?: 0,
+                        dueTime = sessionState.learningDueTimes[targetWord.id] ?: 0L,
+                        type = if (targetWord.type == 0 && hasStep) 1 else targetWord.type
+                    )
 
                     stateUpdater.update {
                         it.copy(
@@ -375,7 +381,13 @@ class QueueNavigationDelegate(
 
                     val direction = if (index > state.currentGrammarIndex) SlideDirection.FORWARD else SlideDirection.BACKWARD
                     val targetGrammar = state.grammarList[index]
-                    val targetItem = LearningItem.GrammarItem(targetGrammar)
+                    val hasStep = sessionState.learningSteps.containsKey(targetGrammar.id)
+                    val targetItem = LearningItem.GrammarItem(
+                        grammar = targetGrammar,
+                        step = sessionState.learningSteps[targetGrammar.id] ?: 0,
+                        dueTime = sessionState.learningDueTimes[targetGrammar.id] ?: 0L,
+                        type = if (targetGrammar.type == 0 && hasStep) 1 else targetGrammar.type
+                    )
 
                     stateUpdater.update {
                         it.copy(
@@ -402,8 +414,24 @@ class QueueNavigationDelegate(
     fun updateQueueBadgeCounts() {
         val state = stateUpdater.currentState
         val items: List<LearningItem> = when (state.learningMode) {
-            LearningMode.Word -> state.wordList.map { LearningItem.WordItem(it) }
-            LearningMode.Grammar -> state.grammarList.map { LearningItem.GrammarItem(it) }
+            LearningMode.Word -> state.wordList.map { word ->
+                val hasStep = sessionState.learningSteps.containsKey(word.id)
+                LearningItem.WordItem(
+                    word = word,
+                    step = sessionState.learningSteps[word.id] ?: 0,
+                    dueTime = sessionState.learningDueTimes[word.id] ?: 0L,
+                    type = if (word.type == 0 && hasStep) 1 else word.type
+                )
+            }
+            LearningMode.Grammar -> state.grammarList.map { grammar ->
+                val hasStep = sessionState.learningSteps.containsKey(grammar.id)
+                LearningItem.GrammarItem(
+                    grammar = grammar,
+                    step = sessionState.learningSteps[grammar.id] ?: 0,
+                    dueTime = sessionState.learningDueTimes[grammar.id] ?: 0L,
+                    type = if (grammar.type == 0 && hasStep) 1 else grammar.type
+                )
+            }
         }
 
         var newCount = 0
@@ -435,10 +463,12 @@ class QueueNavigationDelegate(
         val uiState = stateUpdater.currentState
         val waitingUntil = uiState.waitingUntil
         val isAnswerShown = uiState.isAnswerShown
+        val stepsSnapshot = sessionState.learningSteps.toMap()
+        val dueTimesSnapshot = sessionState.learningDueTimes.toMap()
         scope.launch {
             when (uiState.learningMode) {
-                LearningMode.Word -> settingsRepository.saveWordSession(ids, index, level, sessionState.learningSteps, waitingUntil, isAnswerShown)
-                LearningMode.Grammar -> settingsRepository.saveGrammarSession(ids, index, level, sessionState.learningSteps, waitingUntil, isAnswerShown)
+                LearningMode.Word -> settingsRepository.saveWordSession(ids, index, level, stepsSnapshot, waitingUntil, isAnswerShown, dueTimesSnapshot)
+                LearningMode.Grammar -> settingsRepository.saveGrammarSession(ids, index, level, stepsSnapshot, waitingUntil, isAnswerShown, dueTimesSnapshot)
             }
         }
     }

@@ -7,6 +7,7 @@ import com.jian.nemo.core.domain.repository.WrongAnswerRepository
 import com.jian.nemo.core.domain.repository.GrammarWrongAnswerRepository
 import com.jian.nemo.core.domain.repository.StudyRecordRepository
 import com.jian.nemo.core.domain.repository.AuthRepository
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -33,7 +34,8 @@ class ResetProgressUseCase @Inject constructor(
     private val wordRepository: WordRepository,
     private val grammarRepository: GrammarRepository,
     private val authRepository: AuthRepository,
-    private val settingsRepository: com.jian.nemo.core.domain.repository.SettingsRepository
+    private val settingsRepository: com.jian.nemo.core.domain.repository.SettingsRepository,
+    private val realtimeSyncController: RealtimeSyncController
 ) {
 
     /**
@@ -62,6 +64,8 @@ class ResetProgressUseCase @Inject constructor(
             // 6. 重置学习统计数据 (Streak, Lapses, Session)
             settingsRepository.resetLearningStats()
 
+            // 7. 统一递增云端重置世代并清理云端旧进度
+            realtimeSyncController.enqueueResetProgress()
 
             Result.Success(Unit)
         } catch (e: Exception) {

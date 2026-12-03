@@ -26,9 +26,11 @@ import com.jian.nemo.core.data.local.entity.*
         FavoriteQuestionEntity::class,
         AIExerciseEntity::class,
         AIReadingHistoryEntity::class,
-        WordRelationEntity::class
+        WordRelationEntity::class,
+        SyncOutboxEntity::class,
+        StudyRecordShardEntity::class
     ],
-    version = 26,  // v26: 增加 word_relations
+    version = 27,
     exportSchema = true
 )
 abstract class NemoDatabase : RoomDatabase() {
@@ -51,6 +53,8 @@ abstract class NemoDatabase : RoomDatabase() {
     abstract fun aiExerciseDao(): AIExerciseDao
     abstract fun aiReadingHistoryDao(): AIReadingHistoryDao
     abstract fun wordRelationDao(): WordRelationDao
+    abstract fun syncOutboxDao(): SyncOutboxDao
+    abstract fun studyRecordShardDao(): StudyRecordShardDao
 
     companion object {
         const val DATABASE_NAME = "nemo_database"

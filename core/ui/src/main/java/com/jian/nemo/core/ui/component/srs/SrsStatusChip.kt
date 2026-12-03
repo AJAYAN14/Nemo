@@ -25,13 +25,18 @@ fun SrsStatusChip(
     nextReviewDay: Long,
     repetitionCount: Int,
     modifier: Modifier = Modifier,
+    resetHour: Int = 4,
     backdrop: Backdrop? = null,
     onClick: (() -> Unit)? = null
 ) {
     val isNew = repetitionCount == 0
-    val isOverdue = !isNew && SrsDateUtils.isOverdue(nextReviewDay)
+    val isOverdue = !isNew && SrsDateUtils.isOverdue(nextReviewDay, resetHour)
     
-    val text = if (isNew) stringResource(R.string.core_ui_srs_status_unlearned) else SrsDateUtils.formatNextReviewDate(nextReviewDay)
+    val text = if (isNew) {
+        stringResource(R.string.core_ui_srs_status_unlearned)
+    } else {
+        SrsDateUtils.formatNextReviewDate(nextReviewDay, resetHour)
+    }
 
     val containerColor = when {
         isNew -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)

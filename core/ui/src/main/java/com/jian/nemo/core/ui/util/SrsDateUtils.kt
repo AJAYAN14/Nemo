@@ -3,6 +3,7 @@ package com.jian.nemo.core.ui.util
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
+import com.jian.nemo.core.common.util.DateTimeUtils
 import com.jian.nemo.core.ui.R
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -16,10 +17,10 @@ object SrsDateUtils {
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
 
     /**
-     * 基于 Context 将下次复习的 Epoch Day 转换为用户友好的文本
+     * 基于 Context 与学习日重置时间将下次复习的 Epoch Day 转换为展示文本
      */
-    fun formatNextReviewDate(context: Context, nextReviewDay: Long): String {
-        val today = LocalDate.now()
+    fun formatNextReviewDate(context: Context, nextReviewDay: Long, resetHour: Int = 4): String {
+        val today = LocalDate.ofEpochDay(DateTimeUtils.getLearningDay(resetHour))
         val targetDate = LocalDate.ofEpochDay(nextReviewDay)
 
         val daysBetween = ChronoUnit.DAYS.between(today, targetDate)
@@ -32,18 +33,18 @@ object SrsDateUtils {
     }
 
     /**
-     * Composable 环境下便捷获取下次复习日期文案
+     * Composable 环境下获取下次复习日期文案
      */
     @Composable
-    fun formatNextReviewDate(nextReviewDay: Long): String {
-        return formatNextReviewDate(LocalContext.current, nextReviewDay)
+    fun formatNextReviewDate(nextReviewDay: Long, resetHour: Int = 4): String {
+        return formatNextReviewDate(LocalContext.current, nextReviewDay, resetHour)
     }
 
     /**
-     * 判断是否已过期（今日待复习）
+     * 判断在指定学习日重置时间下是否已到期
      */
-    fun isOverdue(nextReviewDay: Long): Boolean {
-        val today = LocalDate.now().toEpochDay()
+    fun isOverdue(nextReviewDay: Long, resetHour: Int = 4): Boolean {
+        val today = DateTimeUtils.getLearningDay(resetHour)
         return nextReviewDay <= today
     }
 }

@@ -92,12 +92,21 @@ class SettingsDelegate(
 
         // 监听设置变化
         scope.launch {
-            // 监听每日目标变化 (新目标将在下个学习日新会话生效，中途修改不干预当前会话)
+            launch {
+                settingsRepository.learningDayResetHourFlow.distinctUntilChanged().collect { hour ->
+                    sessionState.resetHour = hour
+                }
+            }
+
             launch {
                 settingsRepository.dailyGoalFlow.distinctUntilChanged().collect { newGoal ->
                     val state = stateUpdater.currentState
-                    if (state.learningMode == LearningMode.Word && state.status != LearningStatus.Learning) {
+                    if (state.learningMode == LearningMode.Word) {
+                        val goalChanged = state.dailyGoal != newGoal
                         stateUpdater.update { it.copy(dailyGoal = newGoal) }
+                        if (goalChanged && (state.status == LearningStatus.Learning || state.status == LearningStatus.Waiting)) {
+                            sessionState.onActiveDailyGoalChanged?.invoke(newGoal)
+                        }
                     }
                 }
             }
@@ -105,8 +114,12 @@ class SettingsDelegate(
             launch {
                 settingsRepository.grammarDailyGoalFlow.distinctUntilChanged().collect { newGoal ->
                     val state = stateUpdater.currentState
-                    if (state.learningMode == LearningMode.Grammar && state.status != LearningStatus.Learning) {
+                    if (state.learningMode == LearningMode.Grammar) {
+                        val goalChanged = state.dailyGoal != newGoal
                         stateUpdater.update { it.copy(dailyGoal = newGoal) }
+                        if (goalChanged && (state.status == LearningStatus.Learning || state.status == LearningStatus.Waiting)) {
+                            sessionState.onActiveDailyGoalChanged?.invoke(newGoal)
+                        }
                     }
                 }
             }
@@ -351,7 +364,7 @@ class SettingsDelegate(
         }
 
         val now = System.currentTimeMillis()
-        val currentItem = state.currentLearningItem()
+        val currentItem = state.currentLearningItem(sessionState)
         val dueTime = currentItem?.let { sessionState.learningDueTimes[it.id] } ?: 0L
 
         // 判定当前卡片是否处于冷却锁定期（例如手动滑动翻阅至尚未到期的卡片）

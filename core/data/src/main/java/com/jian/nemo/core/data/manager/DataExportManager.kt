@@ -16,6 +16,8 @@ import com.jian.nemo.core.data.local.entity.FavoriteQuestionEntity
 import com.jian.nemo.core.domain.model.*
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.DataExportRepository
+import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +100,8 @@ data class ImportPreview(
 class DataExportManager @Inject constructor(
     private val database: NemoDatabase,
     private val settingsRepository: SettingsRepository,
+    private val realtimeSyncController: RealtimeSyncController,
+    private val dictionarySyncManager: dagger.Lazy<DictionarySyncManager>,
     @ApplicationContext private val context: Context
 ) : DataExportRepository {
 
@@ -456,6 +460,9 @@ class DataExportManager @Inject constructor(
      * @param dataString 可能是压缩的 Base64 字符串，也可能是原始 JSON
      */
     suspend fun importData(dataString: String, strategy: ImportStrategy = ImportStrategy.MERGE): ImportResult = withContext(Dispatchers.IO) {
+        if (!dictionarySyncManager.get().isDictionaryReady()) {
+            return@withContext ImportResult(false, "基础词库尚未准备就绪，请等待词库下载完成后再进行导入")
+        }
         // 设置回滚用：缓存旧值（完整快照，确保所有字段可回滚）
         var oldSettingsSnapshot: ExportAppSettings? = null
         try {
@@ -492,6 +499,7 @@ class DataExportManager @Inject constructor(
             val validationSummary = validationResult.toSummary()
             val suffix = if (validationSummary.isNotEmpty()) "\n校验提示: $validationSummary" else ""
             Log.d(TAG, "导入完成: 单词更新${stats.wordUpdateCount}/新增${stats.wordInsertCount}/跳过${stats.wordSkipCount}, 语法更新${stats.grammarUpdateCount}/新增${stats.grammarInsertCount}/跳过${stats.grammarSkipCount}")
+            runCatching { realtimeSyncController.enqueueFullReconcile(forceOverwriteShards = true) }
             ImportResult(true, "导入成功！\n单词: 更新${stats.wordUpdateCount} / 新增${stats.wordInsertCount} / 跳过${stats.wordSkipCount}\n语法: 更新${stats.grammarUpdateCount} / 新增${stats.grammarInsertCount} / 跳过${stats.grammarSkipCount}$suffix")
 
         } catch (e: Exception) {
@@ -1005,6 +1013,7 @@ class DataExportManager @Inject constructor(
             database.grammarWrongAnswerDao().deleteAll()
             database.testRecordDao().deleteAll()
             database.studyRecordDao().deleteAll()
+            database.studyRecordShardDao().clearAll()
             database.favoriteQuestionDao().deleteAll()
 
             // 重建 rawId 映射

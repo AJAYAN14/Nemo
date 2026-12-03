@@ -166,6 +166,7 @@ data class LearningUiState(
 enum class LearningStatus {
     Idle,              // 空闲
     Loading,           // 加载中
+    PreparingData,     // 词库或首次云端数据准备中
     Learning,          // 学习中
     Processing,        // 处理中（掌握/跳过）
     Waiting,           // 等待中（Learn Ahead Limit 超限）

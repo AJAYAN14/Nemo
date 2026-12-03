@@ -57,9 +57,21 @@ interface StudyRecordRepository {
     suspend fun incrementLearnedWords(count: Int = 1): Result<Unit>
 
     /**
+     * 按指定逻辑学习日增减学习单词数
+     */
+    suspend fun incrementLearnedWordsOnDate(count: Int, date: Long): Result<Unit> =
+        incrementLearnedWords(count)
+
+    /**
      * 增加今日学习语法数
      */
     suspend fun incrementLearnedGrammars(count: Int = 1): Result<Unit>
+
+    /**
+     * 按指定逻辑学习日增减学习语法数
+     */
+    suspend fun incrementLearnedGrammarsOnDate(count: Int, date: Long): Result<Unit> =
+        incrementLearnedGrammars(count)
 
     /**
      * 增加今日复习单词数
@@ -67,9 +79,21 @@ interface StudyRecordRepository {
     suspend fun incrementReviewedWords(count: Int = 1): Result<Unit>
 
     /**
+     * 按指定逻辑学习日增减复习单词数
+     */
+    suspend fun incrementReviewedWordsOnDate(count: Int, date: Long): Result<Unit> =
+        incrementReviewedWords(count)
+
+    /**
      * 增加今日复习语法数
      */
     suspend fun incrementReviewedGrammars(count: Int = 1): Result<Unit>
+
+    /**
+     * 按指定逻辑学习日增减复习语法数
+     */
+    suspend fun incrementReviewedGrammarsOnDate(count: Int, date: Long): Result<Unit> =
+        incrementReviewedGrammars(count)
 
     /**
      * 增加今日跳过单词数

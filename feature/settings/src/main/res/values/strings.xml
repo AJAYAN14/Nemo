@@ -463,6 +463,7 @@
     <string name="settings_backup_preparing_dict_title">正在准备基础词库...</string>
     <string name="settings_backup_preparing_dict_desc">请稍候，基础词库下载完成后将自动展示历史备份</string>
     <string name="settings_backup_preparing_dict_banner">基础词库正在准备中，请稍候恢复...</string>
+    <string name="settings_toast_syncing_before_backup">正在同步云端学习数据，请稍后再备份</string>
     <string name="settings_backup_cloud_sync_tag">云端档案同步</string>
     <string name="settings_backup_restore_archive_title">恢复你的学习档案</string>
     <string name="settings_backup_restore_archive_subtitle">检测到云端历史记录，选择一份备份同步至本机</string>

@@ -44,13 +44,18 @@ import kotlinx.coroutines.flow.combine
 import com.jian.nemo.core.data.local.NemoDatabase
 import com.jian.nemo.core.data.local.dao.WordDao
 import com.jian.nemo.core.data.local.dao.GrammarDao
+import com.jian.nemo.core.data.sync.LearningPreferencesDefaults
+import com.jian.nemo.core.data.sync.LearningPreferencesSnapshot
+import com.jian.nemo.core.data.sync.RealtimeSyncEngine
+import com.jian.nemo.core.data.sync.SyncMergeRules
 
 @Singleton
 class SettingsRepositoryImpl @Inject constructor(
     private val dataStore: DataStore<Preferences>,
     private val database: NemoDatabase,
     private val wordDao: WordDao,
-    private val grammarDao: GrammarDao
+    private val grammarDao: GrammarDao,
+    private val syncEngineProvider: dagger.Lazy<RealtimeSyncEngine>
 ) : SettingsRepository {
     // ========== 用户设置 ==========
 
@@ -103,12 +108,10 @@ class SettingsRepositoryImpl @Inject constructor(
      */
     override suspend fun setDailyGoal(goal: Int) {
         val validGoal = goal.coerceAtLeast(1)
-        dataStore.edit { preferences ->
+        editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.DAILY_GOAL] = validGoal
-            // 清除可能残留的暂存值，避免跨天迁移覆盖
             preferences.remove(PreferencesKeys.PENDING_DAILY_GOAL)
             preferences.remove(PreferencesKeys.PENDING_GOAL_SET_DATE)
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
         Log.d(TAG, "每日单词目标已更新: $validGoal (立即生效)")
     }
@@ -142,9 +145,8 @@ class SettingsRepositoryImpl @Inject constructor(
     /** 设置单组微会话容量 */
     override suspend fun setSessionBatchSize(size: Int) {
         val validSize = size.coerceIn(10, 30)
-        dataStore.edit { preferences ->
+        editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.SESSION_BATCH_SIZE] = validSize
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
         Log.d(TAG, "单组微会话容量已更新: $validSize")
     }
@@ -157,9 +159,8 @@ class SettingsRepositoryImpl @Inject constructor(
     /** 设置每日复习上限 */
     override suspend fun setMaxDailyReviews(limit: Int) {
         val validLimit = limit.coerceAtLeast(0)
-        dataStore.edit { preferences ->
+        editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.MAX_DAILY_REVIEWS] = validLimit
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
         Log.d(TAG, "每日复习上限已更新: $validLimit")
     }
@@ -172,9 +173,8 @@ class SettingsRepositoryImpl @Inject constructor(
     /** 设置积压期间新词策略 */
     override suspend fun setBacklogNewItemStrategy(strategy: String) {
         val validStrategy = if (strategy == "review_only") "review_only" else "taste"
-        dataStore.edit { preferences ->
+        editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.BACKLOG_NEW_ITEM_STRATEGY] = validStrategy
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
         Log.d(TAG, "积压期新词策略已更新: $validStrategy")
     }
@@ -185,12 +185,10 @@ class SettingsRepositoryImpl @Inject constructor(
      */
     override suspend fun setGrammarDailyGoal(goal: Int) {
         val validGoal = goal.coerceAtLeast(1)
-        dataStore.edit { preferences ->
+        editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.GRAMMAR_DAILY_GOAL] = validGoal
-            // 清除可能残留的暂存值，避免跨天迁移覆盖
             preferences.remove(PreferencesKeys.PENDING_GRAMMAR_DAILY_GOAL)
             preferences.remove(PreferencesKeys.PENDING_GOAL_SET_DATE)
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
         Log.d(TAG, "每日语法目标已更新: $validGoal (立即生效)")
     }
@@ -301,11 +299,44 @@ class SettingsRepositoryImpl @Inject constructor(
      */
     override suspend fun setLearningDayResetHour(hour: Int) {
         val validHour = hour.coerceIn(0, 23)
-        dataStore.edit { preferences ->
+        editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.LEARNING_DAY_RESET_HOUR] = validHour
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+        }
+        runCatching {
+            refreshDerivedStreakStatsInternal(validHour)
+            isDateChanged()
+        }.onFailure { e ->
+            Log.w(TAG, "刷新重置时间关联统计失败: ${e.message}")
         }
         Log.d(TAG, "学习日重置时间已更新: $validHour:00")
+    }
+
+    private suspend fun refreshDerivedStreakStatsInternal(resetHour: Int) {
+        val today = DateTimeUtils.getLearningDay(resetHour)
+        val records = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            database.studyRecordDao().getAllStudyRecordsSync()
+        }
+        val activeDates = records.filter {
+            !it.isDeleted && (
+                it.learnedWords > 0 ||
+                    it.learnedGrammars > 0 ||
+                    it.reviewedWords > 0 ||
+                    it.reviewedGrammars > 0 ||
+                    it.skippedWords > 0 ||
+                    it.skippedGrammars > 0 ||
+                    it.testCount > 0
+                )
+        }.map { it.date }
+        val (streak, latestDate, totalDays) = SyncMergeRules.computeStreakSummary(activeDates, today)
+        dataStore.edit { mutable ->
+            mutable[PreferencesKeys.DAILY_STREAK] = streak
+            mutable[PreferencesKeys.TOTAL_STUDY_DAYS] = totalDays
+            if (latestDate > 0L) {
+                mutable[PreferencesKeys.LAST_STUDY_DATE] = latestDate
+            } else {
+                mutable.remove(PreferencesKeys.LAST_STUDY_DATE)
+            }
+        }
     }
 
     // ========== 学习统计 ==========
@@ -338,38 +369,38 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun updateDailyStreak() {
         val resetHour = learningDayResetHourFlow.first()
         val today = DateTimeUtils.getLearningDay(resetHour)
+        updateDailyStreakForDate(today)
+    }
 
+    override suspend fun updateDailyStreakForDate(date: Long) {
         dataStore.edit { preferences ->
             val lastStudyDate = preferences[PreferencesKeys.LAST_STUDY_DATE] ?: 0L
             val currentStreak = preferences[PreferencesKeys.DAILY_STREAK] ?: 0
 
             when {
-                lastStudyDate == today -> {
-                    // 今天已经更新过，跳过
+                lastStudyDate == date -> {
                     Log.d(TAG, "今天已更新过连续学习天数: $currentStreak")
                 }
-                lastStudyDate == today - 1 -> {
-                    // 昨天也学习了，连续天数+1
+                lastStudyDate > date -> {
+                    Log.d(TAG, "历史锁定学习日打卡，保留较新最后学习日: last=$lastStudyDate, target=$date")
+                }
+                lastStudyDate == date - 1 -> {
                     val newStreak = currentStreak + 1
                     preferences[PreferencesKeys.DAILY_STREAK] = newStreak
-                    preferences[PreferencesKeys.LAST_STUDY_DATE] = today
+                    preferences[PreferencesKeys.LAST_STUDY_DATE] = date
                     Log.i(TAG, "✨ 连续学习 $newStreak 天！")
                 }
                 else -> {
-                    // 中断了，重置为1
                     preferences[PreferencesKeys.DAILY_STREAK] = 1
-                    preferences[PreferencesKeys.LAST_STUDY_DATE] = today
+                    preferences[PreferencesKeys.LAST_STUDY_DATE] = date
                     Log.w(TAG, "连续学习中断，重新开始")
                 }
             }
 
-            // 更新累计学习天数
-            if (lastStudyDate != today) {
+            if (lastStudyDate < date) {
                 val totalDays = preferences[PreferencesKeys.TOTAL_STUDY_DAYS] ?: 0
                 preferences[PreferencesKeys.TOTAL_STUDY_DAYS] = totalDays + 1
-
-                // 🎯 目标次日生效逻辑: 在检测到跨天时，判断是否应迁移 Pending Goals
-                migratePendingGoals(preferences, today)
+                clearPendingGoals(preferences)
             }
         }
     }
@@ -446,9 +477,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 preferences[PreferencesKeys.TODAY_WRONG_WORD_IDS] = emptySet<String>()
                 preferences[PreferencesKeys.TODAY_TESTED_GRAMMAR_IDS] = emptySet<String>()
                 preferences[PreferencesKeys.TODAY_WRONG_GRAMMAR_IDS] = emptySet<String>()
-
-                // 🎯 目标次日生效逻辑: 在检测到日期变更时，判断是否应迁移 Pending Goals
-                migratePendingGoals(preferences, today)
+                clearPendingGoals(preferences)
             }
         }
 
@@ -834,11 +863,24 @@ class SettingsRepositoryImpl @Inject constructor(
     // ========== 学习会话持久化 (单词) ==========
 
     override suspend fun saveWordSession(ids: List<Int>, currentIndex: Int, level: String, steps: Map<Int, Int>, waitingUntil: Long, isAnswerShown: Boolean) {
+        saveWordSession(ids, currentIndex, level, steps, waitingUntil, isAnswerShown, emptyMap())
+    }
+
+    override suspend fun saveWordSession(
+        ids: List<Int>,
+        currentIndex: Int,
+        level: String,
+        steps: Map<Int, Int>,
+        waitingUntil: Long,
+        isAnswerShown: Boolean,
+        dueTimes: Map<Int, Long>
+    ) {
         val resetHour = learningDayResetHourFlow.first()
         val today = DateTimeUtils.getLearningDay(resetHour)
+        val now = DateTimeUtils.getCurrentCompensatedMillis()
         val idsString = ids.joinToString(",")
-        // Serialize steps: "id:step|id:step"
         val stepsString = steps.entries.joinToString("|") { "${it.key}:${it.value}" }
+        val dueTimesString = dueTimes.entries.filter { it.value > 0L }.joinToString("|") { "${it.key}:${it.value}" }
 
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.SESSION_WORD_IDS] = idsString
@@ -846,8 +888,24 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences[PreferencesKeys.SESSION_LEVEL] = level
             preferences[PreferencesKeys.SESSION_START_DATE] = today
             preferences[PreferencesKeys.SESSION_WORD_STEPS] = stepsString
-            preferences[PreferencesKeys.SESSION_WAITING_UNTIL] = waitingUntil // 保存等待时间
-            preferences[PreferencesKeys.SESSION_WORD_ANSWER_SHOWN] = isAnswerShown // 保存答案显示状态
+            preferences[PreferencesKeys.SESSION_WORD_DUE_TIMES] = dueTimesString
+            preferences[PreferencesKeys.SESSION_WAITING_UNTIL] = waitingUntil
+            preferences[PreferencesKeys.SESSION_WORD_ANSWER_SHOWN] = isAnswerShown
+            preferences[PreferencesKeys.SESSION_WORD_LAST_MODIFIED] = now
+        }
+        runCatching {
+            syncEngineProvider.get().enqueueLearningSession(
+                mode = "word",
+                ids = ids,
+                currentIndex = currentIndex,
+                level = level,
+                sessionDate = today,
+                steps = steps,
+                waitingUntil = waitingUntil,
+                isAnswerShown = isAnswerShown,
+                isCleared = false,
+                lastModifiedTime = now
+            )
         }
     }
 
@@ -858,9 +916,8 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setRandomNewContentEnabled(enabled: Boolean) {
-        dataStore.edit { preferences ->
+        editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.IS_RANDOM_NEW_CONTENT_ENABLED] = enabled
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
     }
 
@@ -871,6 +928,7 @@ class SettingsRepositoryImpl @Inject constructor(
             val level = preferences[PreferencesKeys.SESSION_LEVEL]
             val startDate = preferences[PreferencesKeys.SESSION_START_DATE] ?: 0L
             val stepsString = preferences[PreferencesKeys.SESSION_WORD_STEPS] ?: ""
+            val dueTimesString = preferences[PreferencesKeys.SESSION_WORD_DUE_TIMES] ?: ""
             val resetHour = preferences[PreferencesKeys.LEARNING_DAY_RESET_HOUR] ?: 4
             val today = DateTimeUtils.getLearningDay(resetHour)
 
@@ -881,10 +939,23 @@ class SettingsRepositoryImpl @Inject constructor(
 
                     // Deserialize steps
                     val steps = if (stepsString.isNotEmpty()) {
-                        stepsString.split("|").associate {
-                            val parts = it.split(":")
-                            parts[0].toInt() to parts[1].toInt()
-                        }
+                        stepsString.split("|").mapNotNull { entry ->
+                            val parts = entry.split(":")
+                            val k = parts.getOrNull(0)?.toIntOrNull()
+                            val v = parts.getOrNull(1)?.toIntOrNull()
+                            if (k != null && v != null) k to v else null
+                        }.toMap()
+                    } else {
+                        emptyMap()
+                    }
+
+                    val dueTimes = if (dueTimesString.isNotEmpty()) {
+                        dueTimesString.split("|").mapNotNull { entry ->
+                            val parts = entry.split(":")
+                            val k = parts.getOrNull(0)?.toIntOrNull()
+                            val v = parts.getOrNull(1)?.toLongOrNull()
+                            if (k != null && v != null && v > 0L) k to v else null
+                        }.toMap()
                     } else {
                         emptyMap()
                     }
@@ -892,7 +963,7 @@ class SettingsRepositoryImpl @Inject constructor(
                     if (ids.isNotEmpty()) {
                          val waitingUntil = preferences[PreferencesKeys.SESSION_WAITING_UNTIL] ?: 0L
                          val isAnswerShown = preferences[PreferencesKeys.SESSION_WORD_ANSWER_SHOWN] ?: false
-                         SessionData(ids, currentIndex, level, steps, waitingUntil, isAnswerShown)
+                         SessionData(ids, currentIndex, level, steps, waitingUntil, isAnswerShown, dueTimes)
                     } else {
                         null
                     }
@@ -906,13 +977,32 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearWordSession() {
+        val resetHour = learningDayResetHourFlow.first()
+        val today = DateTimeUtils.getLearningDay(resetHour)
+        val now = DateTimeUtils.getCurrentCompensatedMillis()
         dataStore.edit { preferences ->
             preferences.remove(PreferencesKeys.SESSION_WORD_IDS)
             preferences.remove(PreferencesKeys.SESSION_CURRENT_INDEX)
             preferences.remove(PreferencesKeys.SESSION_LEVEL)
             preferences.remove(PreferencesKeys.SESSION_START_DATE)
             preferences.remove(PreferencesKeys.SESSION_WORD_STEPS)
+            preferences.remove(PreferencesKeys.SESSION_WORD_DUE_TIMES)
             preferences.remove(PreferencesKeys.SESSION_WORD_ANSWER_SHOWN)
+            preferences[PreferencesKeys.SESSION_WORD_LAST_MODIFIED] = now
+        }
+        runCatching {
+            syncEngineProvider.get().enqueueLearningSession(
+                mode = "word",
+                ids = emptyList(),
+                currentIndex = 0,
+                level = "GLOBAL",
+                sessionDate = today,
+                steps = emptyMap(),
+                waitingUntil = 0L,
+                isAnswerShown = false,
+                isCleared = true,
+                lastModifiedTime = now
+            )
         }
     }
 
@@ -920,10 +1010,24 @@ class SettingsRepositoryImpl @Inject constructor(
     // ========== 学习会话持久化 (语法) ==========
 
     override suspend fun saveGrammarSession(ids: List<Int>, currentIndex: Int, level: String, steps: Map<Int, Int>, waitingUntil: Long, isAnswerShown: Boolean) {
+        saveGrammarSession(ids, currentIndex, level, steps, waitingUntil, isAnswerShown, emptyMap())
+    }
+
+    override suspend fun saveGrammarSession(
+        ids: List<Int>,
+        currentIndex: Int,
+        level: String,
+        steps: Map<Int, Int>,
+        waitingUntil: Long,
+        isAnswerShown: Boolean,
+        dueTimes: Map<Int, Long>
+    ) {
         val resetHour = learningDayResetHourFlow.first()
         val today = DateTimeUtils.getLearningDay(resetHour)
+        val now = DateTimeUtils.getCurrentCompensatedMillis()
         val idsString = ids.joinToString(",")
         val stepsString = steps.entries.joinToString("|") { "${it.key}:${it.value}" }
+        val dueTimesString = dueTimes.entries.filter { it.value > 0L }.joinToString("|") { "${it.key}:${it.value}" }
 
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.SESSION_GRAMMAR_IDS] = idsString
@@ -931,8 +1035,24 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences[PreferencesKeys.SESSION_GRAMMAR_LEVEL] = level
             preferences[PreferencesKeys.SESSION_GRAMMAR_START_DATE] = today
             preferences[PreferencesKeys.SESSION_GRAMMAR_STEPS] = stepsString
-            preferences[PreferencesKeys.SESSION_WAITING_UNTIL] = waitingUntil // 复用同一个 key
-            preferences[PreferencesKeys.SESSION_GRAMMAR_ANSWER_SHOWN] = isAnswerShown // 保存答案显示状态
+            preferences[PreferencesKeys.SESSION_GRAMMAR_DUE_TIMES] = dueTimesString
+            preferences[PreferencesKeys.SESSION_WAITING_UNTIL] = waitingUntil
+            preferences[PreferencesKeys.SESSION_GRAMMAR_ANSWER_SHOWN] = isAnswerShown
+            preferences[PreferencesKeys.SESSION_GRAMMAR_LAST_MODIFIED] = now
+        }
+        runCatching {
+            syncEngineProvider.get().enqueueLearningSession(
+                mode = "grammar",
+                ids = ids,
+                currentIndex = currentIndex,
+                level = level,
+                sessionDate = today,
+                steps = steps,
+                waitingUntil = waitingUntil,
+                isAnswerShown = isAnswerShown,
+                isCleared = false,
+                lastModifiedTime = now
+            )
         }
     }
 
@@ -943,6 +1063,7 @@ class SettingsRepositoryImpl @Inject constructor(
             val level = preferences[PreferencesKeys.SESSION_GRAMMAR_LEVEL]
             val startDate = preferences[PreferencesKeys.SESSION_GRAMMAR_START_DATE] ?: 0L
             val stepsString = preferences[PreferencesKeys.SESSION_GRAMMAR_STEPS] ?: ""
+            val dueTimesString = preferences[PreferencesKeys.SESSION_GRAMMAR_DUE_TIMES] ?: ""
             val resetHour = preferences[PreferencesKeys.LEARNING_DAY_RESET_HOUR] ?: 4
             val today = DateTimeUtils.getLearningDay(resetHour)
 
@@ -952,10 +1073,23 @@ class SettingsRepositoryImpl @Inject constructor(
                     val ids = idsString.split(",").map { it.toInt() }
 
                     val steps = if (stepsString.isNotEmpty()) {
-                        stepsString.split("|").associate {
-                            val parts = it.split(":")
-                            parts[0].toInt() to parts[1].toInt()
-                        }
+                        stepsString.split("|").mapNotNull { entry ->
+                            val parts = entry.split(":")
+                            val k = parts.getOrNull(0)?.toIntOrNull()
+                            val v = parts.getOrNull(1)?.toIntOrNull()
+                            if (k != null && v != null) k to v else null
+                        }.toMap()
+                    } else {
+                        emptyMap()
+                    }
+
+                    val dueTimes = if (dueTimesString.isNotEmpty()) {
+                        dueTimesString.split("|").mapNotNull { entry ->
+                            val parts = entry.split(":")
+                            val k = parts.getOrNull(0)?.toIntOrNull()
+                            val v = parts.getOrNull(1)?.toLongOrNull()
+                            if (k != null && v != null && v > 0L) k to v else null
+                        }.toMap()
                     } else {
                         emptyMap()
                     }
@@ -963,7 +1097,7 @@ class SettingsRepositoryImpl @Inject constructor(
                     if (ids.isNotEmpty()) {
                         val waitingUntil = preferences[PreferencesKeys.SESSION_WAITING_UNTIL] ?: 0L
                         val isAnswerShown = preferences[PreferencesKeys.SESSION_GRAMMAR_ANSWER_SHOWN] ?: false
-                        SessionData(ids, currentIndex, level, steps, waitingUntil, isAnswerShown)
+                        SessionData(ids, currentIndex, level, steps, waitingUntil, isAnswerShown, dueTimes)
                     } else {
                         null
                     }
@@ -977,13 +1111,32 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun clearGrammarSession() {
+        val resetHour = learningDayResetHourFlow.first()
+        val today = DateTimeUtils.getLearningDay(resetHour)
+        val now = DateTimeUtils.getCurrentCompensatedMillis()
         dataStore.edit { preferences ->
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_IDS)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_CURRENT_INDEX)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_LEVEL)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_START_DATE)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_STEPS)
+            preferences.remove(PreferencesKeys.SESSION_GRAMMAR_DUE_TIMES)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_ANSWER_SHOWN)
+            preferences[PreferencesKeys.SESSION_GRAMMAR_LAST_MODIFIED] = now
+        }
+        runCatching {
+            syncEngineProvider.get().enqueueLearningSession(
+                mode = "grammar",
+                ids = emptyList(),
+                currentIndex = 0,
+                level = "GLOBAL",
+                sessionDate = today,
+                steps = emptyMap(),
+                waitingUntil = 0L,
+                isAnswerShown = false,
+                isCleared = true,
+                lastModifiedTime = now
+            )
         }
     }
 
@@ -1122,6 +1275,20 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
+    override val isFullDictionarySyncedFlow: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.IS_FULL_DICTIONARY_SYNCED] ?: false
+    }
+
+    override suspend fun getIsFullDictionarySynced(): Boolean {
+        return dataStore.data.map { it[PreferencesKeys.IS_FULL_DICTIONARY_SYNCED] ?: false }.first()
+    }
+
+    override suspend fun setIsFullDictionarySynced(synced: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.IS_FULL_DICTIONARY_SYNCED] = synced
+        }
+    }
+
     override suspend fun getHasAppliedV23Fix(): Boolean {
         return dataStore.data.first()[PreferencesKeys.HAS_APPLIED_V23_FIX] ?: false
     }
@@ -1197,11 +1364,11 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setLearningSteps(steps: String) {
-        dataStore.edit { preferences ->
-            preferences[PreferencesKeys.LEARNING_STEPS] = steps
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+        val normalized = steps.trim().ifEmpty { LearningPreferencesDefaults.STEPS }
+        editLearningPreferencesAndSync { preferences, _ ->
+            preferences[PreferencesKeys.LEARNING_STEPS] = normalized
         }
-        Log.d(TAG, "学习步进已更新: $steps")
+        Log.d(TAG, "学习步进已更新: $normalized")
     }
 
     override val learnAheadLimitFlow: Flow<Int> = dataStore.data.map { preferences ->
@@ -1209,11 +1376,11 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setLearnAheadLimit(minutes: Int) {
-        dataStore.edit { preferences ->
-            preferences[PreferencesKeys.LEARN_AHEAD_LIMIT] = minutes
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+        val validMinutes = minutes.coerceAtLeast(0)
+        editLearningPreferencesAndSync { preferences, _ ->
+            preferences[PreferencesKeys.LEARN_AHEAD_LIMIT] = validMinutes
         }
-        Log.d(TAG, "提前学习限制已更新: $minutes mins")
+        Log.d(TAG, "提前学习限制已更新: $validMinutes mins")
     }
 
     override val leechThresholdFlow: Flow<Int> = dataStore.data.map { preferences ->
@@ -1221,11 +1388,11 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setLeechThreshold(threshold: Int) {
-        dataStore.edit { preferences ->
-            preferences[PreferencesKeys.LEECH_THRESHOLD] = threshold.coerceAtLeast(1)
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+        val validThreshold = threshold.coerceAtLeast(1)
+        editLearningPreferencesAndSync { preferences, _ ->
+            preferences[PreferencesKeys.LEECH_THRESHOLD] = validThreshold
         }
-        Log.d(TAG, "Leech阈值已更新: ${threshold.coerceAtLeast(1)}")
+        Log.d(TAG, "Leech阈值已更新: $validThreshold")
     }
 
     override val leechActionFlow: Flow<String> = dataStore.data.map { preferences ->
@@ -1235,9 +1402,8 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override suspend fun setLeechAction(action: String) {
         val normalized = if (action == "bury_today") "bury_today" else "skip"
-        dataStore.edit { preferences ->
+        editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.LEECH_ACTION] = normalized
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
         Log.d(TAG, "Leech行为已更新: $normalized")
     }
@@ -1247,9 +1413,9 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setRelearningSteps(steps: String) {
-        dataStore.edit { preferences ->
-            preferences[PreferencesKeys.RELEARNING_STEPS] = steps
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+        val normalized = steps.trim().ifEmpty { LearningPreferencesDefaults.STEPS }
+        editLearningPreferencesAndSync { preferences, _ ->
+            preferences[PreferencesKeys.RELEARNING_STEPS] = normalized
         }
     }
 
@@ -1258,9 +1424,9 @@ class SettingsRepositoryImpl @Inject constructor(
     }
 
     override suspend fun setTargetRetention(retention: Float) {
-        dataStore.edit { preferences ->
-            preferences[PreferencesKeys.TARGET_RETENTION] = retention
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+        val validRetention = if (retention.isNaN()) LearningPreferencesDefaults.TARGET_RETENTION else retention.coerceIn(0.7f, 0.99f)
+        editLearningPreferencesAndSync { preferences, _ ->
+            preferences[PreferencesKeys.TARGET_RETENTION] = validRetention
         }
     }
 
@@ -1275,23 +1441,24 @@ class SettingsRepositoryImpl @Inject constructor(
         maxDailyReviews: Int,
         backlogNewItemStrategy: String
     ) {
-        // 使用 NonCancellable 确保在页面关闭/ViewModel 销毁时，写入操作不会被取消
+        // 使用 NonCancellable 确保在页面关闭/ViewModel 销毁时，写入与入队操作不会被取消
         withContext(NonCancellable) {
-            dataStore.edit { preferences ->
-                preferences[PreferencesKeys.LEARNING_STEPS] = learningSteps
-                preferences[PreferencesKeys.RELEARNING_STEPS] = relearningSteps
-                preferences[PreferencesKeys.LEARN_AHEAD_LIMIT] = learnAheadLimit
+            editLearningPreferencesAndSync { preferences, _ ->
+                preferences[PreferencesKeys.LEARNING_STEPS] = learningSteps.trim().ifEmpty { LearningPreferencesDefaults.STEPS }
+                preferences[PreferencesKeys.RELEARNING_STEPS] = relearningSteps.trim().ifEmpty { LearningPreferencesDefaults.STEPS }
+                preferences[PreferencesKeys.LEARN_AHEAD_LIMIT] = learnAheadLimit.coerceAtLeast(0)
                 preferences[PreferencesKeys.LEECH_THRESHOLD] = leechThreshold.coerceAtLeast(1)
-                preferences[PreferencesKeys.LEECH_ACTION] = leechAction
-                preferences[PreferencesKeys.TARGET_RETENTION] = targetRetention
+                preferences[PreferencesKeys.LEECH_ACTION] = if (leechAction == "bury_today") "bury_today" else "skip"
+                preferences[PreferencesKeys.TARGET_RETENTION] = if (targetRetention.isNaN()) {
+                    LearningPreferencesDefaults.TARGET_RETENTION
+                } else {
+                    targetRetention.coerceIn(0.7f, 0.99f)
+                }
                 preferences[PreferencesKeys.SESSION_BATCH_SIZE] = sessionBatchSize.coerceIn(10, 30)
                 preferences[PreferencesKeys.MAX_DAILY_REVIEWS] = maxDailyReviews.coerceAtLeast(0)
                 preferences[PreferencesKeys.BACKLOG_NEW_ITEM_STRATEGY] = if (backlogNewItemStrategy == "review_only") "review_only" else "taste"
-                
-                // 更新修改时间戳，以便触发云端同步
-                preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
             }
-            Log.d(TAG, "高级学习设置已批量更新并记录时间戳")
+            Log.d(TAG, "高级学习设置已批量更新并入队同步")
         }
     }
 
@@ -1472,11 +1639,15 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.remove(PreferencesKeys.SESSION_LEVEL)
             preferences.remove(PreferencesKeys.SESSION_START_DATE)
             preferences.remove(PreferencesKeys.SESSION_WORD_STEPS)
+            preferences.remove(PreferencesKeys.SESSION_WORD_DUE_TIMES)
+            preferences.remove(PreferencesKeys.SESSION_WORD_ANSWER_SHOWN)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_IDS)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_CURRENT_INDEX)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_LEVEL)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_START_DATE)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_STEPS)
+            preferences.remove(PreferencesKeys.SESSION_GRAMMAR_DUE_TIMES)
+            preferences.remove(PreferencesKeys.SESSION_GRAMMAR_ANSWER_SHOWN)
             preferences.remove(PreferencesKeys.SESSION_WAITING_UNTIL)
 
             // Leech/Lapse
@@ -1491,8 +1662,22 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.remove(PreferencesKeys.LEARN_AHEAD_LIMIT)
             preferences.remove(PreferencesKeys.LEECH_THRESHOLD)
             preferences.remove(PreferencesKeys.LEECH_ACTION)
+            preferences.remove(PreferencesKeys.TARGET_RETENTION)
+            preferences.remove(PreferencesKeys.SESSION_BATCH_SIZE)
+            preferences.remove(PreferencesKeys.MAX_DAILY_REVIEWS)
+            preferences.remove(PreferencesKeys.BACKLOG_NEW_ITEM_STRATEGY)
+            preferences.remove(PreferencesKeys.LEARNING_DAY_RESET_HOUR)
             preferences.remove(PreferencesKeys.PREFERRED_WORD_LEVEL)
             preferences.remove(PreferencesKeys.PREFERRED_GRAMMAR_LEVEL)
+
+            // 词库同步锚点（退登已执行 database.clearAllTables()，需一并清理锚点避免误判就绪）
+            preferences.remove(PreferencesKeys.IS_FULL_DICTIONARY_SYNCED)
+            preferences.remove(PreferencesKeys.LAST_CONTENT_VERSION)
+            preferences.remove(PreferencesKeys.LAST_DICTIONARY_SYNC_TIMESTAMP)
+            preferences.remove(PreferencesKeys.LAST_WORD_SYNC_TIMESTAMP)
+            preferences.remove(PreferencesKeys.LAST_GRAMMAR_SYNC_TIMESTAMP)
+            preferences.remove(PreferencesKeys.LAST_WORD_RELATION_SYNC_TIMESTAMP)
+            preferences.remove(PreferencesKeys.HAS_APPLIED_V23_FIX)
 
             // 测试配置
             preferences.remove(PreferencesKeys.TEST_QUESTION_COUNT)
@@ -1546,6 +1731,8 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.remove(PreferencesKeys.SESSION_LEVEL)
             preferences.remove(PreferencesKeys.SESSION_START_DATE)
             preferences.remove(PreferencesKeys.SESSION_WORD_STEPS)
+            preferences.remove(PreferencesKeys.SESSION_WORD_DUE_TIMES)
+            preferences.remove(PreferencesKeys.SESSION_WORD_ANSWER_SHOWN)
             preferences.remove(PreferencesKeys.SESSION_WAITING_UNTIL)
 
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_IDS)
@@ -1553,6 +1740,8 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_LEVEL)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_START_DATE)
             preferences.remove(PreferencesKeys.SESSION_GRAMMAR_STEPS)
+            preferences.remove(PreferencesKeys.SESSION_GRAMMAR_DUE_TIMES)
+            preferences.remove(PreferencesKeys.SESSION_GRAMMAR_ANSWER_SHOWN)
 
             Log.w(TAG, "已重置所有学习统计数据 (Streak, Lapses, Session)")
         }
@@ -2010,32 +2199,52 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
-    /**
-     * 迁移待生效的目标
-     */
-    private fun migratePendingGoals(preferences: MutablePreferences, today: Long) {
-        val setDate = preferences[PreferencesKeys.PENDING_GOAL_SET_DATE] ?: 0L
-        // 核心逻辑：只有当当前逻辑日 > 设置暂存目标的逻辑日时，才执行激活转换
-        if (today > setDate) {
-            val pendingWordGoal = preferences[PreferencesKeys.PENDING_DAILY_GOAL]
-            if (pendingWordGoal != null) {
-                preferences[PreferencesKeys.DAILY_GOAL] = pendingWordGoal
-                preferences.remove(PreferencesKeys.PENDING_DAILY_GOAL)
-                Log.i(TAG, "📅 检测到跨天且确认目标已入库一整天，应用新的每日单词目标: $pendingWordGoal")
-            }
+    private fun clearPendingGoals(preferences: MutablePreferences) {
+        preferences.remove(PreferencesKeys.PENDING_DAILY_GOAL)
+        preferences.remove(PreferencesKeys.PENDING_GRAMMAR_DAILY_GOAL)
+        preferences.remove(PreferencesKeys.PENDING_GOAL_SET_DATE)
+    }
 
-            val pendingGrammarGoal = preferences[PreferencesKeys.PENDING_GRAMMAR_DAILY_GOAL]
-            if (pendingGrammarGoal != null) {
-                preferences[PreferencesKeys.GRAMMAR_DAILY_GOAL] = pendingGrammarGoal
-                preferences.remove(PreferencesKeys.PENDING_GRAMMAR_DAILY_GOAL)
-                Log.i(TAG, "📅 检测到跨天且确认目标已入库一整天，应用新的每日语法目标: $pendingGrammarGoal")
-            }
-
-            // 完成迁移后，同步清理暂存日期键值
-            preferences.remove(PreferencesKeys.PENDING_GOAL_SET_DATE)
-        } else {
-            Log.d(TAG, "📅 检测到跨天，但目标是在当前逻辑日内设置的，顺延至下一个重置点生效 (今日: $today, 设置日: $setDate)")
+    private suspend fun editLearningPreferencesAndSync(
+        block: (MutablePreferences, Long) -> Unit
+    ) {
+        val modifiedTime = DateTimeUtils.getCurrentCompensatedMillis()
+        var snapshot: LearningPreferencesSnapshot? = null
+        dataStore.edit { preferences ->
+            block(preferences, modifiedTime)
+            preferences[PreferencesKeys.LEARNING_PREFS_LAST_MODIFIED_TIME] = modifiedTime
+            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
+            snapshot = buildLearningPreferencesSnapshot(preferences, modifiedTime)
         }
+        snapshot?.let { snap ->
+            runCatching {
+                syncEngineProvider.get().enqueueLearningPreferences(snap)
+            }.onFailure { e ->
+                Log.w(TAG, "学习偏好同步入队失败: ${e.message}")
+            }
+        }
+    }
+
+    private fun buildLearningPreferencesSnapshot(
+        preferences: Preferences,
+        modifiedTime: Long
+    ): LearningPreferencesSnapshot {
+        return LearningPreferencesSnapshot(
+            dailyGoal = preferences[PreferencesKeys.DAILY_GOAL] ?: LearningPreferencesDefaults.DAILY_GOAL,
+            grammarDailyGoal = preferences[PreferencesKeys.GRAMMAR_DAILY_GOAL] ?: LearningPreferencesDefaults.GRAMMAR_DAILY_GOAL,
+            learningDayResetHour = preferences[PreferencesKeys.LEARNING_DAY_RESET_HOUR] ?: LearningPreferencesDefaults.RESET_HOUR,
+            isRandomNewContentEnabled = preferences[PreferencesKeys.IS_RANDOM_NEW_CONTENT_ENABLED] ?: LearningPreferencesDefaults.RANDOM_NEW_CONTENT,
+            targetRetention = preferences[PreferencesKeys.TARGET_RETENTION] ?: LearningPreferencesDefaults.TARGET_RETENTION,
+            learningSteps = preferences[PreferencesKeys.LEARNING_STEPS] ?: LearningPreferencesDefaults.STEPS,
+            relearningSteps = preferences[PreferencesKeys.RELEARNING_STEPS] ?: LearningPreferencesDefaults.STEPS,
+            sessionBatchSize = preferences[PreferencesKeys.SESSION_BATCH_SIZE] ?: LearningPreferencesDefaults.SESSION_BATCH_SIZE,
+            maxDailyReviews = preferences[PreferencesKeys.MAX_DAILY_REVIEWS] ?: LearningPreferencesDefaults.MAX_DAILY_REVIEWS,
+            backlogNewItemStrategy = preferences[PreferencesKeys.BACKLOG_NEW_ITEM_STRATEGY] ?: LearningPreferencesDefaults.BACKLOG_STRATEGY,
+            leechThreshold = preferences[PreferencesKeys.LEECH_THRESHOLD] ?: LearningPreferencesDefaults.LEECH_THRESHOLD,
+            leechAction = preferences[PreferencesKeys.LEECH_ACTION] ?: LearningPreferencesDefaults.LEECH_ACTION,
+            learnAheadLimit = preferences[PreferencesKeys.LEARN_AHEAD_LIMIT] ?: LearningPreferencesDefaults.LEARN_AHEAD_LIMIT,
+            lastModifiedTime = modifiedTime
+        ).normalized()
     }
 
     /** 开关控件风格 Flow (默认 LIQUID_GLASS) */

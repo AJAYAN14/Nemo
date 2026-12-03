@@ -35,10 +35,13 @@ interface GrammarStudyStateDao {
     suspend fun getStatesByIds(grammarIds: List<Int>): List<GrammarStudyStateEntity>
 
     @Query("UPDATE grammar_study_states SET is_favorite = :isFavorite, last_modified_time = :time WHERE grammar_id = :grammarId")
-    suspend fun updateFavoriteStatus(grammarId: Int, isFavorite: Boolean, time: Long)
+    suspend fun updateFavoriteStatus(grammarId: Int, isFavorite: Boolean, time: Long): Int
 
     @Query("UPDATE grammar_study_states SET is_skipped = :isSkipped, last_modified_time = :time WHERE grammar_id = :grammarId")
-    suspend fun updateSkipStatus(grammarId: Int, isSkipped: Boolean, time: Long)
+    suspend fun updateSkipStatus(grammarId: Int, isSkipped: Boolean, time: Long): Int
+
+    @Query("SELECT * FROM grammar_study_states WHERE is_favorite = 1")
+    suspend fun getAllFavoriteStatesSync(): List<GrammarStudyStateEntity>
 
     @Query("UPDATE grammar_study_states SET repetition_count = 0, stability = 0, difficulty = 0, interval = 0, next_review_date = 0, last_reviewed_date = NULL, first_learned_date = NULL, last_modified_time = :time")
     suspend fun resetAllProgress(time: Long)

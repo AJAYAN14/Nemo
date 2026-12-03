@@ -14,6 +14,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
 /**
  * 云端备份信息
@@ -34,6 +35,7 @@ class CloudBackupManager @Inject constructor(
     private val supabase: SupabaseClient,
     private val dataExportManager: DataExportManager,
     private val dictionarySyncManager: DictionarySyncManager,
+    private val realtimeSyncController: RealtimeSyncController,
     @ApplicationContext private val context: Context
 ) {
 
@@ -69,6 +71,12 @@ class CloudBackupManager @Inject constructor(
      */
     suspend fun uploadBackup(): String = withContext(Dispatchers.IO) {
         val userId = requireUserId()
+        if (!dictionarySyncManager.isDictionaryReady()) {
+            throw IllegalStateException("基础词库尚未准备就绪，请等待词库下载完成后再备份")
+        }
+        if (!realtimeSyncController.isInitialSyncCompletedForCurrentUser()) {
+            throw IllegalStateException("正在同步您的云端学习数据，请稍后再备份")
+        }
         val epochSeconds = System.currentTimeMillis() / 1000
         val fileName = "backup_$epochSeconds.json.gz"
         val remotePath = "$userId/$fileName"

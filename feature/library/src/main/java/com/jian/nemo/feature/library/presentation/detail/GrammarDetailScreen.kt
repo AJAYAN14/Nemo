@@ -76,6 +76,7 @@ fun GrammarDetailScreen(
     val contextIds by viewModel.contextIds.collectAsState()
     val initialGrammar by viewModel.currentGrammar.collectAsState()
     val playingAudioId by viewModel.playingAudioId.collectAsState()
+    val resetHour by viewModel.learningDayResetHour.collectAsState()
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     // Reporting states
@@ -114,7 +115,8 @@ fun GrammarDetailScreen(
                     playingAudioId = playingAudioId,
                     onPlayAudio = viewModel::playAudio,
                     onBack = onNavigateBack,
-                    onReportClick = viewModel::openReportDialog
+                    onReportClick = viewModel::openReportDialog,
+                    resetHour = resetHour
                 )
             } else {
                 Box(
@@ -139,7 +141,8 @@ fun GrammarDetailScreen(
                         playingAudioId = playingAudioId,
                         onPlayAudio = viewModel::playAudio,
                         onBack = onNavigateBack,
-                        onReportClick = viewModel::openReportDialog
+                        onReportClick = viewModel::openReportDialog,
+                        resetHour = resetHour
                     )
                 } else {
                     Box(
@@ -196,7 +199,8 @@ private fun GrammarDetailContent(
     playingAudioId: String?,
     onPlayAudio: (String, String?) -> Unit,
     onBack: () -> Unit,
-    onReportClick: () -> Unit
+    onReportClick: () -> Unit,
+    resetHour: Int = 4
 ) {
     val backdrop = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
@@ -535,6 +539,7 @@ private fun GrammarDetailContent(
                     SrsStatusChip(
                         nextReviewDay = grammar.nextReviewDate,
                         repetitionCount = grammar.repetitionCount,
+                        resetHour = resetHour,
                         backdrop = backdrop
                     )
                 },

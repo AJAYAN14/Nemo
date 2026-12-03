@@ -25,8 +25,11 @@ import com.jian.nemo.core.domain.model.RelatedWordItem
 import com.jian.nemo.core.domain.repository.WordRelationRepository
 import com.jian.nemo.core.domain.repository.AudioRepository
 import com.jian.nemo.core.domain.repository.ContentReportRepository
+import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.TtsEvent
 import com.jian.nemo.core.ui.navigation.DetailContextHolder
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 
 /**
  * 单词详情 ViewModel
@@ -41,8 +44,12 @@ class WordDetailViewModel @Inject constructor(
     private val playTtsUseCase: PlayTtsUseCase,
     private val audioRepository: AudioRepository,
     private val contentReportRepository: ContentReportRepository,
-    private val wordRelationRepository: WordRelationRepository
+    private val wordRelationRepository: WordRelationRepository,
+    settingsRepository: SettingsRepository
 ) : ViewModel() {
+
+    val learningDayResetHour = settingsRepository.learningDayResetHourFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 4)
 
     // Audio Status
     private val _playingAudioId = MutableStateFlow<String?>(null)

@@ -30,6 +30,7 @@ import com.jian.nemo.core.domain.usecase.word.GetTodayLearnedWordsCountUseCase
 import com.jian.nemo.core.domain.usecase.word.UpdateWordUseCase
 import com.jian.nemo.core.domain.repository.ContentReportRepository
 import com.jian.nemo.core.data.manager.CloudBackupManager
+import com.jian.nemo.core.domain.sync.SyncEventBus
 import com.jian.nemo.core.ui.component.dialog.BonusMode
 import com.jian.nemo.feature.learning.domain.LearningSessionPolicy
 import com.jian.nemo.feature.learning.domain.LearningSessionStatsManager
@@ -48,6 +49,7 @@ import com.jian.nemo.feature.learning.presentation.delegate.CardOpsDelegate
 import com.jian.nemo.feature.learning.presentation.delegate.LearningSessionState
 import com.jian.nemo.feature.learning.presentation.delegate.QueueNavigationDelegate
 import com.jian.nemo.feature.learning.presentation.delegate.RatingDelegate
+import com.jian.nemo.feature.learning.presentation.delegate.RemoteSyncDelegate
 import com.jian.nemo.feature.learning.presentation.delegate.SessionLifecycleDelegate
 import com.jian.nemo.feature.learning.presentation.delegate.SettingsDelegate
 import com.jian.nemo.feature.learning.presentation.delegate.StatsTimerDelegate
@@ -111,6 +113,9 @@ class LearningViewModel @Inject constructor(
     private val reviewLogRepository: com.jian.nemo.core.domain.repository.ReviewLogRepository,
     private val getLearningStatsUseCase: com.jian.nemo.core.domain.usecase.statistics.GetLearningStatsUseCase,
     private val sessionStatsManager: LearningSessionStatsManager,
+    private val syncEventBus: SyncEventBus,
+    private val dictionarySyncManager: com.jian.nemo.core.domain.repository.DictionarySyncManager,
+    private val realtimeSyncController: com.jian.nemo.core.domain.sync.RealtimeSyncController,
     @ApplicationContext private val context: Context,
 ) : ViewModel(), StateUpdater {
     private val _uiState = MutableStateFlow(LearningUiState())
@@ -179,8 +184,26 @@ class LearningViewModel @Inject constructor(
         settingsRepository, cloudBackupManager,
         sessionState, this, viewModelScope,
         settingsDelegate, undoDelegate, statsTimerDelegate, queueNavigationDelegate, srsIntervalPreview,
+        dictionarySyncManager = dictionarySyncManager,
+        realtimeSyncController = realtimeSyncController,
         context = context,
-    )
+    ).also { delegate ->
+        sessionState.onActiveDailyGoalChanged = { newGoal ->
+            delegate.reconcileActiveSessionForGoalChange(newGoal)
+        }
+    }
+    private val remoteSyncDelegate = RemoteSyncDelegate(
+        syncEventBus = syncEventBus,
+        uiStateFlow = _uiState,
+        sessionState = sessionState,
+        stateUpdater = this,
+        scope = viewModelScope,
+        undoDelegate = undoDelegate,
+        statsTimerDelegate = statsTimerDelegate,
+        queueNavigationDelegate = queueNavigationDelegate,
+        sessionLifecycleDelegate = sessionLifecycleDelegate,
+        srsIntervalPreview = srsIntervalPreview
+    ).also { it.start() }
 
     private var lastSpeakWordTime = 0L
     private var lastSpeakExampleTime = 0L

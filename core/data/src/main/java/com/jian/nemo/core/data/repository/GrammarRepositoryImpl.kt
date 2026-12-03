@@ -2,6 +2,8 @@ package com.jian.nemo.core.data.repository
 
 import com.jian.nemo.core.common.Result
 import com.jian.nemo.core.data.local.dao.*
+import com.jian.nemo.core.data.local.entity.GrammarStudyStateEntity
+import com.jian.nemo.core.data.sync.RealtimeSyncEngine
 import com.jian.nemo.core.data.mapper.GrammarMapper.toDomainModel
 import com.jian.nemo.core.data.mapper.GrammarMapper.toDomainModels
 import com.jian.nemo.core.data.mapper.GrammarMapper.toStudyStateEntity
@@ -30,7 +32,8 @@ import javax.inject.Singleton
 @Singleton
 class GrammarRepositoryImpl @Inject constructor(
     private val grammarDao: GrammarDao,
-    private val grammarStudyStateDao: GrammarStudyStateDao
+    private val grammarStudyStateDao: GrammarStudyStateDao,
+    private val syncEngine: RealtimeSyncEngine
 ) : GrammarRepository {
 
     // ========== 查询实现 ==========
@@ -261,6 +264,7 @@ class GrammarRepositoryImpl @Inject constructor(
             val stateEntity = grammar.toStudyStateEntity().copy(lastModifiedTime = now)
 
             grammarStudyStateDao.insert(stateEntity)
+            syncEngine.enqueueGrammarState(stateEntity)
             println("✅ 语法学习状态更新成功: ${grammar.grammar}, lastModified=$now")
             Result.Success(Unit)
         } catch (e: Exception) {
@@ -275,7 +279,19 @@ class GrammarRepositoryImpl @Inject constructor(
     ): Result<Unit> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
-            grammarStudyStateDao.updateFavoriteStatus(grammarId, isFavorite, now)
+            val rowsUpdated = grammarStudyStateDao.updateFavoriteStatus(grammarId, isFavorite, now)
+            val latestState = if (rowsUpdated == 0) {
+                val newState = GrammarStudyStateEntity(
+                    grammarId = grammarId,
+                    isFavorite = isFavorite,
+                    lastModifiedTime = now
+                )
+                grammarStudyStateDao.insert(newState)
+                newState
+            } else {
+                grammarStudyStateDao.getByGrammarId(grammarId)
+            }
+            latestState?.let { syncEngine.enqueueGrammarState(it) }
             println("✅ 语法收藏状态更新: grammarId=$grammarId, isFavorite=$isFavorite")
             Result.Success(Unit)
         } catch (e: Exception) {
@@ -287,7 +303,19 @@ class GrammarRepositoryImpl @Inject constructor(
     override suspend fun markAsSkipped(grammarId: Int): Result<Unit> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
-            grammarStudyStateDao.updateSkipStatus(grammarId, true, now)
+            val rowsUpdated = grammarStudyStateDao.updateSkipStatus(grammarId, true, now)
+            val latestState = if (rowsUpdated == 0) {
+                val newState = GrammarStudyStateEntity(
+                    grammarId = grammarId,
+                    isSkipped = true,
+                    lastModifiedTime = now
+                )
+                grammarStudyStateDao.insert(newState)
+                newState
+            } else {
+                grammarStudyStateDao.getByGrammarId(grammarId)
+            }
+            latestState?.let { syncEngine.enqueueGrammarState(it) }
             println("✅ 语法已跳过: grammarId=$grammarId")
             Result.Success(Unit)
         } catch (e: Exception) {
@@ -299,7 +327,19 @@ class GrammarRepositoryImpl @Inject constructor(
     override suspend fun unmarkAsSkipped(grammarId: Int): Result<Unit> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
-            grammarStudyStateDao.updateSkipStatus(grammarId, false, now)
+            val rowsUpdated = grammarStudyStateDao.updateSkipStatus(grammarId, false, now)
+            val latestState = if (rowsUpdated == 0) {
+                val newState = GrammarStudyStateEntity(
+                    grammarId = grammarId,
+                    isSkipped = false,
+                    lastModifiedTime = now
+                )
+                grammarStudyStateDao.insert(newState)
+                newState
+            } else {
+                grammarStudyStateDao.getByGrammarId(grammarId)
+            }
+            latestState?.let { syncEngine.enqueueGrammarState(it) }
             println("✅ 取消跳过: grammarId=$grammarId")
             Result.Success(Unit)
         } catch (e: Exception) {
@@ -325,7 +365,13 @@ class GrammarRepositoryImpl @Inject constructor(
     override suspend fun clearAllFavorites(): Result<Unit> {
         return try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
+            val prevFavorites = grammarStudyStateDao.getAllFavoriteStatesSync()
             grammarStudyStateDao.clearAllFavorites(now)
+            if (prevFavorites.isNotEmpty()) {
+                syncEngine.enqueueGrammarStatesBatch(
+                    prevFavorites.map { it.copy(isFavorite = false, lastModifiedTime = now) }
+                )
+            }
             println("✅ 所有语法收藏已清空")
             Result.Success(Unit)
         } catch (e: Exception) {

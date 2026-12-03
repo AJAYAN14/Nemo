@@ -6,9 +6,13 @@ import com.jian.nemo.feature.learning.R
 import com.jian.nemo.core.common.Result
 import com.jian.nemo.core.common.util.DateTimeUtils
 import com.jian.nemo.core.data.manager.CloudBackupManager
+import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.repository.DictionarySyncStatus
 import com.jian.nemo.core.domain.repository.GrammarRepository
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.WordRepository
+import com.jian.nemo.core.domain.sync.InitialSyncStatus
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import com.jian.nemo.core.domain.usecase.grammar.GetDueGrammarsUseCase
 import com.jian.nemo.core.domain.usecase.grammar.GetLearningGrammarsUseCase
 import com.jian.nemo.core.domain.usecase.grammar.GetNewGrammarsUseCase
@@ -69,6 +73,8 @@ class SessionLifecycleDelegate(
     private val statsTimerDelegate: StatsTimerDelegate,
     private val queueNavigationDelegate: QueueNavigationDelegate,
     private val srsIntervalPreview: com.jian.nemo.feature.learning.domain.SrsIntervalPreview,
+    private val dictionarySyncManager: DictionarySyncManager? = null,
+    private val realtimeSyncController: RealtimeSyncController? = null,
     private val context: Context? = null,
 ) {
     private fun getString(@StringRes resId: Int, vararg formatArgs: Any): String {
@@ -89,6 +95,60 @@ class SessionLifecycleDelegate(
         get() = sessionState.loadingJob
         set(value) { sessionState.loadingJob = value }
 
+    private suspend fun ensureDictionaryAndSyncReady(): Boolean {
+        val dictManager = dictionarySyncManager
+        if (dictManager != null && !dictManager.isDictionaryReady()) {
+            stateUpdater.update { it.copy(status = LearningStatus.PreparingData, error = null) }
+            if (dictManager.isSyncingFlow.value) {
+                val finalStatus = dictManager.syncStatusFlow.first {
+                    it == DictionarySyncStatus.Ready || it == DictionarySyncStatus.Failed
+                }
+                if (finalStatus == DictionarySyncStatus.Failed || !dictManager.isDictionaryReady()) {
+                    stateUpdater.update {
+                        it.copy(
+                            status = LearningStatus.Error,
+                            error = getString(R.string.learning_preparing_failed_desc)
+                        )
+                    }
+                    return false
+                }
+            } else {
+                dictManager.performDictionarySync(forceIncremental = true)
+                if (!dictManager.isDictionaryReady()) {
+                    stateUpdater.update {
+                        it.copy(
+                            status = LearningStatus.Error,
+                            error = getString(R.string.learning_preparing_failed_desc)
+                        )
+                    }
+                    return false
+                }
+            }
+        }
+
+        val syncController = realtimeSyncController
+        if (syncController != null && !syncController.isInitialSyncCompletedForCurrentUser()) {
+            stateUpdater.update { it.copy(status = LearningStatus.PreparingData, error = null) }
+            if (syncController.initialSyncStatusFlow.value == InitialSyncStatus.Failed) {
+                syncController.retryInitialSync()
+            }
+            val finalInitialStatus = syncController.initialSyncStatusFlow.first {
+                it == InitialSyncStatus.Ready || it == InitialSyncStatus.Failed
+            }
+            if (finalInitialStatus == InitialSyncStatus.Failed && !syncController.isInitialSyncCompletedForCurrentUser()) {
+                stateUpdater.update {
+                    it.copy(
+                        status = LearningStatus.Error,
+                        error = getString(R.string.learning_preparing_failed_desc)
+                    )
+                }
+                return false
+            }
+        }
+
+        return true
+    }
+
     /** 启动学习会话（原 VM.startLearning） */
     fun handleStart() {
         // 清空撤销快照
@@ -105,6 +165,8 @@ class SessionLifecycleDelegate(
             }
 
             try {
+                if (!ensureDictionaryAndSyncReady()) return@launch
+                stateUpdater.update { it.copy(status = LearningStatus.Loading) }
                 val mode = stateUpdater.currentState.learningMode
 
                 // 获取配置
@@ -177,8 +239,14 @@ class SessionLifecycleDelegate(
             }
 
             try {
+                if (!ensureDictionaryAndSyncReady()) return@launch
+                stateUpdater.update { it.copy(status = LearningStatus.Loading) }
                 val mode = stateUpdater.currentState.learningMode
                 val isRandom = settingsRepository.isRandomNewContentEnabledFlow.first()
+
+                sessionState.resetHour = settingsRepository.learningDayResetHourFlow.first()
+                val lockedToday = DateTimeUtils.getLearningDay(sessionState.resetHour)
+                sessionState.sessionLockedDay = lockedToday
 
                 val completedToday = when (mode) {
                     LearningMode.Word -> {
@@ -201,18 +269,17 @@ class SessionLifecycleDelegate(
                 val unit = if (mode == LearningMode.Word) getString(R.string.learning_session_unit_word) else getString(R.string.learning_session_unit_grammar)
                 val bonusItems: List<Any> = when (bonusMode) {
                     BonusMode.ReviewBacklog -> {
-                        val today = java.time.LocalDate.now().toEpochDay()
                         when (mode) {
                             LearningMode.Word -> {
                                 val dueR = getDueWordsUseCase().first { it !is Result.Loading }
                                 val dueList = if (dueR is Result.Success) dueR.data else emptyList()
-                                val partition = learningSessionPolicy.partitionOverdueItems(dueList, today)
+                                val partition = learningSessionPolicy.partitionOverdueItems(dueList, lockedToday)
                                 partition.activeItems.take(count)
                             }
                             LearningMode.Grammar -> {
                                 val dueR = getDueGrammarsUseCase().first { it !is Result.Loading }
                                 val dueList = if (dueR is Result.Success) dueR.data else emptyList()
-                                val partition = learningSessionPolicy.partitionOverdueItems(dueList, today)
+                                val partition = learningSessionPolicy.partitionOverdueItems(dueList, lockedToday)
                                 partition.activeItems.take(count)
                             }
                         }
@@ -321,7 +388,8 @@ class SessionLifecycleDelegate(
                 level = it.level,
                 steps = it.steps,
                 waitingUntil = it.waitingUntil,
-                isAnswerShown = it.isAnswerShown
+                isAnswerShown = it.isAnswerShown,
+                dueTimes = it.dueTimes
             )
         }
     }
@@ -360,7 +428,7 @@ class SessionLifecycleDelegate(
             getLearningItems = getLearningItems,
             getItemId = getItemId,
             filterByLevel = { true },
-            isItemNew = { it.repetitionCount == 0 },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
             sessionBatchSize = sessionBatchSize,
             backlogStrategy = backlogStrategy,
             maxDailyReviews = maxDailyReviews,
@@ -431,6 +499,7 @@ class SessionLifecycleDelegate(
                 sessionState.learningSteps.clear()
                 sessionState.learningSteps.putAll(result.steps)
                 sessionState.learningDueTimes.clear()
+                sessionState.learningDueTimes.putAll(result.dueTimes)
                 sessionState.requeuedItems.clear()
 
                 // 恢复本次学习统计
@@ -438,7 +507,28 @@ class SessionLifecycleDelegate(
                 statsTimerDelegate.resumeStatsTimer()
 
                 val items = result.items.toLearningItems()
-                val currentItem = items.getOrNull(result.index)
+                val rawCurrentItem = items.getOrNull(result.index)
+                val currentItem = when (rawCurrentItem) {
+                    is LearningItem.WordItem -> {
+                        val id = rawCurrentItem.id
+                        val hasStep = sessionState.learningSteps.containsKey(id)
+                        rawCurrentItem.copy(
+                            step = sessionState.learningSteps[id] ?: 0,
+                            dueTime = sessionState.learningDueTimes[id] ?: 0L,
+                            type = if (rawCurrentItem.word.type == 0 && hasStep) 1 else rawCurrentItem.word.type
+                        )
+                    }
+                    is LearningItem.GrammarItem -> {
+                        val id = rawCurrentItem.id
+                        val hasStep = sessionState.learningSteps.containsKey(id)
+                        rawCurrentItem.copy(
+                            step = sessionState.learningSteps[id] ?: 0,
+                            dueTime = sessionState.learningDueTimes[id] ?: 0L,
+                            type = if (rawCurrentItem.grammar.type == 0 && hasStep) 1 else rawCurrentItem.grammar.type
+                        )
+                    }
+                    null -> null
+                }
 
                 stateUpdater.update {
                     it.copy(
@@ -468,6 +558,9 @@ class SessionLifecycleDelegate(
                 }
                 settingsDelegate.armShowAnswerDelay()
                 queueNavigationDelegate.updateQueueBadgeCounts()
+                if (result.wasAdjusted) {
+                    queueNavigationDelegate.saveSessionState(items.map { it.id }, result.index, "GLOBAL")
+                }
 
                 println("恢复学习会话: ${items.size} 个项目, 索引 ${result.index}")
             }
@@ -590,6 +683,117 @@ class SessionLifecycleDelegate(
         scope.launch { settingsDelegate.refreshAnswerDelayConfigForMode(mode) }
         // 模式切换时，立即触发新模式的会话加载
         handleStart()
+    }
+
+    /** 会话处于活跃/等待态时每日目标变更的动态队列重校准 */
+    fun reconcileActiveSessionForGoalChange(newGoal: Int) {
+        if (newGoal <= 0) return
+        loadingJob?.cancel()
+        loadingJob = scope.launch {
+            val state = stateUpdater.currentState
+            if (state.status != LearningStatus.Learning && state.status != LearningStatus.Waiting) {
+                return@launch
+            }
+            val mode = state.learningMode
+            val currentIds = if (mode == LearningMode.Word) {
+                state.wordList.map { it.id }
+            } else {
+                state.grammarList.map { it.id }
+            }
+            if (currentIds.isEmpty()) return@launch
+            val currentIndex = if (mode == LearningMode.Word) state.currentIndex else state.currentGrammarIndex
+
+            val inMemorySession = SavedSession(
+                ids = currentIds,
+                index = currentIndex,
+                level = state.selectedLevel,
+                steps = sessionState.learningSteps.toMap(),
+                waitingUntil = state.waitingUntil,
+                isAnswerShown = state.isAnswerShown,
+                dueTimes = sessionState.learningDueTimes.toMap()
+            )
+
+            try {
+                val today = sessionState.lockedDayOrToday()
+                val currentLiveDay = DateTimeUtils.getLearningDay(sessionState.resetHour)
+                val isDayCrossed = sessionState.sessionLockedDay != null && sessionState.sessionLockedDay != currentLiveDay
+                val completedToday = when (mode) {
+                    LearningMode.Word -> {
+                        if (isDayCrossed) {
+                            wordRepository.getTodayLearnedWords(today).first().size
+                        } else {
+                            getTodayLearnedWordsCountUseCase()
+                                .first { it !is Result.Loading }
+                                .let { if (it is Result.Success) it.data else 0 }
+                        }
+                    }
+                    LearningMode.Grammar -> {
+                        if (isDayCrossed) {
+                            grammarRepository.getTodayLearnedGrammars(today).first().size
+                        } else {
+                            getTodayLearnedGrammarsCountUseCase()
+                                .first { it !is Result.Loading }
+                                .let { if (it is Result.Success) it.data else 0 }
+                        }
+                    }
+                }
+
+                val result = when (mode) {
+                    LearningMode.Word -> loadWordSession(newGoal, completedToday, inMemorySession)
+                    LearningMode.Grammar -> loadGrammarSession(newGoal, completedToday, inMemorySession)
+                }
+                handleSessionLoadResult(result, newGoal, completedToday)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                println("活跃会话目标动态校准失败: ${e.message}")
+            }
+        }
+    }
+
+    suspend fun reloadFromRemoteSession(isCleared: Boolean) {
+        val mode = stateUpdater.currentState.learningMode
+        val today = sessionState.lockedDayOrToday()
+        if (isCleared) {
+            val totalDuration = statsTimerDelegate.completeSessionStats(mode, today)
+            stateUpdater.update {
+                it.copy(
+                    status = LearningStatus.SessionCompleted,
+                    wordList = emptyList(),
+                    grammarList = emptyList(),
+                    currentWord = null,
+                    currentGrammar = null,
+                    currentIndex = 0,
+                    currentGrammarIndex = 0,
+                    showAnswerAvailableAt = 0L,
+                    waitingUntil = 0L,
+                    sessionDurationSeconds = totalDuration
+                )
+            }
+            return
+        }
+
+        val saved = loadSavedSession(mode) ?: return
+        val dailyGoal = when (mode) {
+            LearningMode.Word -> settingsRepository.dailyGoalFlow.first()
+            LearningMode.Grammar -> settingsRepository.grammarDailyGoalFlow.first()
+        }
+        val completedToday = when (mode) {
+            LearningMode.Word -> {
+                getTodayLearnedWordsCountUseCase()
+                    .first { it !is Result.Loading }
+                    .let { if (it is Result.Success) it.data else 0 }
+            }
+            LearningMode.Grammar -> {
+                getTodayLearnedGrammarsCountUseCase()
+                    .first { it !is Result.Loading }
+                    .let { if (it is Result.Success) it.data else 0 }
+            }
+        }
+        val result = when (mode) {
+            LearningMode.Word -> loadWordSession(dailyGoal, completedToday, saved)
+            LearningMode.Grammar -> loadGrammarSession(dailyGoal, completedToday, saved)
+        }
+        handleSessionLoadResult(result, dailyGoal, completedToday)
     }
 
     /** 退出学习（原 VM.exitLearning） */

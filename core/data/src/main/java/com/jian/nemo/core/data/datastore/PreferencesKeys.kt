@@ -183,6 +183,12 @@ object PreferencesKeys {
     /** 当前会话是否已显示答案 (语法) */
     val SESSION_GRAMMAR_ANSWER_SHOWN = booleanPreferencesKey("session_grammar_answer_shown")
 
+    /** 当前会话单词冷却到期时间映射 (id:epochMillis|...) */
+    val SESSION_WORD_DUE_TIMES = stringPreferencesKey("session_word_due_times")
+
+    /** 当前会话语法冷却到期时间映射 (id:epochMillis|...) */
+    val SESSION_GRAMMAR_DUE_TIMES = stringPreferencesKey("session_grammar_due_times")
+
 
 
     // ========== 应用配置 ==========
@@ -195,6 +201,9 @@ object PreferencesKeys {
 
     /** 词库 JSON 云更新：上次已应用的内容版本号 */
     val LAST_CONTENT_VERSION = intPreferencesKey("last_content_version")
+
+    /** 词库全量拉取完成标记 */
+    val IS_FULL_DICTIONARY_SYNCED = booleanPreferencesKey("is_full_dictionary_synced")
 
     /** 标记是否已应用 v23 同形异义词修复（强制执行一次本地 Smart Sync） */
     val HAS_APPLIED_V23_FIX = booleanPreferencesKey("has_applied_v23_fix")
@@ -222,6 +231,20 @@ object PreferencesKeys {
 
     /** 配置最后修改时间 (用于同步) */
     val LAST_SETTINGS_MODIFIED_TIME = longPreferencesKey("last_settings_modified_time")
+
+    // ========== 实时同步元数据 ==========
+    val SYNC_DEVICE_ID = stringPreferencesKey("sync_device_id")
+    val SYNC_LAST_WORD_CURSOR = stringPreferencesKey("sync_last_word_cursor")
+    val SYNC_LAST_GRAMMAR_CURSOR = stringPreferencesKey("sync_last_grammar_cursor")
+    val SYNC_LAST_SHARD_CURSOR = stringPreferencesKey("sync_last_shard_cursor")
+    val SYNC_LAST_SESSION_CURSOR = stringPreferencesKey("sync_last_session_cursor")
+    val SYNC_RESET_EPOCH = longPreferencesKey("sync_reset_epoch")
+    val SYNC_INITIAL_MIGRATED_USER_ID = stringPreferencesKey("sync_initial_migrated_user_id")
+    val SESSION_WORD_LAST_MODIFIED = longPreferencesKey("session_word_last_modified")
+    val SESSION_GRAMMAR_LAST_MODIFIED = longPreferencesKey("session_grammar_last_modified")
+
+    /** 学习偏好（每日目标、重置时间、新内容乱序、记忆算法 13 项）专属修改时间戳，未修改过为 0 */
+    val LEARNING_PREFS_LAST_MODIFIED_TIME = longPreferencesKey("learning_prefs_last_modified_time")
 
     // ========== 测试配置 ==========
 

@@ -13,6 +13,7 @@ import com.jian.nemo.core.domain.model.ContentDelist.isDelisted
 import com.jian.nemo.core.domain.model.PartOfSpeech
 import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.domain.model.ReviewForecast
+import com.jian.nemo.core.data.sync.RealtimeSyncEngine
 import com.jian.nemo.core.domain.repository.WordRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -35,7 +36,8 @@ import javax.inject.Singleton
 class WordRepositoryImpl @Inject constructor(
     private val wordDao: WordDao,
     private val wordStudyStateDao: WordStudyStateDao,
-    private val testRecordDao: TestRecordDao
+    private val testRecordDao: TestRecordDao,
+    private val syncEngine: RealtimeSyncEngine
 ) : WordRepository {
 
     private suspend fun mapWithStudyState(entities: List<WordEntity>): List<Word> {
@@ -387,6 +389,7 @@ class WordRepositoryImpl @Inject constructor(
             )
 
             wordStudyStateDao.insert(stateEntity)
+            syncEngine.enqueueWordState(stateEntity)
 
             Result.Success(Unit)
         } catch (e: Exception) {
@@ -401,17 +404,19 @@ class WordRepositoryImpl @Inject constructor(
         return@withContext try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
             val rowsUpdated = wordStudyStateDao.updateFavoriteStatus(wordId, isFavorite, now)
-            
-            if (rowsUpdated == 0) {
-                // 如果没有更新任何行，说明记录不存在，需要插入
+
+            val latestState = if (rowsUpdated == 0) {
                 val newState = WordStudyStateEntity(
                     wordId = wordId,
                     isFavorite = isFavorite,
                     lastModifiedTime = now
                 )
                 wordStudyStateDao.insert(newState)
-
+                newState
+            } else {
+                wordStudyStateDao.getByWordId(wordId)
             }
+            latestState?.let { syncEngine.enqueueWordState(it) }
             Result.Success(Unit)
         } catch (e: Exception) {
             Result.Error(e)
@@ -421,7 +426,19 @@ class WordRepositoryImpl @Inject constructor(
     override suspend fun markAsSkipped(wordId: Int): Result<Unit> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
-            wordStudyStateDao.updateSkipStatus(wordId, true, now)
+            val rowsUpdated = wordStudyStateDao.updateSkipStatus(wordId, true, now)
+            val latestState = if (rowsUpdated == 0) {
+                val newState = WordStudyStateEntity(
+                    wordId = wordId,
+                    isSkipped = true,
+                    lastModifiedTime = now
+                )
+                wordStudyStateDao.insert(newState)
+                newState
+            } else {
+                wordStudyStateDao.getByWordId(wordId)
+            }
+            latestState?.let { syncEngine.enqueueWordState(it) }
 
             Result.Success(Unit)
         } catch (e: Exception) {
@@ -432,7 +449,19 @@ class WordRepositoryImpl @Inject constructor(
     override suspend fun unmarkAsSkipped(wordId: Int): Result<Unit> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
-            wordStudyStateDao.updateSkipStatus(wordId, false, now)
+            val rowsUpdated = wordStudyStateDao.updateSkipStatus(wordId, false, now)
+            val latestState = if (rowsUpdated == 0) {
+                val newState = WordStudyStateEntity(
+                    wordId = wordId,
+                    isSkipped = false,
+                    lastModifiedTime = now
+                )
+                wordStudyStateDao.insert(newState)
+                newState
+            } else {
+                wordStudyStateDao.getByWordId(wordId)
+            }
+            latestState?.let { syncEngine.enqueueWordState(it) }
 
             Result.Success(Unit)
         } catch (e: Exception) {
@@ -456,7 +485,13 @@ class WordRepositoryImpl @Inject constructor(
     override suspend fun clearAllFavorites(): Result<Unit> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
+            val prevFavorites = wordStudyStateDao.getAllFavoriteStatesSync()
             wordStudyStateDao.clearAllFavorites(now)
+            if (prevFavorites.isNotEmpty()) {
+                syncEngine.enqueueWordStatesBatch(
+                    prevFavorites.map { it.copy(isFavorite = false, lastModifiedTime = now) }
+                )
+            }
 
             Result.Success(Unit)
         } catch (e: Exception) {

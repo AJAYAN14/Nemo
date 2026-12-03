@@ -126,6 +126,7 @@ class ContentUpdateApplierImpl @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "applyAllWords failed", e)
+                throw e
             }
         }
     }
@@ -161,6 +162,7 @@ class ContentUpdateApplierImpl @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "applyAllGrammars failed", e)
+                throw e
             }
         }
     }
@@ -181,6 +183,7 @@ class ContentUpdateApplierImpl @Inject constructor(
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "applyAllWordRelations failed", e)
+                throw e
             }
         }
     }

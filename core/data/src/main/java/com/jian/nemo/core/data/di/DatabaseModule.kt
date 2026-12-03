@@ -15,6 +15,7 @@ import com.jian.nemo.core.data.local.migration.MIGRATION_21_22
 import com.jian.nemo.core.data.local.migration.MIGRATION_22_23
 import com.jian.nemo.core.data.local.migration.MIGRATION_24_25
 import com.jian.nemo.core.data.local.migration.MIGRATION_25_26
+import com.jian.nemo.core.data.local.migration.MIGRATION_26_27
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -65,7 +66,7 @@ object DatabaseModule {
             NemoDatabase.DATABASE_NAME
         )
             .addCallback(databaseCallback)  // 添加回调
-            .addMigrations(MIGRATION_2_3, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_14_15, MIGRATION_17_18, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_24_25, MIGRATION_25_26)
+            .addMigrations(MIGRATION_2_3, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_14_15, MIGRATION_17_18, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27)
             .fallbackToDestructiveMigration() // 当找不到迁移路径时允许清空并重建数据库
             .build()
     }
@@ -137,4 +138,12 @@ object DatabaseModule {
     @Provides
     @Singleton
     fun provideWordRelationDao(database: NemoDatabase): WordRelationDao = database.wordRelationDao()
+
+    @Provides
+    @Singleton
+    fun provideSyncOutboxDao(database: NemoDatabase): SyncOutboxDao = database.syncOutboxDao()
+
+    @Provides
+    @Singleton
+    fun provideStudyRecordShardDao(database: NemoDatabase): StudyRecordShardDao = database.studyRecordShardDao()
 }
