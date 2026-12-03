@@ -299,8 +299,10 @@
     <string name="learn_screen_desc_share">分享</string>
     <string name="learn_screen_badge_daily_streak">已连续打卡 %1$d 天</string>
     <string name="learn_screen_delay_hint">等待中，请先回想 (%1$ds)</string>
-    <string name="learn_screen_dialog_auto_reveal_title">自动翻面时长</string>
-    <string name="learn_screen_dialog_delay_title">显示答案等待时长</string>
+    <string name="learn_screen_dialog_bury_message">今日暂缓学习该卡片，从今日队列中移出，明日恢复正常学习计划。</string>
+    <string name="learn_screen_dialog_bury_confirm">确认暂缓</string>
+    <string name="learn_screen_dialog_suspend_message">彻底暂停该卡片，移出所有日常学习与复习队列，可在「进度 → 复学清单」中恢复。</string>
+    <string name="learn_screen_dialog_suspend_confirm">确认暂停</string>
     <string name="learn_screen_finish_daily_goal_title">今日任务达成！</string>
     <string name="learn_screen_finish_daily_goal_subtitle">坚持就是胜利，明天继续加油</string>
     <string name="learn_screen_finish_all_tasks_completed_title">今日任务全部达成！🎉</string>

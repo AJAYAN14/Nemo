@@ -104,7 +104,6 @@ fun SettingsScreen(
     // 对话框状态
     var showConfirmDialog by remember { mutableStateOf(false) }
     var showRandomNewContentConfirmDialog by remember { mutableStateOf(false) }
-    var randomNewContentResetSignal by remember { mutableIntStateOf(0) }
 
     var isResetting by remember { mutableStateOf(false) }
     var resetErrorMessage by remember { mutableStateOf<String?>(null) }
@@ -384,7 +383,7 @@ fun SettingsScreen(
                     iconColor = SystemColors.Teal,
                     title = stringResource(R.string.settings_item_title_random_extract),
                     subtitle = if (uiState.isRandomNewContentEnabled) stringResource(R.string.settings_item_subtitle_random_extract_on) else stringResource(R.string.settings_item_subtitle_random_extract_off),
-                    onClick = { showRandomNewContentConfirmDialog = true },
+                    clickable = false,
                     showDivider = true,
                     trailing = {
                         LiquidToggle(
@@ -395,7 +394,7 @@ fun SettingsScreen(
                                 }
                             },
                             accentColor = MaterialTheme.colorScheme.primary,
-                            resetSignal = randomNewContentResetSignal
+                            optimisticToggle = false
                         )
                     }
                 )
@@ -783,7 +782,6 @@ fun SettingsScreen(
         NemoDialog(
             onDismissRequest = {
                 showRandomNewContentConfirmDialog = false
-                randomNewContentResetSignal++
             },
             title = if (willEnable) stringResource(R.string.settings_dialog_title_random_on) else stringResource(R.string.settings_dialog_title_random_off),
             text = if (willEnable) {
@@ -799,7 +797,6 @@ fun SettingsScreen(
             },
             onDismiss = {
                 showRandomNewContentConfirmDialog = false
-                randomNewContentResetSignal++
             }
         )
     }

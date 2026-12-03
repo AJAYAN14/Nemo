@@ -164,13 +164,15 @@ internal fun buildLearnMenuNativeItems(
     hasAutoAudio: Boolean,
     isAutoAudioEnabled: Boolean,
     hasDelay: Boolean,
-    hasDelayLongPress: Boolean,
     isShowAnswerDelayEnabled: Boolean,
     showAnswerDelayDurationLabel: String,
     hasAutoReveal: Boolean,
-    hasAutoRevealLongPress: Boolean,
     isAutoRevealAnswerEnabled: Boolean,
     autoRevealAnswerDurationLabel: String,
+    showAnswerDelaySeconds: Int = 1,
+    hasDelayDurationSubmenu: Boolean = false,
+    autoRevealAnswerSeconds: Int = 5,
+    hasAutoRevealDurationSubmenu: Boolean = false,
     hasWhiteboard: Boolean,
     isWhiteboardEnabled: Boolean,
     isDarkMode: Boolean?
@@ -247,10 +249,25 @@ internal fun buildLearnMenuNativeItems(
                 icon = "clock",
                 checked = isShowAnswerDelayEnabled,
                 keepOpen = true,
-                supportsLongPress = hasDelayLongPress,
                 iconColor = SystemColors.Purple.toArgb()
             )
         )
+        if (isShowAnswerDelayEnabled && hasDelayDurationSubmenu) {
+            list.add(
+                GlassMenuItemRecord(
+                    id = "delay_duration_menu",
+                    title = context.getString(R.string.learn_menu_item_delay_duration, showAnswerDelayDurationLabel),
+                    compact = true,
+                    children = listOf(1, 2, 3, 5, 10).map { sec ->
+                        GlassMenuItemRecord(
+                            id = "delay_sec_$sec",
+                            title = "${sec}s",
+                            checked = showAnswerDelaySeconds == sec
+                        )
+                    }
+                )
+            )
+        }
     }
 
     if (hasAutoReveal) {
@@ -267,10 +284,25 @@ internal fun buildLearnMenuNativeItems(
                 icon = "flip",
                 checked = isAutoRevealAnswerEnabled,
                 keepOpen = true,
-                supportsLongPress = hasAutoRevealLongPress,
                 iconColor = SystemColors.Indigo.toArgb()
             )
         )
+        if (isAutoRevealAnswerEnabled && hasAutoRevealDurationSubmenu) {
+            list.add(
+                GlassMenuItemRecord(
+                    id = "auto_reveal_duration_menu",
+                    title = context.getString(R.string.learn_menu_item_auto_reveal_duration, autoRevealAnswerDurationLabel),
+                    compact = true,
+                    children = listOf(1, 2, 3, 5, 10).map { sec ->
+                        GlassMenuItemRecord(
+                            id = "auto_reveal_sec_$sec",
+                            title = "${sec}s",
+                            checked = autoRevealAnswerSeconds == sec
+                        )
+                    }
+                )
+            )
+        }
     }
 
     if (hasWhiteboard) {
@@ -355,13 +387,13 @@ fun LearnHeaderMoreMenuOverlay(
     isShowAnswerDelayEnabled: Boolean = false,
     onToggleShowAnswerDelay: ((Boolean) -> Unit)? = null,
     showAnswerDelayDurationLabel: String = "1.0s",
-    onCycleShowAnswerDelayDuration: (() -> Unit)? = null,
-    onOpenShowAnswerDelayDialog: (() -> Unit)? = null,
+    showAnswerDelaySeconds: Int = 1,
+    onSelectShowAnswerDelaySeconds: ((Int) -> Unit)? = null,
     isAutoRevealAnswerEnabled: Boolean = false,
     onToggleAutoRevealAnswer: ((Boolean) -> Unit)? = null,
     autoRevealAnswerDurationLabel: String = "5.0s",
-    onCycleAutoRevealAnswerDuration: (() -> Unit)? = null,
-    onOpenAutoRevealAnswerDialog: (() -> Unit)? = null,
+    autoRevealAnswerSeconds: Int = 5,
+    onSelectAutoRevealAnswerSeconds: ((Int) -> Unit)? = null,
     isWhiteboardEnabled: Boolean = false,
     onToggleWhiteboard: ((Boolean) -> Unit)? = null,
     isDarkMode: Boolean? = null,
@@ -369,15 +401,15 @@ fun LearnHeaderMoreMenuOverlay(
     onSelectDarkMode: ((Boolean?) -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val hasDelayLongPress = onOpenShowAnswerDelayDialog != null || onCycleShowAnswerDelayDuration != null
-    val hasDelay = onToggleShowAnswerDelay != null || hasDelayLongPress
-    val hasAutoRevealLongPress = onOpenAutoRevealAnswerDialog != null || onCycleAutoRevealAnswerDuration != null
-    val hasAutoReveal = onToggleAutoRevealAnswer != null || hasAutoRevealLongPress
+    val hasDelay = onToggleShowAnswerDelay != null || onSelectShowAnswerDelaySeconds != null
+    val hasAutoReveal = onToggleAutoRevealAnswer != null || onSelectAutoRevealAnswerSeconds != null
 
     val nativeItems = remember(
         remainingCount, onShowRatingGuide, isAutoAudioEnabled, onToggleAutoAudio,
-        hasDelay, hasDelayLongPress, isShowAnswerDelayEnabled, showAnswerDelayDurationLabel,
-        hasAutoReveal, hasAutoRevealLongPress, isAutoRevealAnswerEnabled, autoRevealAnswerDurationLabel,
+        hasDelay, isShowAnswerDelayEnabled, showAnswerDelayDurationLabel,
+        showAnswerDelaySeconds, onSelectShowAnswerDelaySeconds,
+        hasAutoReveal, isAutoRevealAnswerEnabled, autoRevealAnswerDurationLabel,
+        autoRevealAnswerSeconds, onSelectAutoRevealAnswerSeconds,
         isWhiteboardEnabled, onToggleWhiteboard, isDarkMode
     ) {
         buildLearnMenuNativeItems(
@@ -387,13 +419,15 @@ fun LearnHeaderMoreMenuOverlay(
             hasAutoAudio = onToggleAutoAudio != null,
             isAutoAudioEnabled = isAutoAudioEnabled,
             hasDelay = hasDelay,
-            hasDelayLongPress = hasDelayLongPress,
             isShowAnswerDelayEnabled = isShowAnswerDelayEnabled,
             showAnswerDelayDurationLabel = showAnswerDelayDurationLabel,
             hasAutoReveal = hasAutoReveal,
-            hasAutoRevealLongPress = hasAutoRevealLongPress,
             isAutoRevealAnswerEnabled = isAutoRevealAnswerEnabled,
             autoRevealAnswerDurationLabel = autoRevealAnswerDurationLabel,
+            showAnswerDelaySeconds = showAnswerDelaySeconds,
+            hasDelayDurationSubmenu = onSelectShowAnswerDelaySeconds != null,
+            autoRevealAnswerSeconds = autoRevealAnswerSeconds,
+            hasAutoRevealDurationSubmenu = onSelectAutoRevealAnswerSeconds != null,
             hasWhiteboard = onToggleWhiteboard != null,
             isWhiteboardEnabled = isWhiteboardEnabled,
             isDarkMode = isDarkMode
@@ -403,38 +437,27 @@ fun LearnHeaderMoreMenuOverlay(
     SideEffect {
         ActiveNativeLearnMenuItems.value = nativeItems
         ActiveNativeLearnMenuActionHandler.value = { id ->
-            when (id) {
-                "rating_guide" -> onShowRatingGuide?.invoke()
-                "bury" -> onBury()
-                "suspend" -> onSuspend()
-                "report_error" -> onReportError()
-                "auto_audio" -> onToggleAutoAudio?.invoke(!isAutoAudioEnabled)
-                "delay" -> onToggleShowAnswerDelay?.invoke(!isShowAnswerDelayEnabled)
-                "auto_reveal" -> onToggleAutoRevealAnswer?.invoke(!isAutoRevealAnswerEnabled)
-                "whiteboard" -> onToggleWhiteboard?.invoke(!isWhiteboardEnabled)
-                "theme_system" -> if (onSelectDarkMode != null) onSelectDarkMode(null) else onCycleDarkMode()
-                "theme_dark" -> if (onSelectDarkMode != null) onSelectDarkMode(true) else onCycleDarkMode()
-                "theme_light" -> if (onSelectDarkMode != null) onSelectDarkMode(false) else onCycleDarkMode()
+            when {
+                id == "rating_guide" -> onShowRatingGuide?.invoke()
+                id == "bury" -> onBury()
+                id == "suspend" -> onSuspend()
+                id == "report_error" -> onReportError()
+                id == "auto_audio" -> onToggleAutoAudio?.invoke(!isAutoAudioEnabled)
+                id == "delay" -> onToggleShowAnswerDelay?.invoke(!isShowAnswerDelayEnabled)
+                id.startsWith("delay_sec_") -> {
+                    id.removePrefix("delay_sec_").toIntOrNull()?.let { onSelectShowAnswerDelaySeconds?.invoke(it) }
+                }
+                id == "auto_reveal" -> onToggleAutoRevealAnswer?.invoke(!isAutoRevealAnswerEnabled)
+                id.startsWith("auto_reveal_sec_") -> {
+                    id.removePrefix("auto_reveal_sec_").toIntOrNull()?.let { onSelectAutoRevealAnswerSeconds?.invoke(it) }
+                }
+                id == "whiteboard" -> onToggleWhiteboard?.invoke(!isWhiteboardEnabled)
+                id == "theme_system" -> if (onSelectDarkMode != null) onSelectDarkMode(null) else onCycleDarkMode()
+                id == "theme_dark" -> if (onSelectDarkMode != null) onSelectDarkMode(true) else onCycleDarkMode()
+                id == "theme_light" -> if (onSelectDarkMode != null) onSelectDarkMode(false) else onCycleDarkMode()
             }
         }
-        ActiveNativeLearnMenuLongActionHandler.value = { id ->
-            when (id) {
-                "delay" -> {
-                    if (onOpenShowAnswerDelayDialog != null) {
-                        onOpenShowAnswerDelayDialog()
-                    } else {
-                        onCycleShowAnswerDelayDuration?.invoke()
-                    }
-                }
-                "auto_reveal" -> {
-                    if (onOpenAutoRevealAnswerDialog != null) {
-                        onOpenAutoRevealAnswerDialog()
-                    } else {
-                        onCycleAutoRevealAnswerDuration?.invoke()
-                    }
-                }
-            }
-        }
+        ActiveNativeLearnMenuLongActionHandler.value = null
     }
 }
 
@@ -455,13 +478,13 @@ fun LearnHeaderMoreMenu(
     isShowAnswerDelayEnabled: Boolean = false,
     onToggleShowAnswerDelay: ((Boolean) -> Unit)? = null,
     showAnswerDelayDurationLabel: String = "1.0s",
-    onCycleShowAnswerDelayDuration: (() -> Unit)? = null,
-    onOpenShowAnswerDelayDialog: (() -> Unit)? = null,
+    showAnswerDelaySeconds: Int = 1,
+    onSelectShowAnswerDelaySeconds: ((Int) -> Unit)? = null,
     isAutoRevealAnswerEnabled: Boolean = false,
     onToggleAutoRevealAnswer: ((Boolean) -> Unit)? = null,
     autoRevealAnswerDurationLabel: String = "5.0s",
-    onCycleAutoRevealAnswerDuration: (() -> Unit)? = null,
-    onOpenAutoRevealAnswerDialog: (() -> Unit)? = null,
+    autoRevealAnswerSeconds: Int = 5,
+    onSelectAutoRevealAnswerSeconds: ((Int) -> Unit)? = null,
     isWhiteboardEnabled: Boolean = false,
     onToggleWhiteboard: ((Boolean) -> Unit)? = null,
     isDarkMode: Boolean? = null,
@@ -499,13 +522,13 @@ fun LearnHeaderMoreMenu(
             isShowAnswerDelayEnabled = isShowAnswerDelayEnabled,
             onToggleShowAnswerDelay = onToggleShowAnswerDelay,
             showAnswerDelayDurationLabel = showAnswerDelayDurationLabel,
-            onCycleShowAnswerDelayDuration = onCycleShowAnswerDelayDuration,
-            onOpenShowAnswerDelayDialog = onOpenShowAnswerDelayDialog,
+            showAnswerDelaySeconds = showAnswerDelaySeconds,
+            onSelectShowAnswerDelaySeconds = onSelectShowAnswerDelaySeconds,
             isAutoRevealAnswerEnabled = isAutoRevealAnswerEnabled,
             onToggleAutoRevealAnswer = onToggleAutoRevealAnswer,
             autoRevealAnswerDurationLabel = autoRevealAnswerDurationLabel,
-            onCycleAutoRevealAnswerDuration = onCycleAutoRevealAnswerDuration,
-            onOpenAutoRevealAnswerDialog = onOpenAutoRevealAnswerDialog,
+            autoRevealAnswerSeconds = autoRevealAnswerSeconds,
+            onSelectAutoRevealAnswerSeconds = onSelectAutoRevealAnswerSeconds,
             isWhiteboardEnabled = isWhiteboardEnabled,
             onToggleWhiteboard = onToggleWhiteboard,
             isDarkMode = isDarkMode,

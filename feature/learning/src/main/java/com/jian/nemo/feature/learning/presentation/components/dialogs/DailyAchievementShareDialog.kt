@@ -20,10 +20,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.jian.nemo.core.designsystem.theme.LearningPalette
@@ -295,9 +300,14 @@ fun DailyAchievementShareDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
+                                val shareLogoBitmap = ImageBitmap.imageResource(id = CoreUiR.drawable.ic_nemo_splash_logo)
+                                val shareLogoPainter = remember(shareLogoBitmap) {
+                                    BitmapPainter(image = shareLogoBitmap, filterQuality = FilterQuality.High)
+                                }
                                 Image(
-                                    painter = painterResource(id = CoreUiR.drawable.ic_nemo_splash_logo),
+                                    painter = shareLogoPainter,
                                     contentDescription = null,
+                                    contentScale = ContentScale.Fit,
                                     modifier = Modifier
                                         .size(24.dp)
                                         .clip(RoundedRectangle(6.dp))

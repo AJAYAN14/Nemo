@@ -25,6 +25,7 @@ private object Metrics {
     const val ContentInsetY = 10f
     const val PlateInsetX = 8f
     const val RowHeight = 42f
+    const val CompactRowHeight = 34f
     const val SubtitleExtra = 16f
     const val SeparatorBlock = 21f
     const val SeparatorInset = 24f
@@ -90,7 +91,8 @@ internal class GlassMenuContent(
             val titleW = titlePaint.measureText(row.item.title)
             val subtitleW = row.item.subtitle?.let { subtitlePaint.measureText(it) } ?: 0f
             val textW = max(titleW, subtitleW)
-            val needed = leading(row.item) * density + textW + Metrics.TrailingInset * density
+            val trailing = trailing(row.item) * density
+            val needed = leading(row.item) * density + textW + trailing
             maxNeeded = max(maxNeeded, needed)
         }
         val clampedWidest = maxNeeded.coerceIn(Metrics.MinimumWidth * density, Metrics.MaximumWidth * density)
@@ -105,12 +107,13 @@ internal class GlassMenuContent(
                 row.isSeparator -> Metrics.SeparatorBlock
                 row.isHeading -> Metrics.HeadingHeight * rowScale
                 row.item.subtitle != null -> (Metrics.RowHeight + Metrics.SubtitleExtra) * rowScale
+                row.item.compact -> Metrics.CompactRowHeight * rowScale
                 else -> Metrics.RowHeight * rowScale
             } * density
             row.rect.set(Metrics.PlateInsetX * density, y, width - Metrics.PlateInsetX * density, y + rowHeight)
             y += rowHeight
             if (!row.isSeparator) {
-                val available = max(width - leading(row.item) * density - Metrics.TrailingInset * density, 0f)
+                val available = max(width - leading(row.item) * density - trailing(row.item) * density, 0f)
                 row.title = if (available > 0f) {
                     TextUtils.ellipsize(row.item.title, titlePaint, available, TextUtils.TruncateAt.END)
                 } else {
@@ -124,6 +127,9 @@ internal class GlassMenuContent(
         height = y + Metrics.ContentInsetY * density
         rows = built
     }
+
+    private fun trailing(item: GlassMenuItemRecord): Float =
+        if (item.children.isNotEmpty()) Metrics.TrailingInset + 18f else Metrics.TrailingInset
 
     private fun leading(item: GlassMenuItemRecord): Float = when {
         item.heading -> if (reservesCheck) Metrics.LeadingWithCheck else Metrics.LeadingPlain
@@ -235,8 +241,25 @@ internal class GlassMenuContent(
                 subtitlePaint.color = withAlpha(muted, alpha)
                 canvas.drawText(subtitle, 0, subtitle.length, left, centerY + 16f * density, subtitlePaint)
             }
+            if (row.item.children.isNotEmpty()) {
+                drawSubmenuChevron(canvas, width - Metrics.TrailingInset * density, centerY, withAlpha(muted, alpha))
+            }
         }
         canvas.restore()
+    }
+
+    private fun drawSubmenuChevron(canvas: Canvas, rightX: Float, centerY: Float, color: Int) {
+        val halfH = 4.5f * density
+        val widthChevron = 4.5f * density
+        val tipX = rightX - 2f * density
+        val startX = tipX - widthChevron
+        iconPath.reset()
+        iconPath.moveTo(startX, centerY - halfH)
+        iconPath.lineTo(tipX, centerY)
+        iconPath.lineTo(startX, centerY + halfH)
+        strokePaint.color = color
+        strokePaint.strokeWidth = 1.6f * density
+        canvas.drawPath(iconPath, strokePaint)
     }
 
     private fun withAlpha(color: Int, alpha: Float): Int =

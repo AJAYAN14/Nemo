@@ -14,5 +14,7 @@ data class GlassMenuItemRecord(
     val supportsLongPress: Boolean = false,
     val separator: Boolean = false,
     val heading: Boolean = false,
-    val iconColor: Int? = null
+    val iconColor: Int? = null,
+    val children: List<GlassMenuItemRecord> = emptyList(),
+    val compact: Boolean = false
 )

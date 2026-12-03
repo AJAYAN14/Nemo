@@ -50,9 +50,13 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -521,9 +525,14 @@ fun SplashScreen(
                     },
                 contentAlignment = Alignment.Center
             ) {
+                val splashLogoBitmap = ImageBitmap.imageResource(id = R.drawable.ic_nemo_splash_logo)
+                val splashLogoPainter = remember(splashLogoBitmap) {
+                    BitmapPainter(image = splashLogoBitmap, filterQuality = FilterQuality.High)
+                }
                 Image(
-                    painter = painterResource(id = R.drawable.ic_nemo_splash_logo),
+                    painter = splashLogoPainter,
                     contentDescription = stringResource(R.string.core_ui_splash_cd_logo),
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxSize()
                 )
             }

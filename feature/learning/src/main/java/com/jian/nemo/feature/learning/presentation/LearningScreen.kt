@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import com.jian.nemo.core.ui.component.ContentReportDialog
+import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.domain.model.LearningMode
 import androidx.compose.animation.*
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -102,7 +103,6 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
-import com.jian.nemo.core.ui.component.dialog.DurationPickerDialog
 
 
 @Composable
@@ -158,8 +158,8 @@ fun LearningScreen(
     var showRatingGuide by rememberSaveable { mutableStateOf(false) }
     var showAnswerDelayHint by rememberSaveable { mutableStateOf(false) }
     var showAnswerDelayHintSec by rememberSaveable { mutableStateOf(1) }
-    var showAutoRevealDurationDialog by rememberSaveable { mutableStateOf(false) }
-    var showDelayDurationDialog by rememberSaveable { mutableStateOf(false) }
+    var showBuryConfirmDialog by rememberSaveable { mutableStateOf(false) }
+    var showSuspendConfirmDialog by rememberSaveable { mutableStateOf(false) }
 
     val delayDurationLabel = when (uiState.showAnswerDelayMs) {
         2000L -> "2s"
@@ -453,8 +453,14 @@ fun LearningScreen(
                 anchorBounds = menuAnchorBounds.value,
                 onDismiss = { isMenuExpanded = false },
                 remainingCount = remainingTaskCount,
-                onSuspend = { viewModel.onEvent(LearningEvent.SuspendCurrent) },
-                onBury = { viewModel.onEvent(LearningEvent.BuryCurrent) },
+                onSuspend = {
+                    isMenuExpanded = false
+                    showSuspendConfirmDialog = true
+                },
+                onBury = {
+                    isMenuExpanded = false
+                    showBuryConfirmDialog = true
+                },
                 onReportError = { viewModel.onEvent(LearningEvent.OpenReportErrorDialog) },
                 onShowRatingGuide = {
                     isMenuExpanded = false
@@ -467,10 +473,10 @@ fun LearningScreen(
                 isShowAnswerDelayEnabled = uiState.isShowAnswerDelayEnabled,
                 onToggleShowAnswerDelay = { viewModel.onEvent(LearningEvent.ToggleShowAnswerDelay(it)) },
                 showAnswerDelayDurationLabel = delayDurationLabel,
-                onCycleShowAnswerDelayDuration = { viewModel.onEvent(LearningEvent.CycleShowAnswerDelayDuration) },
-                onOpenShowAnswerDelayDialog = {
-                    isMenuExpanded = false
-                    showDelayDurationDialog = true
+                showAnswerDelaySeconds = (uiState.showAnswerDelayMs / 1000).toInt(),
+                onSelectShowAnswerDelaySeconds = { sec ->
+                    viewModel.onEvent(LearningEvent.SetShowAnswerDelayMs(sec * 1000L))
+                    viewModel.onEvent(LearningEvent.ToggleShowAnswerDelay(true))
                 },
                 isAutoRevealAnswerEnabled = if (uiState.learningMode == LearningMode.Word) uiState.isAutoRevealAnswerEnabled else uiState.isGrammarAutoRevealAnswerEnabled,
                 onToggleAutoRevealAnswer = {
@@ -481,16 +487,16 @@ fun LearningScreen(
                     }
                 },
                 autoRevealAnswerDurationLabel = "${(if (uiState.learningMode == LearningMode.Word) uiState.autoRevealAnswerMs else uiState.grammarAutoRevealAnswerMs) / 1000}s",
-                onCycleAutoRevealAnswerDuration = {
+                autoRevealAnswerSeconds = ((if (uiState.learningMode == LearningMode.Word) uiState.autoRevealAnswerMs else uiState.grammarAutoRevealAnswerMs) / 1000).toInt(),
+                onSelectAutoRevealAnswerSeconds = { sec ->
+                    val ms = sec * 1000L
                     if (uiState.learningMode == LearningMode.Word) {
-                        viewModel.onEvent(LearningEvent.CycleAutoRevealAnswerDuration)
+                        viewModel.onEvent(LearningEvent.SetAutoRevealAnswerMs(ms))
+                        viewModel.onEvent(LearningEvent.ToggleAutoRevealAnswer(true))
                     } else {
-                        viewModel.onEvent(LearningEvent.CycleGrammarAutoRevealAnswerDuration)
+                        viewModel.onEvent(LearningEvent.SetGrammarAutoRevealAnswerMs(ms))
+                        viewModel.onEvent(LearningEvent.ToggleGrammarAutoRevealAnswer(true))
                     }
-                },
-                onOpenAutoRevealAnswerDialog = {
-                    isMenuExpanded = false
-                    showAutoRevealDurationDialog = true
                 },
                 isWhiteboardEnabled = isTabletLandscape && uiState.isWhiteboardEnabled,
                 onToggleWhiteboard = if (isTabletLandscape) {
@@ -575,36 +581,29 @@ fun LearningScreen(
                 )
             }
 
-            if (showAutoRevealDurationDialog) {
-                val currentSec = ((if (uiState.learningMode == LearningMode.Word) uiState.autoRevealAnswerMs else uiState.grammarAutoRevealAnswerMs) / 1000).toInt()
-                DurationPickerDialog(
-                    title = stringResource(R.string.learn_screen_dialog_auto_reveal_title),
-                    initialSeconds = currentSec,
-                    onDismissRequest = { showAutoRevealDurationDialog = false },
-                    onConfirm = { seconds ->
-                        showAutoRevealDurationDialog = false
-                        val ms = seconds * 1000L
-                        if (uiState.learningMode == LearningMode.Word) {
-                            viewModel.onEvent(LearningEvent.SetAutoRevealAnswerMs(ms))
-                            viewModel.onEvent(LearningEvent.ToggleAutoRevealAnswer(true))
-                        } else {
-                            viewModel.onEvent(LearningEvent.SetGrammarAutoRevealAnswerMs(ms))
-                            viewModel.onEvent(LearningEvent.ToggleGrammarAutoRevealAnswer(true))
-                        }
+            if (showBuryConfirmDialog) {
+                NemoDialog(
+                    onDismissRequest = { showBuryConfirmDialog = false },
+                    title = stringResource(R.string.learn_menu_item_bury),
+                    text = stringResource(R.string.learn_screen_dialog_bury_message),
+                    confirmText = stringResource(R.string.learn_screen_dialog_bury_confirm),
+                    onConfirm = {
+                        showBuryConfirmDialog = false
+                        viewModel.onEvent(LearningEvent.BuryCurrent)
                     }
                 )
             }
 
-            if (showDelayDurationDialog) {
-                val currentSec = (uiState.showAnswerDelayMs / 1000).toInt()
-                DurationPickerDialog(
-                    title = stringResource(R.string.learn_screen_dialog_delay_title),
-                    initialSeconds = currentSec,
-                    onDismissRequest = { showDelayDurationDialog = false },
-                    onConfirm = { seconds ->
-                        showDelayDurationDialog = false
-                        viewModel.onEvent(LearningEvent.SetShowAnswerDelayMs(seconds * 1000L))
-                        viewModel.onEvent(LearningEvent.ToggleShowAnswerDelay(true))
+            if (showSuspendConfirmDialog) {
+                NemoDialog(
+                    onDismissRequest = { showSuspendConfirmDialog = false },
+                    title = stringResource(R.string.learn_menu_item_suspend),
+                    text = stringResource(R.string.learn_screen_dialog_suspend_message),
+                    confirmText = stringResource(R.string.learn_screen_dialog_suspend_confirm),
+                    isDangerous = true,
+                    onConfirm = {
+                        showSuspendConfirmDialog = false
+                        viewModel.onEvent(LearningEvent.SuspendCurrent)
                     }
                 )
             }

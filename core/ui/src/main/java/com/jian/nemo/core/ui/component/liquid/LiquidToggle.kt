@@ -73,7 +73,8 @@ fun LiquidToggle(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
     accentColor: Color? = null,
-    resetSignal: Any? = null
+    resetSignal: Any? = null,
+    optimisticToggle: Boolean = true
 ) {
     val isLightTheme = !isSystemInDarkTheme()
     val actualAccentColor = accentColor ?: MaterialTheme.colorScheme.primary
@@ -140,7 +141,7 @@ fun LiquidToggle(
             .semantics {
                 role = Role.Switch
             }
-            .pointerInput(dragWidth, isLtr) {
+            .pointerInput(dragWidth, isLtr, optimisticToggle) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     dampedDragAnimation.press()
@@ -160,18 +161,29 @@ fun LiquidToggle(
                                 // 点击 (Tap)：切换状态并触发弹簧弹性滑动
                                 val nextState = !currentSelected()
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                fraction = if (nextState) 1f else 0f
-                                dampedDragAnimation.animateToValue(fraction)
+                                if (optimisticToggle) {
+                                    fraction = if (nextState) 1f else 0f
+                                    dampedDragAnimation.animateToValue(fraction)
+                                }
                                 onSelect(nextState)
                             } else {
                                 // 拖拽结束：吸附到 0 或 1
                                 val finalSelected = fraction >= 0.5f
-                                if (finalSelected != currentSelected()) {
+                                val current = currentSelected()
+                                if (finalSelected != current) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
-                                fraction = if (finalSelected) 1f else 0f
-                                dampedDragAnimation.animateToValue(fraction)
-                                onSelect(finalSelected)
+                                if (optimisticToggle) {
+                                    fraction = if (finalSelected) 1f else 0f
+                                    dampedDragAnimation.animateToValue(fraction)
+                                    onSelect(finalSelected)
+                                } else {
+                                    fraction = if (current) 1f else 0f
+                                    dampedDragAnimation.animateToValue(fraction)
+                                    if (finalSelected != current) {
+                                        onSelect(finalSelected)
+                                    }
+                                }
                             }
                             dampedDragAnimation.release()
                             break
@@ -300,7 +312,8 @@ fun LiquidToggle(
     modifier: Modifier = Modifier,
     backdrop: Backdrop? = null,
     accentColor: Color? = null,
-    resetSignal: Any? = null
+    resetSignal: Any? = null,
+    optimisticToggle: Boolean = true
 ) {
     LiquidToggle(
         selected = { checked },
@@ -308,6 +321,7 @@ fun LiquidToggle(
         modifier = modifier,
         backdrop = backdrop,
         accentColor = accentColor,
-        resetSignal = resetSignal
+        resetSignal = resetSignal,
+        optimisticToggle = optimisticToggle
     )
 }

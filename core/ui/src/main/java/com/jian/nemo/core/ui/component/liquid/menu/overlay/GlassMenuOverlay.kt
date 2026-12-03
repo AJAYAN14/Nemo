@@ -445,7 +445,10 @@ internal class GlassMenuOverlay private constructor(
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (session?.expanded == true && event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) requestClose()
+            if (event.action == KeyEvent.ACTION_UP) {
+                val active = session
+                if (active?.hasOpenSubmenu == true) active.closeSubmenu() else requestClose()
+            }
             return true
         }
         return super.dispatchKeyEvent(event)
@@ -454,7 +457,10 @@ internal class GlassMenuOverlay private constructor(
     private fun registerBack() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || backCallback != null) return
         val dispatcher = findOnBackInvokedDispatcher() ?: return
-        val callback = OnBackInvokedCallback { requestClose() }
+        val callback = OnBackInvokedCallback {
+            val active = session
+            if (active?.hasOpenSubmenu == true) active.closeSubmenu() else requestClose()
+        }
         dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
         backCallback = callback
     }

@@ -15,6 +15,7 @@ import android.view.ViewConfiguration
 import com.jian.nemo.core.ui.component.liquid.menu.NemoGlassMenuView
 import com.jian.nemo.core.ui.component.liquid.menu.content.GlassMenuContent
 import com.jian.nemo.core.ui.component.liquid.menu.content.GlassRow
+import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
 import com.jian.nemo.core.ui.component.liquid.menu.motion.GlassAbsorbConfig
 import com.jian.nemo.core.ui.component.liquid.menu.motion.GlassJelly
 import com.jian.nemo.core.ui.component.liquid.menu.motion.GlassMorphTuning
@@ -22,6 +23,7 @@ import com.jian.nemo.core.ui.component.liquid.menu.motion.GlassMotion
 import com.jian.nemo.core.ui.component.liquid.menu.motion.GlassShrinkConfig
 import com.jian.nemo.core.ui.component.liquid.menu.motion.GlassSpring
 import com.jian.nemo.core.ui.component.liquid.menu.motion.GlassSpringSpec
+import com.jian.nemo.core.ui.component.liquid.menu.render.GlassRenderer
 import com.jian.nemo.core.ui.component.liquid.menu.render.GlassSurfaceState
 import kotlin.math.abs
 import kotlin.math.max
@@ -33,9 +35,9 @@ internal class GlassMenuSession(
     private val density: Float,
     private val supportsGlass: Boolean,
     through: RectF?,
-    windowWidth: Int,
-    windowHeight: Int,
-    insets: Rect
+    private val windowWidth: Int,
+    private val windowHeight: Int,
+    private val insets: Rect
 ) {
     private val motion = GlassMotion()
     private val content = GlassMenuContent(overlay.context, density) { slot -> anchor.iconView(slot) }
@@ -85,9 +87,43 @@ internal class GlassMenuSession(
 
     var expanded = true
         private set
+    val hasOpenSubmenu: Boolean
+        get() = subOpen
+
+    private var subContent: GlassMenuContent? = null
+    private var subParentId: String? = null
+    private var subOpen = false
+    private val subProgress = GlassSpring(0.002f, 0.05f)
+    private val subTarget = RectF()
+    private val subShown = RectF()
+    private val subCaptureBounds = RectF()
+    private val subState = GlassSurfaceState()
+    private val subRowsNode: RenderNode? = if (supportsGlass) RenderNode("GlassMenu.subRows") else null
+    private val subPlateNode: RenderNode? = if (supportsGlass) RenderNode("GlassMenu.subPlate") else null
+    private var subRowsDirty = true
+    private var subScroll = 0f
+    private var subMaximumScroll = 0f
+    private var subActiveRow: GlassRow? = null
+    private val subPlateTop = GlassSpring(0.25f, 8f)
+    private val subPlateHeight = GlassSpring(0.25f, 8f)
+    private val subPlateAlpha = GlassSpring(0.004f, 0.05f)
+    private val subPlateRect = RectF()
+    private var subPlateVisible = false
+    private var subTouchInside = false
+    private var subDismissOnUp = false
+    private var subScrolling = false
+    private var subTouchStartX = 0f
+    private var subTouchStartY = 0f
+    private var subTouchStartScroll = 0f
+    private val dimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val subRenderer: GlassRenderer? = if (supportsGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        GlassRenderer(density)
+    } else null
+
     val needsFrame: Boolean
         get() = animating || !plateAlpha.isSettled || !plateTop.isSettled || !plateHeight.isSettled ||
-            !jelly.isSettled
+            !jelly.isSettled || !subProgress.isSettled || !subPlateAlpha.isSettled ||
+            !subPlateTop.isSettled || !subPlateHeight.isSettled
 
     init {
         val margin = 16f * density
@@ -149,6 +185,14 @@ internal class GlassMenuSession(
             motion.updateTarget(target, CornerRadius * density)
             animating = true
         }
+        if (subOpen) {
+            val updatedChildren = anchor.items.firstOrNull { it.id == subParentId }?.children
+            if (updatedChildren != null && updatedChildren.isNotEmpty()) {
+                updateSubmenuContent(updatedChildren)
+            } else {
+                closeSubmenu()
+            }
+        }
         overlay.requestFrame()
         overlay.invalidate()
     }
@@ -157,6 +201,8 @@ internal class GlassMenuSession(
         expanded = true
         animating = true
         rowsDirty = true
+        subOpen = false
+        subProgress.reset(0f)
         content.setItems(anchor.items, anchor.menuWidth, availableWidth, anchor.fontFamily)
         motion.retarget(true)
     }
@@ -164,6 +210,11 @@ internal class GlassMenuSession(
     fun close() {
         expanded = false
         animating = true
+        subOpen = false
+        subParentId = null
+        subProgress.target(0f, SubmenuSpring)
+        subPlateVisible = false
+        subPlateAlpha.target(0f, PlateFade)
         plateVisible = false
         plateAlpha.target(0f, PlateFade)
         jelly.release()
@@ -179,7 +230,11 @@ internal class GlassMenuSession(
         plateHeight.advance(seconds)
         plateAlpha.advance(seconds)
         jelly.advance(seconds)
-        return settled && !expanded
+        subProgress.advance(seconds)
+        subPlateTop.advance(seconds)
+        subPlateHeight.advance(seconds)
+        subPlateAlpha.advance(seconds)
+        return settled && !expanded && subProgress.isSettled
     }
 
     private fun updateCaptureBounds() {
@@ -199,6 +254,8 @@ internal class GlassMenuSession(
 
     fun draw(canvas: Canvas, backdrop: RenderNode, limits: Rect) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val subP = subProgress.value.coerceIn(0f, 1f)
+
         val frame = motion.frame
         liveBounds(shown)
         state.incoming.set(shown)
@@ -234,7 +291,7 @@ internal class GlassMenuSession(
         rows.setScaleY(shown.height() / height * zoom)
         rows.setTranslationX(shown.left + shown.width() * 0.5f * (1f - zoom))
         rows.setTranslationY(shown.top + shown.height() * 0.5f * (1f - zoom))
-        rows.setAlpha(frame.rowsOpacity)
+        rows.setAlpha(frame.rowsOpacity * (1f - 0.35f * subP))
         val morphBlur = anchor.config.morphBlur
         rows.setRenderEffect(blur(frame.contentBlur * morphBlur / max(min(rows.scaleX, rows.scaleY), MinimumRowsScale)))
 
@@ -270,6 +327,78 @@ internal class GlassMenuSession(
             }
         }
         if (!anchor.glass && frame.sourceOpacity > 0.001f) canvas.drawRenderNode(trigger)
+
+        if (subP > 0.001f) {
+            dimPaint.color = Color.argb((subP * 72f).toInt(), 0, 0, 0)
+            canvas.drawRect(limits, dimPaint)
+            drawSubmenu(canvas, backdrop, limits, subP)
+        }
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun drawSubmenu(canvas: Canvas, backdrop: RenderNode, limits: Rect, subP: Float) {
+        val sc = subContent ?: return
+        val w = subTarget.width()
+        val h = subTarget.height()
+        if (w <= 0f || h <= 0f) return
+        val scale = 0.86f + 0.14f * subP
+        val cx = subTarget.right - w * 0.15f
+        val cy = subTarget.top + 12f * density
+        subShown.set(
+            cx - (cx - subTarget.left) * scale,
+            cy - (cy - subTarget.top) * scale,
+            cx + (subTarget.right - cx) * scale,
+            cy + (subTarget.bottom - cy) * scale
+        )
+        subState.incoming.set(subShown)
+        subState.captureBounds.set(subCaptureBounds)
+        subState.lockedFieldStep = lockedFieldStep
+        subState.radiusX = CornerRadius * density * scale
+        subState.radiusY = CornerRadius * density * scale
+        subState.hasSource = false
+        subState.smoothing = 0f
+        subState.lensHeight = 0f
+        subState.lensAmount = 0f
+        subState.materialProgress = subP
+        subState.surfaceOpacity = subP
+        subState.dark = sc.dark
+        subState.config = anchor.config
+        subState.trigger = anchor.triggerConfig
+        subState.pressX = 0f
+        subState.pressY = 0f
+        subState.pressRadius = 0f
+        subState.poolGain = 0f
+        subState.pressLift = 0f
+        subState.rimLift = 0f
+
+        val sr = subRenderer ?: return
+        sr.prepare(subState)
+        sr.drawGlass(canvas, backdrop, subState, limits)
+
+        val rows = recordSubRows(sc) ?: return
+        rows.setPivotX(0f)
+        rows.setPivotY(0f)
+        rows.setScaleX(subShown.width() / w)
+        rows.setScaleY(subShown.height() / h)
+        rows.setTranslationX(subShown.left)
+        rows.setTranslationY(subShown.top)
+        rows.setAlpha(subP)
+        rows.setRenderEffect(null)
+
+        val plate = recordSubPlate(sc)
+        if (plate != null) {
+            plate.setPivotX(0f)
+            plate.setPivotY(0f)
+            plate.setScaleX(rows.scaleX)
+            plate.setScaleY(rows.scaleY)
+            plate.setTranslationX(rows.translationX)
+            plate.setTranslationY(rows.translationY)
+            plate.setAlpha(subP)
+        }
+        sr.drawForeground(canvas, subState, false, 0f) { recording ->
+            if (plate != null) recording.drawRenderNode(plate)
+            recording.drawRenderNode(rows)
+        }
     }
 
     private fun blur(radius: Float): RenderEffect? =
@@ -324,7 +453,110 @@ internal class GlassMenuSession(
         plateRect.set(PlateInset * density, top, target.width() - PlateInset * density, top + plateHeight.value)
     }
 
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun recordSubRows(sc: GlassMenuContent): RenderNode? {
+        val node = subRowsNode ?: return null
+        val w = max(subTarget.width().toInt(), 1)
+        val h = max(subTarget.height().toInt(), 1)
+        if (subRowsDirty || !node.hasDisplayList()) {
+            subRowsDirty = false
+            node.setPosition(0, 0, w, h)
+            sc.draw(node.beginRecording(w, h), subScroll)
+            node.endRecording()
+        }
+        return node
+    }
+
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun recordSubPlate(sc: GlassMenuContent): RenderNode? {
+        val node = subPlateNode ?: return null
+        if (subPlateAlpha.value <= 0.001f) return null
+        val w = max(subTarget.width().toInt(), 1)
+        val h = max(subTarget.height().toInt(), 1)
+        node.setPosition(0, 0, w, h)
+        val recording = node.beginRecording(w, h)
+        val top = subPlateTop.value - subScroll
+        subPlateRect.set(PlateInset * density, top, subTarget.width() - PlateInset * density, top + subPlateHeight.value)
+        sc.drawPlate(
+            recording, subPlateRect, subPlateAlpha.value, subPlateRect.centerX(),
+            anchor.config.highlightOpacity, 0f
+        )
+        node.endRecording()
+        return node
+    }
+
+    private fun openSubmenu(parentRow: GlassRow) {
+        val items = parentRow.item.children
+        if (items.isEmpty()) return
+        subParentId = parentRow.item.id
+        val sc = subContent ?: GlassMenuContent(overlay.context, density).also { subContent = it }
+        sc.dark = content.dark
+        sc.setItems(items, null, min(availableWidth, 230f * density), anchor.fontFamily)
+
+        val margin = 16f * density
+        val topInset = insets.top.toFloat()
+        val bottomInset = windowHeight - insets.bottom.toFloat()
+        val subW = sc.width
+        val subH = min(sc.height, maximumHeight)
+        subMaximumScroll = max(sc.height - subH, 0f)
+        subScroll = 0f
+
+        val subLeft = (target.right - subW - 4f * density).coerceIn(margin, max(windowWidth - subW - margin, margin))
+        val anchorRowTop = target.top + parentRow.rect.top - scroll
+        val subTop = anchorRowTop.coerceIn(topInset, max(bottomInset - subH, topInset))
+        subTarget.set(subLeft, subTop, subLeft + subW, subTop + subH)
+        subCaptureBounds.set(subTarget)
+        subCaptureBounds.inset(-CaptureMargin * density, -CaptureMargin * density)
+
+        subActiveRow = null
+        subPlateVisible = false
+        subPlateAlpha.reset(0f)
+        subRowsDirty = true
+        subOpen = true
+        highlight(null, immediate = false)
+        subProgress.target(1f, SubmenuSpring)
+        overlay.hapticTick()
+        overlay.requestFrame()
+        overlay.invalidate()
+    }
+
+    private fun updateSubmenuContent(items: List<GlassMenuItemRecord>) {
+        val sc = subContent ?: return
+        sc.dark = content.dark
+        sc.setItems(items, null, min(availableWidth, 230f * density), anchor.fontFamily)
+        val subH = min(sc.height, maximumHeight)
+        subMaximumScroll = max(sc.height - subH, 0f)
+        subScroll = min(subScroll, subMaximumScroll)
+        subRowsDirty = true
+        val bottomInset = windowHeight - insets.bottom.toFloat()
+        val topInset = insets.top.toFloat()
+        val subTop = subTarget.top.coerceIn(topInset, max(bottomInset - subH, topInset))
+        subTarget.set(subTarget.left, subTop, subTarget.left + sc.width, subTop + subH)
+        subCaptureBounds.set(subTarget)
+        subCaptureBounds.inset(-CaptureMargin * density, -CaptureMargin * density)
+    }
+
+    fun closeSubmenu() {
+        if (!subOpen) return
+        subOpen = false
+        subParentId = null
+        subActiveRow = null
+        subPlateVisible = false
+        subPlateAlpha.target(0f, PlateFade)
+        subProgress.target(0f, SubmenuSpring)
+        overlay.requestFrame()
+        overlay.invalidate()
+    }
+
     fun drawFallback(canvas: Canvas) {
+        val subP = subProgress.value.coerceIn(0f, 1f)
+        val mainSave = if (subP > 0.001f) {
+            val s = canvas.save()
+            val scale = 1f - 0.08f * subP
+            canvas.scale(scale, scale, target.centerX(), target.centerY())
+            s
+        } else -1
+
         val frame = motion.frame
         liveBounds(shown)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -341,6 +573,38 @@ internal class GlassMenuSession(
         content.drawPlate(canvas, plateRect, plateAlpha.value, plateRect.centerX(), anchor.config.highlightOpacity, 0f)
         content.draw(canvas, scroll)
         canvas.restoreToCount(save)
+        if (mainSave >= 0) canvas.restoreToCount(mainSave)
+
+        if (subP > 0.001f) {
+            val sc = subContent ?: return
+            dimPaint.color = Color.argb((subP * 56f).toInt(), 0, 0, 0)
+            canvas.drawRect(0f, 0f, windowWidth.toFloat(), windowHeight.toFloat(), dimPaint)
+            val w = subTarget.width()
+            val scale = 0.86f + 0.14f * subP
+            val cx = subTarget.right - w * 0.15f
+            val cy = subTarget.top + 12f * density
+            subShown.set(
+                cx - (cx - subTarget.left) * scale,
+                cy - (cy - subTarget.top) * scale,
+                cx + (subTarget.right - cx) * scale,
+                cy + (subTarget.bottom - cy) * scale
+            )
+            val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (sc.dark) Color.rgb(30, 30, 32) else Color.rgb(245, 245, 247)
+                alpha = (255 * subP).toInt()
+            }
+            val subR = CornerRadius * density * scale
+            canvas.drawRoundRect(subShown, subR, subR, subPaint)
+            val subSave = canvas.saveLayerAlpha(subShown, (255 * subP).toInt())
+            canvas.clipRect(subShown)
+            canvas.translate(subShown.left, subShown.top)
+            canvas.scale(subShown.width() / subTarget.width(), subShown.height() / subTarget.height())
+            val top = subPlateTop.value - subScroll
+            subPlateRect.set(PlateInset * density, top, subTarget.width() - PlateInset * density, top + subPlateHeight.value)
+            sc.drawPlate(canvas, subPlateRect, subPlateAlpha.value, subPlateRect.centerX(), anchor.config.highlightOpacity, 0f)
+            sc.draw(canvas, subScroll)
+            canvas.restoreToCount(subSave)
+        }
     }
 
     fun beginAnchorLongPressDrag() {
@@ -355,6 +619,10 @@ internal class GlassMenuSession(
     }
 
     fun onTouch(event: MotionEvent) {
+        if (subOpen) {
+            onSubTouch(event)
+            return
+        }
         val x = event.x
         val y = event.y
         when (event.actionMasked) {
@@ -471,8 +739,90 @@ internal class GlassMenuSession(
         }
     }
 
+    private fun onSubTouch(event: MotionEvent) {
+        val sc = subContent ?: return
+        val x = event.x
+        val y = event.y
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                subTouchInside = subTarget.contains(x, y)
+                subDismissOnUp = !subTouchInside
+                subTouchStartX = x
+                subTouchStartY = y
+                subTouchStartScroll = subScroll
+                subScrolling = false
+                if (subTouchInside) {
+                    val r = sc.nearestRow(x - subTarget.left, y - subTarget.top + subScroll, ScrubSlack * density)
+                    highlightSub(r, immediate = true)
+                }
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!subTouchInside) return
+                val dy = y - subTouchStartY
+                if (subMaximumScroll > 0f && (subScrolling || abs(dy) > 10f * density)) {
+                    if (!subScrolling) {
+                        highlightSub(null, immediate = false)
+                    }
+                    subScrolling = true
+                    subScroll = (subTouchStartScroll - dy).coerceIn(0f, subMaximumScroll)
+                    subRowsDirty = true
+                    overlay.invalidate()
+                    return
+                }
+                val r = sc.nearestRow(x - subTarget.left, y - subTarget.top + subScroll, ScrubSlack * density)
+                highlightSub(r, immediate = false)
+            }
+            MotionEvent.ACTION_UP -> {
+                val row = sc.rowAt(x - subTarget.left, y - subTarget.top + subScroll)
+                when {
+                    subDismissOnUp -> closeSubmenu()
+                    row != null && !subScrolling -> selectSubRow(row)
+                    else -> highlightSub(null, immediate = false)
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                highlightSub(null, immediate = false)
+            }
+        }
+    }
+
+    private fun highlightSub(row: GlassRow?, immediate: Boolean) {
+        if (row === subActiveRow) return
+        val hadRow = subActiveRow != null
+        subActiveRow = row
+        if (row == null) {
+            subPlateVisible = false
+            subPlateAlpha.target(0f, PlateFade)
+        } else {
+            if (!subPlateVisible && !hadRow) {
+                subPlateTop.reset(row.rect.top)
+                subPlateHeight.reset(row.rect.height())
+            } else {
+                subPlateTop.target(row.rect.top, PlateSlide)
+                subPlateHeight.target(row.rect.height(), PlateSlide)
+                overlay.hapticTick()
+            }
+            subPlateVisible = true
+            if (immediate) subPlateAlpha.reset(1f) else subPlateAlpha.target(1f, PlateFade)
+        }
+    }
+
+    private fun selectSubRow(row: GlassRow) {
+        if (!row.selectable) return
+        anchor.notifySelect(row.item, row.index)
+        if (row.item.keepOpen) {
+            highlightSub(null, immediate = false)
+        } else {
+            closeSubmenu()
+        }
+    }
+
     fun select(index: Int) {
         val row = content.rows.firstOrNull { it.index == index }?.takeIf { it.selectable } ?: return
+        if (row.item.children.isNotEmpty()) {
+            openSubmenu(row)
+            return
+        }
         anchor.notifySelect(row.item, row.index)
         if (row.item.keepOpen) {
             highlight(null, immediate = false)
@@ -497,6 +847,8 @@ internal class GlassMenuSession(
         overlay.removeCallbacks(longPressRunnable)
         rowsNode?.discardDisplayList()
         plateNode?.discardDisplayList()
+        subRowsNode?.discardDisplayList()
+        subPlateNode?.discardDisplayList()
     }
 
     private companion object {
@@ -514,5 +866,6 @@ internal class GlassMenuSession(
         const val MenuRimLift = 0.12f
         val PlateSlide = GlassSpringSpec(0.85f, 0.13f)
         val PlateFade = GlassSpringSpec(1f, 0.14f)
+        val SubmenuSpring = GlassSpringSpec(0.86f, 0.22f)
     }
 }

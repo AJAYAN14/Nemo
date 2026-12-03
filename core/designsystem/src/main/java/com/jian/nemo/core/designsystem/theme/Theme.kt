@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 private val LightColorScheme = lightColorScheme(
     primary = NemoPrimary,                    // 主色：规范交互蓝 #007AFF
@@ -85,7 +86,21 @@ fun NemoTheme(
 ) {
     val colorScheme = (if (darkTheme) DarkColorScheme else LightColorScheme).let { scheme ->
         if (themeColor != null) {
-            scheme.copy(primary = themeColor)
+            val containerColor = if (darkTheme) {
+                lerp(scheme.surfaceContainer, themeColor, 0.24f)
+            } else {
+                lerp(Color.White, themeColor, 0.12f)
+            }
+            val onContainerColor = if (darkTheme) {
+                lerp(themeColor, Color.White, 0.65f)
+            } else {
+                lerp(themeColor, Color.Black, 0.30f)
+            }
+            scheme.copy(
+                primary = themeColor,
+                primaryContainer = containerColor,
+                onPrimaryContainer = onContainerColor
+            )
         } else scheme
     }
 
