@@ -13,6 +13,9 @@ interface AuthRepository {
     /** Supabase session 状态是否已确定（已完成从存储加载） */
     val isSessionResolved: StateFlow<Boolean>
 
+    /** 云端会话是否已失效（本地保留用户资料与学习进度，需重新登录恢复云同步） */
+    val isCloudSessionExpired: StateFlow<Boolean>
+
     /** 获取当前用户流 */
     fun getUserFlow(): Flow<User?>
 

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.jian.nemo.core.data.repository.NotificationRepositoryImpl
 import com.jian.nemo.core.domain.model.AppNotification
 import com.jian.nemo.core.domain.model.User
+import com.jian.nemo.core.domain.repository.AuthRepository
 import com.jian.nemo.core.domain.repository.ConfigRepository
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.DictionarySyncStatus
@@ -30,6 +31,7 @@ class HomeViewModel @Inject constructor(
     private val notificationRepository: NotificationRepositoryImpl,
     private val configRepository: ConfigRepository,
     private val getUserFlowUseCase: GetUserFlowUseCase,
+    private val authRepository: AuthRepository,
     private val dictionarySyncManager: DictionarySyncManager,
     private val realtimeSyncController: RealtimeSyncController
 ) : ViewModel() {
@@ -42,6 +44,13 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             getUserFlowUseCase().collect { user ->
                 _uiState.update { it.copy(user = user) }
+            }
+        }
+
+        // 监听云端会话过期状态
+        viewModelScope.launch {
+            authRepository.isCloudSessionExpired.collect { expired ->
+                _uiState.update { it.copy(isCloudSessionExpired = expired) }
             }
         }
 
@@ -210,6 +219,7 @@ data class HomeUiState(
     
     // User Context
     val user: User? = null,
+    val isCloudSessionExpired: Boolean = false,
 
     // 图标视觉风格
     val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID,

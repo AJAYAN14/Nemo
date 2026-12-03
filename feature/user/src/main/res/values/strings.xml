@@ -97,6 +97,13 @@
     <string name="user_account_desc_edit_avatar">编辑头像</string>
     <string name="user_account_label_not_logged_in">未登录</string>
     <string name="user_account_desc_google_account">Google 快捷登录账号</string>
+    <string name="user_account_session_expired_title">云端会话已过期</string>
+    <string name="user_account_session_expired_desc">当前登录状态已失效，云端同步与备份已暂停。重新登录同一账号将无损保留本机全部学习进度。</string>
+    <string name="user_account_btn_relogin">重新登录恢复同步</string>
+    <string name="user_account_err_relogin_required">当前登录状态已过期，请先重新登录</string>
+    <string name="user_login_reauth_banner_title">登录状态已失效，请重新登录</string>
+    <string name="user_login_reauth_banner_desc">重新登录同一账号将无损保留本机全部学习记录并自动同步</string>
+    <string name="user_login_desc_back">返回</string>
 
     <!-- 弹窗输入框标签 -->
     <string name="user_dialog_label_email">邮箱地址</string>
@@ -148,6 +155,8 @@
 
     <string name="user_dialog_title_logout_clear_data">即将清除数据</string>
     <string name="user_dialog_msg_logout_clear_data">退出登录将永久删除本机的学习进度和统计数据。此操作不可恢复。</string>
+    <string name="user_dialog_msg_logout_relogin_hint">若只是云端会话过期，无需退出登录，直接重新登录即可保留全部本机数据并恢复同步。</string>
+    <string name="user_dialog_btn_relogin_instead">去重新登录（保留数据）</string>
     <string name="user_dialog_btn_direct_logout">直接退出</string>
 
     <!-- ViewModel 操作反馈提示 -->

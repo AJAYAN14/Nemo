@@ -349,6 +349,9 @@ fun NemoNavHost(
                 },
                 onNavigateToVerbHandbook = {
                     navController.navigate(NavDestination.VERB_CONJUGATION_HANDBOOK)
+                },
+                onNavigateToReLogin = {
+                    navController.navigate(ROUTE_LOGIN)
                 }
             )
                 }
@@ -361,6 +364,10 @@ fun NemoNavHost(
                         navController.navigate(ROUTE_LOGIN) {
                             popUpTo(0)
                         }
+                    },
+                    onNavigateToReLogin = {
+                        showAccountDialog = false
+                        navController.navigate(ROUTE_LOGIN)
                     },
                     viewModel = authViewModel
                 )
@@ -812,6 +819,9 @@ fun NemoNavHost(
                                 popUpTo(0)
                             }
                         },
+                        onNavigateToReLogin = {
+                            navController.navigate(ROUTE_LOGIN)
+                        },
                         viewModel = authViewModel,
                         isEmbedded = true
                     )
@@ -1154,11 +1164,11 @@ fun NemoNavHost(
                 if (isNewUser) {
                     // 新用户登录成功后跳转到引导页完善资料
                     navController.navigate(com.jian.nemo.feature.user.navigation.ROUTE_PROFILE_SETUP) {
-                        popUpTo(ROUTE_LOGIN) { inclusive = true }
+                        popUpTo(0)
                     }
                 } else {
                     navController.navigate(NavDestination.LEARNING) {
-                        popUpTo(ROUTE_LOGIN) { inclusive = true }
+                        popUpTo(0)
                     }
                 }
             },
@@ -1167,6 +1177,9 @@ fun NemoNavHost(
                 navController.navigate(NavDestination.LEARNING) {
                     popUpTo(com.jian.nemo.feature.user.navigation.ROUTE_PROFILE_SETUP) { inclusive = true }
                 }
+            },
+            onNavigateToReLogin = {
+                navController.navigate(ROUTE_LOGIN)
             }
         )
     }

@@ -1,3 +1,35 @@
+# Implementation Notes: v1.2.8 假登录无损重登与大数据量云同步全链路修复
+
+## 1. Deviations (偏离说明)
+- **增量同步模型按计划边界执行**：严格在 `Android/Nemo` 工程内完成修复，未触碰 `iOS/` 与远端 Supabase 表结构/数据；`AuthRepositoryImpl` 与 `RealtimeSyncEngine` 均仅在当前用户会话异常/大数据同步边界上做最小侵入式修复，未引入额外第三方依赖库。
+- **测试替身替代 `supabase-kt` 静态 Mock**：由于 `PostgrestQueryBuilder.upsert/select` 为 Kotlin `inline` 方法，直接用 MockK stub lambda 参数会在 JVM 单元测试期引发 `AbstractMethodError`，测试中改用真实 `createSupabaseClient` + 轻量 Ktor `FakeHttpClientEngine` 验证真实 Postgrest 序列化与异常传播路径，未弱化或删除任何现有测试断言。
+
+## 2. Discovered Edge Cases (发现的边界情况与技术要点)
+- **假登录（Ghost Login）与本地写库/Outbox 断裂**：
+  - Supabase Auth Session 失效（`SessionStatus.NotAuthenticated`）时，旧实现既不清理本地 `UserDao` 也不暴露过期状态，导致首页与账号页继续显示昵称头像，而同步引擎因 `currentUserOrNull() == null` 静默直接返回。
+  - 修复：保留本地用户与全部学习数据以防误删进度，引入 `AuthRepository.isCloudSessionExpired` 状态并在首页与账号页提示重登；同时新增 `resolveBoundUserId()`，允许本地已绑定账号在云端会话过期期间持续把新产生的学习变更写入 `sync_outbox`（仅在持有有效云端 Session 时执行推送）；同 `userId` 重登无损保留本地数据并强制触发全量对账（`forceFullReconcile = true`），仅在切换不同 `userId` 时清理旧账号本地库。
+- **打卡分片与 Outbox 非原子落盘导致永久漏传**：
+  - 旧实现先在 `withTransaction` 内写入 `study_record_shards`，出事务后才逐条 `enqueueStudyShard`；一旦中途取消或处于离线重登恢复期，后续执行命中 `existingLocalShards.isNotEmpty()` 便直接 `continue` 跳过，永久丢失补推。
+  - 修复：将分片落库与 `syncOutboxDao.upsertAll` 合并进同一 `database.withTransaction`；对本地已有但远端缺失、修改时间更早或记录数不足的分片仍按合并结果补推入队。
+- **Outbox 200 条队头阻塞、单错 `break` 与退避时间倒挂**：
+  - 旧 `getReadyItems` 仅按 `client_timestamp ASC LIMIT 200` 拉取且遇错或非满批即 `break`，导致早时间戳的 `word_study_states` 在队列头部失败后永久饿死队列尾部的 `study_record_shards` / `learning_preferences` / `learning_sessions`。
+  - 修复：新增 `SyncOutboxDao.getReadyItemsByType`，在 `flushOutbox` 内按实体类型隔离循环分批推送；失败退避由最大 `60_000L` 调整为 `10_000L * 2^retryCount`（上限 `300_000L`），并配合 `getMinNextRetryAt()` 动态对齐 `SyncRetryWorker` 延迟，避免未到退避窗即触发无效唤醒。
+- **冷启动竞态取消与过早置 `Ready` 标记**：
+  - `NemoApplication` 与 `SyncLifecycleObserver` 在冷启动时会并发触发同一用户的同步管线，旧代码直接 `syncJob?.cancel()` 互杀；且旧版在调用 `flushOutbox` 前就写入 `setInitialMigratedUserId` 与 `InitialSyncStatus.Ready`。
+  - 修复：通过 `pipelineLock` + `syncingUserId` 对同用户活跃管线去重合并（含 `forceFullReconcile` 合并），并延后至阶段 B 对账与 `flushOutbox` 均成功后才置完成标记，任意失败分支均触发 `scheduleRetryWorkerNow()`。
+- **全量 Pull 性能、确定性排序与 SQLite 999 变量上限**：
+  - `applyRemoteWordStates` / `applyRemoteGrammarStates` / `applyRemoteStudyShards` 改用预加载 Map + `withTransaction` 批量写入替代 N+1 查询；`fetchPaged` 为 `updated_at` 补充唯一主键第二/三排序列消除翻页抖动；`ContentUpdateApplierImpl` 全量同步改用外层事务并在内存求差集后按 `500` 分批 `markAsDelisted`，规避 API 26–29 SQLite 999 变量上限崩溃；移除 `fetchRemoteSyncMeta` / `fetchRemoteLearningPreferences` 的静默 `runCatching.getOrNull()`。
+- **二次复核发现并修复的并发/冷启动边界**：
+  - **`AuthViewModel` 独立 Flow 撕裂态**：旧实现在三个独立协程中更新 `user` 与 `isCloudSessionExpired`，导航至 `LoginScreen` 新建 ViewModel 时可能先发射 `isLoggedIn = true && isCloudSessionExpired = false` 导致被 `LaunchedEffect` 瞬间踢回首页；已改为 `combine` 原子更新 `_uiState` 并由 `authRepository.isCloudSessionExpired.value` 初始化默认值，同步优化重登期间返回键直接回到来源页。
+  - **`RealtimeSyncEngine` 重登信号竞争与后台 Worker 假成功**：`onAuthenticatedSession` 与 `startObservingSession` 并发处理重登时已收拢到 `pipelineLock` 内协调，不再在锁外清空正在运行中的 `phaseACompletedUserId` / `phaseBCompletedUserId`；`performScheduledRetry()` 补齐 `supabase.auth.awaitInitialization()`，避免冷启动后台进程未完成会话加载即误判已登出而丢弃重试任务；`scheduleRetryWorkerNow()` 显式配置 10s 指数退避，分片补推增加同时间戳字段值比对。
+
+## 3. Questions for Review & Verification (验收与构建结果)
+- **版本号**：`versionCode = 11`，`versionName = "1.2.8"`。
+- **单元测试**：`.\gradlew.bat :core:common:test :core:domain:test :core:data:testDebugUnitTest :feature:user:testDebugUnitTest :feature:learning:testDebugUnitTest :feature:settings:testDebugUnitTest :feature:collection:testDebugUnitTest :feature:library:testDebugUnitTest :feature:statistics:testDebugUnitTest :feature:test:testDebugUnitTest --rerun-tasks --console=plain` 全 10 个模块全部通过（0 failures, 0 errors）。
+- **正式签名包**：`.\gradlew.bat :app:compileDebugKotlin :app:assembleRelease --console=plain` 通过（含 `lintVitalRelease`），产物位于 `E:\Nemo\Android\Nemo\app\build\outputs\apk\release\app-release.apk`（`19,430,561` 字节），已归档至 `E:\Nemo\Android\Nemo\release\nemo-v1.2.8-release.apk`。
+
+---
+
 # Implementation Notes: 学习界面顶栏液态玻璃按钮光学与边缘重构
 
 ## 1. Deviations (偏离说明)

@@ -425,17 +425,52 @@ fun LogoutWarningDialog(
     isLoading: Boolean,
     onDismiss: () -> Unit,
     onConfirmLogout: () -> Unit,
+    isCloudSessionExpired: Boolean = false,
+    onReLoginInstead: (() -> Unit)? = null,
     useDarkTheme: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 ) {
+    val bodyColor = if (useDarkTheme) UserPalette.DialogBodyDark else UserPalette.DialogBodyLight
+    val actionColor = if (useDarkTheme) SystemColors.BlueDark else SystemColors.Blue
+
     com.jian.nemo.core.ui.component.NemoDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.user_dialog_title_logout_clear_data),
-        text = stringResource(R.string.user_dialog_msg_logout_clear_data),
         isDangerous = true,
         confirmText = stringResource(R.string.user_dialog_btn_direct_logout),
         dismissText = stringResource(R.string.user_dialog_btn_cancel),
         isLoading = isLoading,
-        onConfirm = onConfirmLogout
+        onConfirm = onConfirmLogout,
+        content = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.user_dialog_msg_logout_clear_data),
+                    fontSize = 15.sp,
+                    color = bodyColor,
+                    lineHeight = 22.sp
+                )
+                if (isCloudSessionExpired && onReLoginInstead != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = stringResource(R.string.user_dialog_msg_logout_relogin_hint),
+                        fontSize = 13.sp,
+                        color = bodyColor.copy(alpha = 0.85f),
+                        lineHeight = 19.sp
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    TextButton(
+                        onClick = onReLoginInstead,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.user_dialog_btn_relogin_instead),
+                            color = actionColor,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
     )
 }
 

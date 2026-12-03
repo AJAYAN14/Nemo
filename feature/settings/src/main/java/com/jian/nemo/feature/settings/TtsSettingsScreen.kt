@@ -68,6 +68,22 @@ fun TtsSettingsScreen(
     val sampleChineseText = stringResource(R.string.settings_tts_sample_chinese_text)
     val sampleJapaneseText = stringResource(R.string.settings_tts_sample_japanese_text)
 
+    var speechRateDraft by remember { mutableFloatStateOf(uiState.ttsSpeechRate) }
+    var isDraggingSpeechRate by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.ttsSpeechRate) {
+        if (!isDraggingSpeechRate) {
+            speechRateDraft = uiState.ttsSpeechRate
+        }
+    }
+
+    var speechPitchDraft by remember { mutableFloatStateOf(uiState.ttsPitch) }
+    var isDraggingSpeechPitch by remember { mutableStateOf(false) }
+    LaunchedEffect(uiState.ttsPitch) {
+        if (!isDraggingSpeechPitch) {
+            speechPitchDraft = uiState.ttsPitch
+        }
+    }
+
     CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
         Box(
             modifier = Modifier
@@ -137,9 +153,16 @@ fun TtsSettingsScreen(
                         icon = Icons.Rounded.Speed,
                         iconColor = accentColor,
                         title = stringResource(R.string.settings_tts_item_title_speed),
-                        value = uiState.ttsSpeechRate,
-                        valueDisplay = "${String.format(Locale.US, "%.1f", uiState.ttsSpeechRate)}x",
-                        onValueChange = { viewModel.onEvent(SettingsEvent.SetTtsSpeechRate(it)) },
+                        value = speechRateDraft,
+                        valueDisplay = "${String.format(Locale.US, "%.1f", speechRateDraft)}x",
+                        onValueChange = {
+                            isDraggingSpeechRate = true
+                            speechRateDraft = it
+                        },
+                        onValueChangeFinished = {
+                            isDraggingSpeechRate = false
+                            viewModel.onEvent(SettingsEvent.SetTtsSpeechRate(speechRateDraft))
+                        },
                         valueRange = 0.5f..2.0f,
                         steps = 14,
                         accentColor = accentColor,
@@ -163,9 +186,16 @@ fun TtsSettingsScreen(
                         icon = Icons.Rounded.MusicNote,
                         iconColor = secondaryAccent,
                         title = stringResource(R.string.settings_tts_item_title_pitch),
-                        value = uiState.ttsPitch,
-                        valueDisplay = "${String.format(Locale.US, "%.1f", uiState.ttsPitch)}x",
-                        onValueChange = { viewModel.onEvent(SettingsEvent.SetTtsPitch(it)) },
+                        value = speechPitchDraft,
+                        valueDisplay = "${String.format(Locale.US, "%.1f", speechPitchDraft)}x",
+                        onValueChange = {
+                            isDraggingSpeechPitch = true
+                            speechPitchDraft = it
+                        },
+                        onValueChangeFinished = {
+                            isDraggingSpeechPitch = false
+                            viewModel.onEvent(SettingsEvent.SetTtsPitch(speechPitchDraft))
+                        },
                         valueRange = 0.5f..2.0f,
                         steps = 14,
                         accentColor = secondaryAccent,
@@ -236,6 +266,10 @@ fun TtsSettingsScreen(
                         text = stringResource(R.string.settings_tts_btn_reset_default),
                         color = NemoNeutrals.Gray500,
                         onClick = {
+                            isDraggingSpeechRate = false
+                            isDraggingSpeechPitch = false
+                            speechRateDraft = 1.0f
+                            speechPitchDraft = 1.0f
                             viewModel.onEvent(SettingsEvent.StopPreviewTts)
                             viewModel.onEvent(SettingsEvent.SetTtsSpeechRate(1.0f))
                             viewModel.onEvent(SettingsEvent.SetTtsPitch(1.0f))
@@ -329,6 +363,7 @@ private fun FlatSliderSettingItem(
     value: Float,
     valueDisplay: String,
     onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit = {},
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
     accentColor: Color,
@@ -393,6 +428,7 @@ private fun FlatSliderSettingItem(
             LiquidSlider(
                 value = { value },
                 onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
                 valueRange = valueRange,
                 visibilityThreshold = 0.01f,
                 accentColor = accentColor

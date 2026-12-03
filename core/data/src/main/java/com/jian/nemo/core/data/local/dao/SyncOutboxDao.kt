@@ -25,6 +25,19 @@ interface SyncOutboxDao {
     )
     suspend fun getReadyItems(nowMillis: Long, limit: Int = 200): List<SyncOutboxEntity>
 
+    @Query(
+        """
+        SELECT * FROM sync_outbox
+        WHERE entity_type = :entityType AND next_retry_at <= :nowMillis
+        ORDER BY client_timestamp ASC
+        LIMIT :limit
+        """
+    )
+    suspend fun getReadyItemsByType(entityType: String, nowMillis: Long, limit: Int = 200): List<SyncOutboxEntity>
+
+    @Query("SELECT MIN(next_retry_at) FROM sync_outbox")
+    suspend fun getMinNextRetryAt(): Long?
+
     @Query("SELECT COUNT(*) FROM sync_outbox")
     suspend fun getCount(): Int
 

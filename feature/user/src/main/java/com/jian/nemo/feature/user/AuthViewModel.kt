@@ -14,6 +14,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -43,7 +44,12 @@ class AuthViewModel @Inject constructor(
     private var isAuthActionInProgress = false
     private var pendingCameraFilePath: String? = null
 
-    private val _uiState = MutableStateFlow(AuthUiState(isLoading = true))
+    private val _uiState = MutableStateFlow(
+        AuthUiState(
+            isLoading = true,
+            isCloudSessionExpired = authRepository.isCloudSessionExpired.value
+        )
+    )
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     init {
@@ -65,33 +71,29 @@ class AuthViewModel @Inject constructor(
 
 
 
-        // 持续观察登录用户状态
+        // 原子合并用户资料、会话解析状态与云端会话过期标记，防止重登进入登录页时出现短暂的假已登录撕裂态
         viewModelScope.launch {
-            getUserFlowUseCase().collect { user ->
-                // 如果正在执行登录/注册操作，忽略流中的快照，由操作自身处理
+            combine(
+                getUserFlowUseCase(),
+                authRepository.isSessionResolved,
+                authRepository.isCloudSessionExpired
+            ) { user, resolved, expired ->
+                Triple(user, resolved, expired)
+            }.collect { (user, resolved, expired) ->
                 if (isAuthActionInProgress) return@collect
-                // 自动恢复/更新用户状态时，检查并配置到本地
                 val fetchedUrl = user?.avatarUrl
                 if (fetchedUrl != null && _uiState.value.avatarPath != fetchedUrl) {
                     settingsRepository.setUserAvatarPath(fetchedUrl)
                 }
-                
+
                 _uiState.update {
                     it.copy(
                         isLoading = false,
                         isLoggedIn = user != null,
-                        user = user
+                        user = user,
+                        isAuthChecked = it.isAuthChecked || resolved,
+                        isCloudSessionExpired = expired
                     )
-                }
-            }
-        }
-
-        // 等待 Supabase session 状态确定后再标记 isAuthChecked
-        // 避免 LoadingFromStorage 阶段 _userFlow 的 null 初始值导致误判为未登录
-        viewModelScope.launch {
-            authRepository.isSessionResolved.collect { resolved ->
-                if (resolved) {
-                    _uiState.update { it.copy(isAuthChecked = true) }
                 }
             }
         }
@@ -445,6 +447,7 @@ class AuthViewModel @Inject constructor(
                             it.copy(
                                 isLoading = false,
                                 isLoggedIn = true,
+                                isCloudSessionExpired = false,
                                 user = result.data
                             )
                         }
@@ -471,6 +474,7 @@ class AuthViewModel @Inject constructor(
                             it.copy(
                                 isLoading = false,
                                 isLoggedIn = true,
+                                isCloudSessionExpired = false,
                                 user = result.data
                             )
                         }
@@ -494,6 +498,7 @@ class AuthViewModel @Inject constructor(
                 it.copy(
                     isLoading = false,
                     isLoggedIn = false,
+                    isCloudSessionExpired = false,
                     user = null,
                     avatarPath = ""
                 )
@@ -667,6 +672,7 @@ class AuthViewModel @Inject constructor(
                         it.copy(
                             isLoading = false,
                             isLoggedIn = false,
+                            isCloudSessionExpired = false,
                             user = null,
                             successMessage = context.getString(R.string.user_auth_msg_account_deleted),
                             avatarPath = ""
@@ -716,6 +722,7 @@ enum class UserDialogType {
 
 data class AuthUiState(
     val isLoggedIn: Boolean = false,
+    val isCloudSessionExpired: Boolean = false,
     val user: User? = null,
     val isLoading: Boolean = false,
     val error: String? = null,

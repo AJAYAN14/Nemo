@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
@@ -13,11 +14,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import com.jian.nemo.core.designsystem.theme.SystemColors
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowBackIos
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -63,6 +66,7 @@ enum class AuthStage {
 fun LoginScreen(
     onNavigateToRegister: () -> Unit = {},
     onLoginSuccess: (isNewUser: Boolean) -> Unit,
+    onNavigateBack: (() -> Unit)? = null,
     viewModel: AuthViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -71,6 +75,7 @@ fun LoginScreen(
     val backdrop = rememberLayerBackdrop()
 
     var stage by remember { mutableStateOf(AuthStage.WELCOME) }
+    var hasAppliedReauthDefaults by remember { mutableStateOf(false) }
     var focusedField by remember { mutableStateOf<FocusedAuthField?>(null) }
     var showRegisterCaptchaDialog by remember { mutableStateOf(false) }
     var loginFailedAttempts by remember { mutableIntStateOf(0) }
@@ -142,11 +147,24 @@ fun LoginScreen(
         }
     )
 
-    // 监听登录成功
-    LaunchedEffect(uiState.isLoggedIn) {
-        if (uiState.isLoggedIn) {
+    // 监听登录成功（必须同时具备有效云端会话，避免假登录状态误触发自动跳转）
+    LaunchedEffect(uiState.isLoggedIn, uiState.isCloudSessionExpired) {
+        if (uiState.isLoggedIn && !uiState.isCloudSessionExpired) {
             loginFailedAttempts = 0
             onLoginSuccess(uiState.user?.isNewUser == true)
+        }
+    }
+
+    LaunchedEffect(uiState.isCloudSessionExpired, uiState.user?.email) {
+        if (uiState.isCloudSessionExpired && !hasAppliedReauthDefaults) {
+            hasAppliedReauthDefaults = true
+            stage = AuthStage.LOGIN
+            if (!uiState.isLoginMode) {
+                viewModel.toggleLoginMode()
+            }
+            if (uiState.email.isBlank()) {
+                uiState.user?.email?.takeIf { it.isNotBlank() }?.let { viewModel.onEmailChanged(it) }
+            }
         }
     }
 
@@ -172,9 +190,27 @@ fun LoginScreen(
         }
     }
 
-    // 表单模式下拦截系统返回键，退回欢迎封面
-    BackHandler(enabled = stage != AuthStage.WELCOME) {
-        stage = AuthStage.WELCOME
+    val handleBackNavigation: () -> Unit = {
+        when {
+            uiState.isCloudSessionExpired && onNavigateBack != null && stage == AuthStage.REGISTER -> {
+                stage = AuthStage.LOGIN
+                if (!uiState.isLoginMode) viewModel.toggleLoginMode()
+            }
+            uiState.isCloudSessionExpired && onNavigateBack != null -> {
+                onNavigateBack()
+            }
+            stage != AuthStage.WELCOME -> {
+                stage = AuthStage.WELCOME
+            }
+            else -> {
+                onNavigateBack?.invoke()
+            }
+        }
+    }
+
+    // 表单模式下拦截系统返回键
+    BackHandler(enabled = stage != AuthStage.WELCOME && !(uiState.isCloudSessionExpired && onNavigateBack != null && stage == AuthStage.LOGIN)) {
+        handleBackNavigation()
     }
 
     BoxWithConstraints(
@@ -211,7 +247,7 @@ fun LoginScreen(
         // 顶部假名天幕随底部表单内容高度动态自适应延伸，彻底消除中间空白断层
         val targetWaveHeight = when (stage) {
             AuthStage.WELCOME -> screenHeight * 0.70f
-            AuthStage.LOGIN -> (screenHeight - 310.dp).coerceAtLeast(360.dp)
+            AuthStage.LOGIN -> (screenHeight - if (uiState.isCloudSessionExpired) 375.dp else 310.dp).coerceAtLeast(300.dp)
             AuthStage.REGISTER -> (screenHeight - 390.dp).coerceAtLeast(300.dp)
         }
         val waveHeight by animateDpAsState(
@@ -231,7 +267,7 @@ fun LoginScreen(
         )
 
         // 2. 顶部操作栏：实验室磨砂带底色液态玻璃返回按钮（48dp 外径 + 30dp 图标，注入 backdrop 透镜折射，置顶 zIndex(10f)）
-        if (stage != AuthStage.WELCOME) {
+        if (stage != AuthStage.WELCOME || (uiState.isCloudSessionExpired && onNavigateBack != null)) {
             Box(
                 modifier = Modifier
                     .statusBarsPadding()
@@ -240,7 +276,7 @@ fun LoginScreen(
                     .zIndex(10f)
             ) {
                 FrostedLiquidGlassButton(
-                    onClick = { stage = AuthStage.WELCOME },
+                    onClick = handleBackNavigation,
                     backdrop = backdrop,
                     modifier = Modifier.size(48.dp),
                     shape = CircleShape,
@@ -249,7 +285,13 @@ fun LoginScreen(
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
-                            contentDescription = stringResource(R.string.user_auth_desc_back_to_welcome),
+                            contentDescription = if (uiState.isCloudSessionExpired && onNavigateBack != null && stage != AuthStage.REGISTER) {
+                                stringResource(R.string.user_login_desc_back)
+                            } else if (stage != AuthStage.WELCOME) {
+                                stringResource(R.string.user_auth_desc_back_to_welcome)
+                            } else {
+                                stringResource(R.string.user_login_desc_back)
+                            },
                             tint = backBtnTint,
                             modifier = Modifier.size(26.dp)
                         )
@@ -431,6 +473,45 @@ fun LoginScreen(
                             }
 
                             Spacer(modifier = Modifier.height(24.dp))
+
+                            if (uiState.isCloudSessionExpired) {
+                                val warningColor = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
+                                Surface(
+                                    shape = RoundedRectangle(16.dp),
+                                    color = warningColor.copy(alpha = if (isDark) 0.16f else 0.10f),
+                                    border = BorderStroke(1.dp, warningColor.copy(alpha = 0.28f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 16.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CloudOff,
+                                            contentDescription = null,
+                                            tint = warningColor,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = stringResource(R.string.user_login_reauth_banner_title),
+                                                fontSize = 13.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = titleTextColor
+                                            )
+                                            Text(
+                                                text = stringResource(R.string.user_login_reauth_banner_desc),
+                                                fontSize = 12.sp,
+                                                color = descTextColor,
+                                                lineHeight = 16.sp
+                                            )
+                                        }
+                                    }
+                                }
+                            }
 
                             AppLoginForm(
                                 email = uiState.email,

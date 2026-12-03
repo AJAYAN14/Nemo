@@ -26,12 +26,18 @@ fun NavController.navigateToProfileSetup(navOptions: NavOptions? = null) {
 fun NavGraphBuilder.userGraph(
     navController: NavController,
     onLoginSuccess: (isNewUser: Boolean) -> Unit,
-    onSetupComplete: () -> Unit
+    onSetupComplete: () -> Unit,
+    onNavigateToReLogin: () -> Unit = { navController.navigate(ROUTE_LOGIN) }
 ) {
     composable(ROUTE_LOGIN) {
         LoginScreen(
             onNavigateToRegister = { /* redundant in current UI */ },
-            onLoginSuccess = onLoginSuccess
+            onLoginSuccess = onLoginSuccess,
+            onNavigateBack = if (navController.previousBackStackEntry != null) {
+                { navController.popBackStack() }
+            } else {
+                null
+            }
         )
     }
     composable(ROUTE_PROFILE_SETUP) {
@@ -47,13 +53,13 @@ fun NavGraphBuilder.userGraph(
             onNavigateBack = {
                 navController.popBackStack()
             },
-
             onLogoutSuccess = {
                 // Navigate to Login and clear backstack
                 navController.navigate(ROUTE_LOGIN) {
                     popUpTo(0)
                 }
-            }
+            },
+            onNavigateToReLogin = onNavigateToReLogin
         )
     }
 }

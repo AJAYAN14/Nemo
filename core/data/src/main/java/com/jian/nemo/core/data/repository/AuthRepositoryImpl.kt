@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -58,8 +60,13 @@ class AuthRepositoryImpl @Inject constructor(
     @ApplicationScope private val externalScope: CoroutineScope
 ) : AuthRepository {
 
+    private val authStateMutex = Mutex()
+
     private val _isSessionResolved = MutableStateFlow(false)
     override val isSessionResolved: StateFlow<Boolean> = _isSessionResolved.asStateFlow()
+
+    private val _isCloudSessionExpired = MutableStateFlow(false)
+    override val isCloudSessionExpired: StateFlow<Boolean> = _isCloudSessionExpired.asStateFlow()
 
     init {
         externalScope.launch {
@@ -75,12 +82,17 @@ class AuthRepositoryImpl @Inject constructor(
                     is io.github.jan.supabase.auth.status.SessionStatus.Authenticated -> {
                         val userInfo = supabase.auth.currentUserOrNull()
                         if (userInfo != null) {
-                            saveUserToLocal(userInfo)
+                            handleAuthenticatedUser(userInfo, ensureSeedAndDictCheck = true)
+                        } else {
+                            _isSessionResolved.value = true
                         }
-                        _isSessionResolved.value = true
                     }
                     is io.github.jan.supabase.auth.status.SessionStatus.NotAuthenticated -> {
-                        _isSessionResolved.value = true
+                        authStateMutex.withLock {
+                            val cached = runCatching { userDao.getCurrentUserSnapshot() }.getOrNull()
+                            _isCloudSessionExpired.value = cached != null
+                            _isSessionResolved.value = true
+                        }
                     }
                     else -> {
                         // Loading or transient states
@@ -101,17 +113,10 @@ class AuthRepositoryImpl @Inject constructor(
                 this.password = password
             }
             val userInfo = supabase.auth.currentUserOrNull() ?: throw IllegalStateException("No user after sign in")
-            saveUserToLocal(userInfo)
-            val user = userInfo.toDomainModel()
-            // 确保基础数据已填充（应对 clearAllTables 后重新登录的场景）
-            dataSeedService.ensureDataSeeded()
-            externalScope.launch(Dispatchers.IO) {
-                val syncManager = dictionarySyncManager.get()
-                if (!syncManager.isDictionaryReady()) {
-                    syncManager.performDictionarySync(forceIncremental = true)
-                }
-            }
-            Result.Success(user)
+            handleAuthenticatedUser(userInfo, ensureSeedAndDictCheck = true)
+            Result.Success(userInfo.toDomainModel())
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
         }
@@ -136,17 +141,11 @@ class AuthRepositoryImpl @Inject constructor(
                 }
             }
             val current = supabase.auth.currentUserOrNull() ?: userInfo
-            saveUserToLocal(current)
+            handleAuthenticatedUser(current, ensureSeedAndDictCheck = true)
             val user = current.toDomainModel().copy(username = username)
-            // 确保基础数据已填充（应对 clearAllTables 后重新注册的场景）
-            dataSeedService.ensureDataSeeded()
-            externalScope.launch(Dispatchers.IO) {
-                val syncManager = dictionarySyncManager.get()
-                if (!syncManager.isDictionaryReady()) {
-                    syncManager.performDictionarySync(forceIncremental = true)
-                }
-            }
             Result.Success(user)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
         }
@@ -154,25 +153,23 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // 1. 停止实时同步引擎并清理出站队列，防止清库期间并发写入
-            realtimeSyncController.stopAndClearOnLogout()
+            authStateMutex.withLock {
+                _isCloudSessionExpired.value = false
+                realtimeSyncController.stopAndClearOnLogout()
 
-            // 2. 云端登出
-            try {
-                supabase.auth.signOut()
-            } catch (e: Exception) {
-                // 忽略云端登出失败，确保本地清理执行
-                e.printStackTrace()
+                try {
+                    supabase.auth.signOut()
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+
+                database.clearAllTables()
+                settingsRepository.clearUserData()
             }
 
-            // 3. 本地核清理 (单用户模式隔离策略)
-            // 清除所有数据库表 (包括 User, Word, StudyRecord...)
-            database.clearAllTables()
-
-            // 清除 DataStore 中的用户数据 (保留设备配置)
-            settingsRepository.clearUserData()
-
             Result.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
         }
@@ -239,16 +236,16 @@ class AuthRepositoryImpl @Inject constructor(
 
     override suspend fun verifyPasswordResetOtp(email: String, token: String): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            // For Email OTP login, the type is usually EMAIL (or sometimes MAGIC_LINK in some contexts, but EMAIL is standard for 'email' type verification)
             supabase.auth.verifyEmailOtp(
                 type = io.github.jan.supabase.auth.OtpType.Email.EMAIL,
                 email = email,
                 token = token
             )
-            // Verification logs the user in
-             val userInfo = supabase.auth.currentUserOrNull() ?: throw IllegalStateException("No user after verification")
-             saveUserToLocal(userInfo)
-             Result.Success(Unit)
+            val userInfo = supabase.auth.currentUserOrNull() ?: throw IllegalStateException("No user after verification")
+            handleAuthenticatedUser(userInfo, ensureSeedAndDictCheck = true)
+            Result.Success(Unit)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
         }
@@ -337,11 +334,62 @@ class AuthRepositoryImpl @Inject constructor(
 
             // If server deletion succeeded (or we decide to ignore server error),
             // clean up local state.
-            supabase.auth.signOut()
-            userDao.deleteAll()
+            authStateMutex.withLock {
+                _isCloudSessionExpired.value = false
+                supabase.auth.signOut()
+                userDao.deleteAll()
+            }
             Result.Success(Unit)
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
+        }
+    }
+
+    private suspend fun handleAuthenticatedUser(
+        userInfo: UserInfo,
+        ensureSeedAndDictCheck: Boolean
+    ) {
+        var shouldNotifySync = false
+        var forceFullReconcile = false
+        var needSeed = false
+
+        authStateMutex.withLock {
+            val existingUser = userDao.getCurrentUserSnapshot()
+            val isAccountSwitch = existingUser != null && existingUser.id != userInfo.id
+            val wasExpired = _isCloudSessionExpired.value
+            val isSameUserReauth = existingUser != null && existingUser.id == userInfo.id && wasExpired
+
+            if (isAccountSwitch) {
+                realtimeSyncController.stopAndClearOnLogout()
+                database.clearAllTables()
+                settingsRepository.clearUserData()
+            }
+
+            saveUserToLocal(userInfo)
+            _isCloudSessionExpired.value = false
+            _isSessionResolved.value = true
+
+            needSeed = ensureSeedAndDictCheck && (existingUser == null || isAccountSwitch)
+            shouldNotifySync = isAccountSwitch || isSameUserReauth || existingUser == null
+            forceFullReconcile = isSameUserReauth
+        }
+
+        if (needSeed) {
+            dataSeedService.ensureDataSeeded()
+        }
+        if (shouldNotifySync) {
+            realtimeSyncController.onAuthenticatedSession(
+                userId = userInfo.id,
+                forceFullReconcile = forceFullReconcile
+            )
+        }
+        if (ensureSeedAndDictCheck) {
+            externalScope.launch(Dispatchers.IO) {
+                val syncManager = dictionarySyncManager.get()
+                if (!syncManager.isDictionaryReady()) {
+                    syncManager.performDictionarySync(forceIncremental = true)
+                }
+            }
         }
     }
 

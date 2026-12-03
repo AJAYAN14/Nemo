@@ -588,4 +588,9 @@
     <string name="learning_preparing_failed_title">词库或学习数据准备失败</string>
     <string name="learning_preparing_failed_desc">请检查网络连接后点击下方按钮重新加载</string>
     <string name="learning_btn_retry_prepare">重新加载</string>
+
+    <!-- 云端会话过期提醒 -->
+    <string name="home_session_expired_title">云端同步已暂停（登录已过期）</string>
+    <string name="home_session_expired_subtitle">本机学习记录已保留，重新登录后恢复同步</string>
+    <string name="home_session_expired_action">重新登录</string>
 </resources>

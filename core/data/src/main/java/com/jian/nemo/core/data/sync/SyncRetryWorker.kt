@@ -25,8 +25,10 @@ class SyncRetryWorker(
                 applicationContext,
                 SyncRetryEntryPoint::class.java
             )
-            val allFlushed = entryPoint.realtimeSyncEngine().flushPendingOutbox()
+            val allFlushed = entryPoint.realtimeSyncEngine().performScheduledRetry()
             if (allFlushed) Result.success() else Result.retry()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.retry()
         }

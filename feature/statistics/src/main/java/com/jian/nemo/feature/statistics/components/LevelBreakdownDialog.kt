@@ -1,22 +1,26 @@
 package com.jian.nemo.feature.statistics.components
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -24,27 +28,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
-import com.jian.nemo.core.designsystem.theme.NemoTheme
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import androidx.compose.ui.text.font.FontWeight
-import com.jian.nemo.feature.statistics.R
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jian.nemo.core.designsystem.theme.NemoTheme
+import com.jian.nemo.core.designsystem.theme.Rubik
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.ui.component.dialog.NemoWindowBlurBehind
-import com.jian.nemo.core.designsystem.theme.Rubik
+import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.feature.statistics.LevelPredictionInfo
 import com.jian.nemo.feature.statistics.OverallPredictionSummary
+import com.jian.nemo.feature.statistics.R
+import java.util.Locale
 import kotlinx.coroutines.delay
 
 /**
@@ -112,11 +115,13 @@ internal fun LevelBreakdownDialogCard(
     var expandedLevel by remember { mutableStateOf<String?>(null) }
     var isPinned by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    var isAnimated by remember { mutableStateOf(false) }
+    var isDialogVisible by remember { mutableStateOf(false) }
+    var isProgressAnimated by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        delay(50L)
-        isAnimated = true
+        isDialogVisible = true
+        delay(120L)
+        isProgressAnimated = true
     }
 
     // 仅在非固定（单击触发）时，3 秒后自动收起
@@ -127,349 +132,544 @@ internal fun LevelBreakdownDialogCard(
         }
     }
 
+    val dialogScale by animateFloatAsState(
+        targetValue = if (isDialogVisible) 1f else 0.94f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 420f),
+        label = "dialogScale"
+    )
+    val dialogAlpha by animateFloatAsState(
+        targetValue = if (isDialogVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = 240, easing = FastOutSlowInEasing),
+        label = "dialogAlpha"
+    )
+
+    val levelList = remember { listOf("N5", "N4", "N3", "N2", "N1") }
+    val levelColors = remember(themeColor) {
+        mapOf(
+            "N1" to SystemColors.Red,
+            "N2" to SystemColors.Orange,
+            "N3" to SystemColors.Yellow,
+            "N4" to SystemColors.Green,
+            "N5" to SystemColors.Blue
+        )
+    }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "activeNodePulse")
+    val pulseScale by infiniteTransition.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.45f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseScale"
+    )
+    val pulseAlpha by infiniteTransition.animateFloat(
+        initialValue = 0.38f,
+        targetValue = 0.1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulseAlpha"
+    )
+
     Surface(
-            modifier = Modifier
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 350.dp)
-                .fillMaxWidth(),
-            shape = RoundedRectangle(24.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
-            shadowElevation = 10.dp
+        modifier = Modifier
+            .padding(horizontal = 20.dp)
+            .widthIn(max = 356.dp)
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = dialogScale
+                scaleY = dialogScale
+                alpha = dialogAlpha
+            },
+        shape = RoundedRectangle(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)),
+        shadowElevation = 10.dp
+    ) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Header (Title + Close)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = 18.sp,
+                            lineHeight = 24.sp,
+                            letterSpacing = (-0.3).sp
+                        ),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.stats_breakdown_label_mastery_ratio, totalCount, grandTotalCount),
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                    )
+                }
+
+                FrostedLiquidGlassButton(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onDismiss()
+                    },
+                    shape = CircleShape,
+                    hasLens = true,
+                    contentPadding = PaddingValues(0.dp),
+                    isInteractive = true,
+                    modifier = Modifier.size(48.dp)
+                ) {
+                    Icon(
+                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_google_close_rounded_bold),
+                        contentDescription = stringResource(com.jian.nemo.core.ui.R.string.core_ui_dialog_cd_close),
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 顶部核心总览与联合分段进度条
+            Column(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalAlignment = Alignment.Bottom
                 ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge.copy(
-                            letterSpacing = (-0.5).sp
-                        ),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    
-                    FrostedLiquidGlassButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onDismiss()
-                        },
-                        shape = CircleShape,
-                        hasLens = true,
-                        contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_google_close_rounded_bold),
-                            contentDescription = stringResource(com.jian.nemo.core.ui.R.string.core_ui_dialog_cd_close),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(34.dp)
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = String.format(Locale.US, "%,d", totalCount),
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                fontFamily = Rubik,
+                                fontSize = 28.sp,
+                                lineHeight = 32.sp,
+                                letterSpacing = (-0.8).sp,
+                                fontFeatureSettings = "tnum"
+                            ),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = itemUnit,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontSize = 12.sp,
+                                lineHeight = 16.sp
+                            ),
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.padding(bottom = 3.dp)
                         )
                     }
+                    Text(
+                        text = "$grandPercentage%",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = Rubik,
+                            fontSize = 17.sp,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        fontWeight = FontWeight.Bold,
+                        color = themeColor,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // 顶层极简扁平进度卡片
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.1f), RoundedRectangle(14.dp))
-                        .border(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.1f), RoundedRectangle(14.dp))
-                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                        .height(6.dp)
+                        .clip(RoundedRectangle(3.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.stats_breakdown_label_mastery_ratio, totalCount, grandTotalCount),
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = "$grandPercentage%",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = themeColor
-                        )
-                    }
-                    
-                    Spacer(modifier = Modifier.height(8.dp))
-                    
-                    val grandTarget = if (isAnimated && grandTotalCount > 0) totalCount.toFloat() / grandTotalCount else 0f
-                    val animateGrandProgress by animateFloatAsState(
-                        targetValue = grandTarget,
-                        animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = Spring.DampingRatioLowBouncy),
-                        label = "grandProgress"
-                    )
-                    
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f), RoundedRectangle(3.dp))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(animateGrandProgress)
-                                .fillMaxHeight()
-                                .background(
-                                    brush = Brush.horizontalGradient(
-                                        colors = listOf(themeColor.copy(alpha = 0.7f), themeColor)
-                                    ),
-                                    shape = RoundedRectangle(3.dp)
+                    if (grandTotalCount > 0) {
+                        levelList.forEach { level ->
+                            val count = data[level] ?: 0
+                            if (count > 0) {
+                                val targetFraction = count.toFloat() / grandTotalCount
+                                val animatedFraction by animateFloatAsState(
+                                    targetValue = if (isProgressAnimated) targetFraction else 0.0001f,
+                                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 260f),
+                                    label = "segment_$level"
                                 )
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Data Rows (N5 to N1)
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val levelList = listOf("N5", "N4", "N3", "N2", "N1")
-                    val levelColors = mapOf(
-                        "N1" to SystemColors.Red,
-                        "N2" to SystemColors.Orange,
-                        "N3" to SystemColors.Yellow,
-                        "N4" to SystemColors.Green,
-                        "N5" to SystemColors.Blue
-                    )
-
-                    levelList.forEach { level ->
-                        val count = data[level] ?: 0
-                        val total = totalData[level] ?: 0
-                        val color = levelColors[level] ?: themeColor
-                        val prediction = predictions[level]
-                        val isExpanded = expandedLevel == level
-
-                        val actualProgress = if (total > 0) count.toFloat() / total else 0f
-                        val targetLevelProgress = if (isAnimated) actualProgress else 0f
-                        val animateProgress by animateFloatAsState(
-                            targetValue = targetLevelProgress,
-                            animationSpec = spring(stiffness = Spring.StiffnessLow, dampingRatio = Spring.DampingRatioLowBouncy),
-                            label = "levelProgress_$level"
-                        )
-
-                        val cardInteractionSource = remember { MutableInteractionSource() }
-                        val isCardPressed by cardInteractionSource.collectIsPressedAsState()
-                        val cardScale by animateFloatAsState(
-                            targetValue = if (isCardPressed) 0.98f else 1f,
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy),
-                            label = "cardScale_$level"
-                        )
-
-                        val arrowRotation by animateFloatAsState(
-                            targetValue = if (isExpanded) 180f else 0f,
-                            animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-                            label = "arrowRotation_$level"
-                        )
-
-                        Surface(
-                            shape = RoundedRectangle(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.06f),
-                            border = BorderStroke(
-                                if (isExpanded) (if (isPinned) 1.5.dp else 1.dp) else 0.5.dp,
-                                if (isExpanded) color.copy(alpha = if (isPinned) 0.85f else 0.6f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.15f)
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    scaleX = cardScale
-                                    scaleY = cardScale
-                                }
-                                .clip(RoundedRectangle(14.dp))
-                                .combinedClickable(
-                                    interactionSource = cardInteractionSource,
-                                    indication = ripple(),
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        if (isExpanded) {
-                                            expandedLevel = null
-                                            isPinned = false
-                                        } else {
-                                            expandedLevel = level
-                                            isPinned = false
-                                        }
-                                    },
-                                    onLongClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        if (isExpanded && isPinned) {
-                                            expandedLevel = null
-                                            isPinned = false
-                                        } else {
-                                            expandedLevel = level
-                                            isPinned = true
-                                        }
-                                    }
-                                )
-                        ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(IntrinsicSize.Min)
-                                ) {
-                                    // 1. 流光渐变进度底色
-                                    if (animateProgress > 0f) {
+                                        .fillMaxHeight()
+                                        .weight(animatedFraction.coerceAtLeast(0.0001f))
+                                        .background(levelColors[level] ?: themeColor)
+                                )
+                            }
+                        }
+                        val remaining = (grandTotalCount - totalCount).coerceAtLeast(0)
+                        if (remaining > 0) {
+                            Spacer(modifier = Modifier.weight(remaining.toFloat() / grandTotalCount))
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // 阶梯时间轴列表 (N5 -> N1)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                levelList.forEachIndexed { index, level ->
+                    val count = data[level] ?: 0
+                    val total = totalData[level] ?: 0
+                    val color = levelColors[level] ?: themeColor
+                    val prediction = predictions[level]
+                    val isExpanded = expandedLevel == level
+                    val isLast = index == levelList.lastIndex
+
+                    val actualProgress = if (total > 0) count.toFloat() / total else 0f
+                    val percent = (actualProgress * 100).toInt()
+                    val isDone = total > 0 && count >= total
+                    val isZero = count == 0
+                    val isCurrent = !isDone && !isZero
+
+                    var rowVisible by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(70L + index * 45L)
+                        rowVisible = true
+                    }
+                    val rowAlpha by animateFloatAsState(
+                        targetValue = if (rowVisible) 1f else 0f,
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        label = "rowAlpha_$level"
+                    )
+                    val rowOffsetY by animateFloatAsState(
+                        targetValue = if (rowVisible) 0f else 18f,
+                        animationSpec = spring(dampingRatio = 0.85f, stiffness = 380f),
+                        label = "rowOffset_$level"
+                    )
+
+                    val animateProgress by animateFloatAsState(
+                        targetValue = if (isProgressAnimated) actualProgress else 0f,
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 260f),
+                        label = "levelProgress_$level"
+                    )
+
+                    val cardInteractionSource = remember { MutableInteractionSource() }
+                    val isCardPressed by cardInteractionSource.collectIsPressedAsState()
+                    val cardScale by animateFloatAsState(
+                        targetValue = if (isCardPressed) 0.985f else 1f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy),
+                        label = "cardScale_$level"
+                    )
+                    val arrowRotation by animateFloatAsState(
+                        targetValue = if (isExpanded) 180f else 0f,
+                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                        label = "arrowRotation_$level"
+                    )
+
+                    val subLineText = when {
+                        prediction == null -> if (isDone) stringResource(R.string.stats_breakdown_achieved_default) else ""
+                        prediction.isCompleted -> stringResource(
+                            R.string.stats_breakdown_format_achieve_record,
+                            prediction.completionDateText ?: stringResource(R.string.stats_breakdown_achieved_default)
+                        )
+                        else -> stringResource(
+                            R.string.stats_breakdown_format_predict_finish,
+                            prediction.predictedDateText ?: "—"
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                            .graphicsLayer {
+                                alpha = rowAlpha
+                                translationY = rowOffsetY
+                            }
+                    ) {
+                        // 左侧时间轴列
+                        Column(
+                            modifier = Modifier
+                                .width(18.dp)
+                                .fillMaxHeight()
+                                .padding(top = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            when {
+                                isDone -> {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .clip(CircleShape)
+                                            .background(color),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                    }
+                                }
+                                isCurrent -> {
+                                    Box(
+                                        modifier = Modifier.size(18.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
                                         Box(
                                             modifier = Modifier
-                                                .align(Alignment.CenterStart)
-                                                .fillMaxHeight()
-                                                .fillMaxWidth(animateProgress)
-                                                .background(
-                                                    brush = Brush.horizontalGradient(
-                                                        colors = listOf(
-                                                            color.copy(alpha = 0.04f),
-                                                            color.copy(alpha = 0.15f)
-                                                        )
-                                                    )
+                                                .size(18.dp)
+                                                .graphicsLayer {
+                                                    scaleX = pulseScale
+                                                    scaleY = pulseScale
+                                                    alpha = pulseAlpha
+                                                }
+                                                .clip(CircleShape)
+                                                .background(color)
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .clip(CircleShape)
+                                                .background(color)
+                                        )
+                                    }
+                                }
+                                else -> {
+                                    Box(
+                                        modifier = Modifier.size(18.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(12.dp)
+                                                .border(
+                                                    width = 1.5.dp,
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                                    shape = CircleShape
                                                 )
                                         )
                                     }
+                                }
+                            }
 
-                                    // 2. 上层漂浮展示的文字数据 Row
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        // 级别小徽章 Badge
-                                        Box(
-                                            modifier = Modifier
-                                                .size(width = 38.dp, height = 22.dp)
-                                                .background(color.copy(alpha = 0.12f), RoundedRectangle(6.dp))
-                                                .border(0.5.dp, color.copy(alpha = 0.3f), RoundedRectangle(6.dp)),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = level,
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.Bold,
-                                                color = color
-                                            )
-                                        }
-
-                                        Spacer(modifier = Modifier.width(12.dp))
-
-                                        // 对比分数说明
-                                        Text(
-                                            text = stringResource(R.string.stats_breakdown_label_learned_ratio, count, total),
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                                            modifier = Modifier.weight(1f)
+                            if (!isLast) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(vertical = 4.dp)
+                                        .width(1.5.dp)
+                                        .weight(1f)
+                                        .clip(RoundedRectangle(1.dp))
+                                        .background(
+                                            if (isDone) color.copy(alpha = 0.4f)
+                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
                                         )
+                                )
+                            }
+                        }
 
-                                        val percent = (actualProgress * 100).toInt()
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(
-                                                text = "$percent%",
-                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
-                                                fontWeight = FontWeight.Bold,
-                                                color = if (percent > 0) color else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
-                                            )
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        // 右侧等级内容与可展开预测面板
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(bottom = if (isLast) 2.dp else 6.dp)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .graphicsLayer {
+                                        scaleX = cardScale
+                                        scaleY = cardScale
+                                    }
+                                    .clip(RoundedRectangle(12.dp))
+                                    .background(
+                                        if (isExpanded) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.14f)
+                                        else Color.Transparent
+                                    )
+                                    .combinedClickable(
+                                        interactionSource = cardInteractionSource,
+                                        indication = ripple(),
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            if (isExpanded) {
+                                                expandedLevel = null
+                                                isPinned = false
+                                            } else {
+                                                expandedLevel = level
+                                                isPinned = false
+                                            }
+                                        },
+                                        onLongClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            if (isExpanded && isPinned) {
+                                                expandedLevel = null
+                                                isPinned = false
+                                            } else {
+                                                expandedLevel = level
+                                                isPinned = true
+                                            }
+                                        }
+                                    )
+                                    .padding(horizontal = 10.dp, vertical = 8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = level,
+                                            style = MaterialTheme.typography.labelLarge.copy(
+                                                fontFamily = Rubik,
+                                                fontSize = 14.sp,
+                                                lineHeight = 18.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isZero) MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f) else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = "${String.format(Locale.US, "%,d", count)} / ${String.format(Locale.US, "%,d", total)}",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = Rubik,
+                                                fontSize = 12.sp,
+                                                lineHeight = 16.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            fontWeight = FontWeight.Medium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isZero) 0.45f else 0.78f)
+                                        )
+                                    }
+
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = "$percent%",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = Rubik,
+                                                fontSize = 13.sp,
+                                                lineHeight = 18.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (percent > 0) color else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                        )
+                                        if (prediction != null) {
                                             Icon(
                                                 imageVector = Icons.Rounded.KeyboardArrowDown,
                                                 contentDescription = null,
                                                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isExpanded) 0.8f else 0.4f),
                                                 modifier = Modifier
                                                     .padding(start = 2.dp)
-                                                    .size(16.dp)
+                                                    .size(15.dp)
                                                     .graphicsLayer { rotationZ = arrowRotation }
                                             )
                                         }
                                     }
                                 }
 
-                                // 3. 点击/长按展开预测详情面板 (行内平滑展开/淡入动画)
-                                AnimatedVisibility(
-                                    visible = isExpanded,
-                                    enter = fadeIn() + expandVertically(
-                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
-                                    ),
-                                    exit = fadeOut() + shrinkVertically(
-                                        animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-                                    )
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedRectangle(2.dp))
+                                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
                                 ) {
-                                    Column(
+                                    if (animateProgress > 0f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(animateProgress.coerceAtLeast(0.025f))
+                                                .fillMaxHeight()
+                                                .clip(RoundedRectangle(2.dp))
+                                                .background(color.copy(alpha = if (isDone) 0.82f else 1f))
+                                        )
+                                    }
+                                }
+
+                                if (subLineText.isNotEmpty() || (isPinned && isExpanded)) {
+                                    Spacer(modifier = Modifier.height(5.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = subLineText,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontSize = 11.sp,
+                                                lineHeight = 15.sp,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            fontWeight = FontWeight.Normal,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (isZero) 0.45f else 0.72f)
+                                        )
+                                        if (isPinned && isExpanded) {
+                                            Text(
+                                                text = stringResource(
+                                                    if (prediction?.isCompleted == true) R.string.stats_breakdown_badge_locking
+                                                    else R.string.stats_breakdown_badge_locked
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                                fontWeight = FontWeight.Medium,
+                                                color = color.copy(alpha = 0.85f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            AnimatedVisibility(
+                                visible = isExpanded && prediction != null,
+                                enter = fadeIn() + expandVertically(
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
+                                ),
+                                exit = fadeOut() + shrinkVertically(
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                )
+                            ) {
+                                if (prediction != null) {
+                                    Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(color.copy(alpha = 0.08f))
-                                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        if (prediction != null) {
-                                            if (prediction.isCompleted) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(R.string.stats_breakdown_format_achieve_record, prediction.completionDateText ?: stringResource(R.string.stats_breakdown_achieved_default)),
-                                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = color
-                                                    )
-                                                    if (isPinned) {
-                                                        Text(
-                                                            text = stringResource(R.string.stats_breakdown_badge_locking),
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                                            fontWeight = FontWeight.Medium,
-                                                            color = color.copy(alpha = 0.9f)
-                                                        )
-                                                    }
-                                                }
-                                            } else {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    modifier = Modifier.fillMaxWidth()
-                                                ) {
-                                                    Text(
-                                                        text = stringResource(R.string.stats_breakdown_format_predict_finish, prediction.predictedDateText ?: "—"),
-                                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = MaterialTheme.colorScheme.onSurface
-                                                    )
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                    ) {
-                                                        Text(
-                                                            text = stringResource(R.string.stats_breakdown_format_remaining_days, prediction.remainingDays, prediction.remainingCount, itemUnit),
-                                                            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp),
-                                                            fontWeight = FontWeight.Medium,
-                                                            color = color
-                                                        )
-                                                        if (isPinned) {
-                                                            Text(
-                                                                text = stringResource(R.string.stats_breakdown_badge_locked),
-                                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                                                fontWeight = FontWeight.Medium,
-                                                                color = color.copy(alpha = 0.8f)
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            }
+                                        if (prediction.isCompleted) {
+                                            Text(
+                                                text = stringResource(R.string.stats_breakdown_label_learned_ratio, count, total),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+                                                color = color
+                                            )
+                                        } else {
+                                            Text(
+                                                text = stringResource(
+                                                    R.string.stats_breakdown_format_remaining_days,
+                                                    prediction.remainingDays,
+                                                    prediction.remainingCount,
+                                                    itemUnit
+                                                ),
+                                                style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontFeatureSettings = "tnum"),
+                                                fontWeight = FontWeight.Medium,
+                                                color = color
+                                            )
                                         }
                                     }
                                 }
@@ -477,92 +677,72 @@ internal fun LevelBreakdownDialogCard(
                         }
                     }
                 }
+            }
 
-                // 全等级通关预测概览
-                if (overallPrediction != null) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Surface(
-                        shape = RoundedRectangle(12.dp),
-                        color = themeColor.copy(alpha = 0.08f),
-                        border = BorderStroke(0.5.dp, themeColor.copy(alpha = 0.2f)),
-                        modifier = Modifier.fillMaxWidth()
+            // 全等级通关预测概览
+            if (overallPrediction != null) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedRectangle(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.08f),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Text(
-                                    text = if (overallPrediction.isAllCompleted) {
-                                        stringResource(R.string.stats_breakdown_all_completed)
-                                    } else {
-                                        stringResource(
-                                            R.string.stats_breakdown_prediction_format,
-                                            overallPrediction.estimatedCompletionDateText ?: "—"
-                                        )
-                                    },
-                                    style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp),
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                if (!overallPrediction.isAllCompleted) {
-                                    Text(
-                                        text = stringResource(R.string.stats_breakdown_format_daily_goal_deduction, overallPrediction.dailyGoal, itemUnit),
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                        Column {
+                            Text(
+                                text = if (overallPrediction.isAllCompleted) {
+                                    stringResource(R.string.stats_breakdown_all_completed)
+                                } else {
+                                    stringResource(
+                                        R.string.stats_breakdown_prediction_format,
+                                        overallPrediction.estimatedCompletionDateText ?: "—"
                                     )
-                                }
-                            }
+                                },
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             if (!overallPrediction.isAllCompleted) {
                                 Text(
-                                    text = stringResource(R.string.stats_breakdown_format_approx_days, overallPrediction.totalRemainingDays),
-                                    style = MaterialTheme.typography.titleSmall.copy(
-                                        fontFamily = Rubik,
-                                        fontWeight = FontWeight.Bold
+                                    text = stringResource(R.string.stats_breakdown_format_daily_goal_deduction, overallPrediction.dailyGoal, itemUnit),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 11.sp,
+                                        lineHeight = 15.sp,
+                                        fontFeatureSettings = "tnum"
                                     ),
-                                    color = themeColor
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 )
                             }
                         }
+                        if (!overallPrediction.isAllCompleted) {
+                            Text(
+                                text = stringResource(R.string.stats_breakdown_format_approx_days, overallPrediction.totalRemainingDays),
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    fontFamily = Rubik,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = themeColor
+                            )
+                        }
                     }
-                }
-
-                // Footer (Total Mastered)
-                Spacer(modifier = Modifier.height(14.dp))
-                HorizontalDivider(
-                    modifier = Modifier.fillMaxWidth(),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = stringResource(R.string.stats_breakdown_label_total_mastered),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = totalCount.toString(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        letterSpacing = (-0.5).sp
-                    )
                 }
             }
         }
     }
+}
 
 // ==========================================
 // Jetpack Compose Previews

@@ -73,6 +73,10 @@ class SyncMetadataStore @Inject constructor(
         dataStore.edit { it[PreferencesKeys.SYNC_INITIAL_MIGRATED_USER_ID] = userId }
     }
 
+    suspend fun clearInitialMigratedUserId() {
+        dataStore.edit { it.remove(PreferencesKeys.SYNC_INITIAL_MIGRATED_USER_ID) }
+    }
+
     suspend fun getLearningDayResetHour(): Int =
         dataStore.data.first()[PreferencesKeys.LEARNING_DAY_RESET_HOUR] ?: 4
 

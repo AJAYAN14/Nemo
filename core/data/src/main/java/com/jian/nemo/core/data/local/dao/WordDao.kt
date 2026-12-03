@@ -1,5 +1,6 @@
 package com.jian.nemo.core.data.local.dao
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -96,7 +97,13 @@ interface WordDao {
      * 用于处理 JSON 源文件中已被删除的单词
      */
     @Query("UPDATE words SET is_delisted = 1 WHERE id IN (:ids)")
-    suspend fun markAsDelisted(ids: List<Int>)
+    suspend fun markAsDelisted(ids: List<Int>): Int
+
+    @Query("SELECT id FROM words WHERE is_delisted = 0")
+    suspend fun getActiveWordIds(): List<Int>
+
+    @Query("SELECT id, raw_id FROM words WHERE UPPER(level) = UPPER(:level) AND is_delisted = 0")
+    suspend fun getActiveIdAndRawIdsByLevel(level: String): List<WordIdRawIdTuple>
 
     /**
      * 物理删除单词 (仅用于同步或特殊清理)
@@ -709,4 +716,10 @@ data class ReviewForecastTuple(
 data class WordLevelCountTuple(
     val level: String,
     val count: Int
+)
+
+data class WordIdRawIdTuple(
+    val id: Int,
+    @ColumnInfo(name = "raw_id")
+    val rawId: String
 )

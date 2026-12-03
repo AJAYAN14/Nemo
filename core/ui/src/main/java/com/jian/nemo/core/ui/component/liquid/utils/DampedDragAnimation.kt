@@ -10,6 +10,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -66,6 +67,8 @@ class DampedDragAnimation(
     private var pressGeneration = 0L
     private var pressJob: Job? = null
     private var releaseJob: Job? = null
+    private var dragJob: Job? = null
+    private var velocityJob: Job? = null
     private val isPressPendingState = androidx.compose.runtime.mutableStateOf(false)
 
     val isActive: Boolean
@@ -134,6 +137,22 @@ class DampedDragAnimation(
         }
     }
 
+    fun dragToValue(value: Float) {
+        val targetValue = value.coerceIn(valueRange)
+        dragJob?.cancel()
+        dragJob = animationScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            valueAnimation.snapTo(targetValue)
+        }
+        updateVelocity(targetValue)
+    }
+
+    fun resetVelocity() {
+        velocityJob?.cancel()
+        velocityJob = animationScope.launch {
+            velocityAnimation.animateTo(0f, velocityAnimationSpec)
+        }
+    }
+
     fun updateValue(value: Float) {
         val targetValue = value.coerceIn(valueRange)
         animationScope.launch {
@@ -143,6 +162,8 @@ class DampedDragAnimation(
 
     fun snapToValue(value: Float) {
         val targetValue = value.coerceIn(valueRange)
+        dragJob?.cancel()
+        velocityJob?.cancel()
         animationScope.launch {
             mutatorMutex.mutate {
                 pressGeneration++
@@ -159,6 +180,7 @@ class DampedDragAnimation(
     }
 
     fun animateToValue(value: Float) {
+        dragJob?.cancel()
         animationScope.launch {
             mutatorMutex.mutate {
                 press()
@@ -172,12 +194,13 @@ class DampedDragAnimation(
         }
     }
 
-    private fun updateVelocity() {
+    private fun updateVelocity(currentValue: Float = value) {
         velocityTracker.addPosition(
             System.currentTimeMillis(),
-            Offset(value, 0f)
+            Offset(currentValue, 0f)
         )
         val targetVelocity = velocityTracker.calculateVelocity().x / (valueRange.endInclusive - valueRange.start)
-        animationScope.launch { velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec) }
+        velocityJob?.cancel()
+        velocityJob = animationScope.launch { velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec) }
     }
 }

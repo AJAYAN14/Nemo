@@ -64,6 +64,7 @@ class AuthViewModelAvatarTest {
             User(id = "u1", username = "NemoUser", email = "nemo@example.com", sessionToken = "token_1")
         )
         every { authRepository.isSessionResolved } returns MutableStateFlow(true)
+        every { authRepository.isCloudSessionExpired } returns MutableStateFlow(false)
         every { settingsRepository.userAvatarPathFlow } returns MutableStateFlow("")
         every { settingsRepository.settingIconStyleFlow } returns MutableStateFlow(SettingIconStyle.SOFT_TRANSLUCENT)
         every { context.getString(R.string.user_auth_msg_avatar_upload_success) } returns "上传成功"

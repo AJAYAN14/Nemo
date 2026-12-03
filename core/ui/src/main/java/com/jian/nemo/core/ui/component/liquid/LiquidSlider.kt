@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -66,7 +67,8 @@ fun LiquidSlider(
     valueRange: ClosedFloatingPointRange<Float> = 0f..1f,
     visibilityThreshold: Float = 0.001f,
     backdrop: Backdrop? = null,
-    accentColor: Color? = null
+    accentColor: Color? = null,
+    onValueChangeFinished: (() -> Unit)? = null
 ) {
     val isLightTheme = !isSystemInDarkTheme()
     val actualAccentColor = accentColor ?: if (isLightTheme) UiPalette.LiquidBrandBlue else UiPalette.LiquidLightAccent
@@ -89,7 +91,8 @@ fun LiquidSlider(
         val trackWidth = constraints.maxWidth
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
         val animationScope = rememberCoroutineScope()
-        var didDrag by remember { mutableStateOf(false) }
+        val currentOnValueChange by rememberUpdatedState(onValueChange)
+        val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
 
         val dampedDragAnimation = remember(animationScope, valueRange, visibilityThreshold) {
             DampedDragAnimation(
@@ -100,22 +103,17 @@ fun LiquidSlider(
                 initialScale = 1f,
                 pressedScale = 1.5f,
                 onDragStarted = {},
-                onDragStopped = {
-                    if (didDrag) {
-                        onValueChange(targetValue)
-                    }
-                },
-                onDrag = { _, dragAmount ->
-                    if (!didDrag) {
-                        didDrag = dragAmount.x != 0f
-                    }
-                    val delta = (valueRange.endInclusive - valueRange.start) * (dragAmount.x / trackWidth)
-                    onValueChange(
-                        if (isLtr) (targetValue + delta).coerceIn(valueRange)
-                        else (targetValue - delta).coerceIn(valueRange)
-                    )
-                }
+                onDragStopped = {},
+                onDrag = { _, _ -> }
             )
+        }
+
+        fun unclampedPositionToValue(x: Float): Float {
+            if (trackWidth <= 0) return valueRange.start
+            val span = valueRange.endInclusive - valueRange.start
+            val fraction = x / trackWidth
+            return if (isLtr) valueRange.start + span * fraction
+            else valueRange.endInclusive - span * fraction
         }
 
         val currentValue = value()
@@ -139,87 +137,84 @@ fun LiquidSlider(
                             val downX = down.position.x
                             val currentThumbX = trackWidth * dampedDragAnimation.progress
                             val isHitThumb = abs(downX - currentThumbX) <= thumbTouchRadiusPx
+                            val touchValueOffset = if (isHitThumb) {
+                                dampedDragAnimation.targetValue - unclampedPositionToValue(downX)
+                            } else {
+                                0f
+                            }
+                            var latestTargetValue = dampedDragAnimation.targetValue
 
                             dampedDragAnimation.press()
 
-                        var isDragging = false
-                        val touchSlop = viewConfiguration.touchSlop
-                        var accumulatedDragX = 0f
-                        val pointerId = down.id
+                            var isDragging = false
+                            val touchSlop = viewConfiguration.touchSlop
+                            var accumulatedDragX = 0f
+                            val pointerId = down.id
 
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.fastFirstOrNull { it.id == pointerId }
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.fastFirstOrNull { it.id == pointerId }
 
-                            if (change == null || change.changedToUpIgnoreConsumed()) {
-                                if (!isDragging) {
-                                    // 轻触点击 (Tap)：平滑过渡至目标值
-                                    val delta = (valueRange.endInclusive - valueRange.start) * (downX / trackWidth)
-                                    val targetValue =
-                                        (if (isLtr) valueRange.start + delta
-                                        else valueRange.endInclusive - delta)
-                                            .coerceIn(valueRange)
-                                    dampedDragAnimation.animateToValue(targetValue)
-                                    onValueChange(targetValue)
-                                } else {
-                                    onValueChange(dampedDragAnimation.targetValue)
-                                }
-                                dampedDragAnimation.release()
-                                break
-                            }
-
-                            if (!change.pressed) {
-                                dampedDragAnimation.release()
-                                break
-                            }
-
-                            val dragDelta = change.positionChange()
-                            if (!isDragging) {
-                                accumulatedDragX += dragDelta.x
-                                if (abs(accumulatedDragX) > touchSlop || (isHitThumb && abs(accumulatedDragX) > 2f)) {
-                                    isDragging = true
-                                    change.consume()
-                                    if (!isHitThumb) {
-                                        // 起手在轨道空白处，滑块立刻跟手到当前位置并启动拖拽
-                                        val delta = (valueRange.endInclusive - valueRange.start) * (change.position.x / trackWidth)
-                                        val targetValue =
-                                            (if (isLtr) valueRange.start + delta
-                                            else valueRange.endInclusive - delta)
-                                                .coerceIn(valueRange)
-                                        dampedDragAnimation.updateValue(targetValue)
-                                        onValueChange(targetValue)
+                                if (change == null || change.changedToUpIgnoreConsumed()) {
+                                    if (!isDragging) {
+                                        // 轻触点击 (Tap)：平滑过渡至目标值
+                                        val targetValue = unclampedPositionToValue(downX).coerceIn(valueRange)
+                                        dampedDragAnimation.animateToValue(targetValue)
+                                        currentOnValueChange(targetValue)
+                                        currentOnValueChangeFinished?.invoke()
                                     } else {
-                                        val delta = (valueRange.endInclusive - valueRange.start) * (dragDelta.x / trackWidth)
-                                        val targetValue =
-                                            (if (isLtr) dampedDragAnimation.targetValue + delta
-                                            else dampedDragAnimation.targetValue - delta)
-                                                .coerceIn(valueRange)
-                                        dampedDragAnimation.updateValue(targetValue)
-                                        onValueChange(targetValue)
+                                        currentOnValueChange(latestTargetValue)
+                                        currentOnValueChangeFinished?.invoke()
+                                    }
+                                    dampedDragAnimation.resetVelocity()
+                                    dampedDragAnimation.release()
+                                    break
+                                }
+
+                                if (!change.pressed) {
+                                    if (isDragging) {
+                                        currentOnValueChange(latestTargetValue)
+                                        currentOnValueChangeFinished?.invoke()
+                                    }
+                                    dampedDragAnimation.resetVelocity()
+                                    dampedDragAnimation.release()
+                                    break
+                                }
+
+                                val dragDelta = change.positionChange()
+                                if (!isDragging) {
+                                    accumulatedDragX += dragDelta.x
+                                    if (abs(accumulatedDragX) > touchSlop || (isHitThumb && abs(accumulatedDragX) > 2f)) {
+                                        isDragging = true
+                                        change.consume()
+                                        val targetValue = (unclampedPositionToValue(change.position.x) + touchValueOffset)
+                                            .coerceIn(valueRange)
+                                        latestTargetValue = targetValue
+                                        dampedDragAnimation.dragToValue(targetValue)
+                                        currentOnValueChange(targetValue)
+                                    } else {
+                                        // 在横向微动阶段消费事件，避免外层 verticalScroll 抢占
+                                        if (abs(dragDelta.x) > 0.5f) {
+                                            change.consume()
+                                        }
                                     }
                                 } else {
-                                    // 在横向微动阶段消费事件，避免外层 verticalScroll 抢占
-                                    if (abs(dragDelta.x) > 0.5f) {
-                                        change.consume()
+                                    // 拖拽中持续消费事件，彻底锁定外层滚动
+                                    change.consume()
+                                    val targetValue = (unclampedPositionToValue(change.position.x) + touchValueOffset)
+                                        .coerceIn(valueRange)
+                                    dampedDragAnimation.dragToValue(targetValue)
+                                    if (targetValue != latestTargetValue) {
+                                        latestTargetValue = targetValue
+                                        currentOnValueChange(targetValue)
                                     }
                                 }
-                            } else {
-                                // 拖拽中持续消费事件，彻底锁定外层滚动
-                                change.consume()
-                                val delta = (valueRange.endInclusive - valueRange.start) * (dragDelta.x / trackWidth)
-                                val targetValue =
-                                    (if (isLtr) dampedDragAnimation.targetValue + delta
-                                    else dampedDragAnimation.targetValue - delta)
-                                        .coerceIn(valueRange)
-                                dampedDragAnimation.updateValue(targetValue)
-                                onValueChange(targetValue)
                             }
+                        } finally {
+                            isInteracting = false
                         }
-                    } finally {
-                        isInteracting = false
                     }
                 }
-            }
         )
 
         // 底轨与进度条 (垂直居中于 40dp 容器)

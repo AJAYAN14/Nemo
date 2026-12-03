@@ -61,12 +61,14 @@ fun AccountManagementScreen(
     onNavigateBack: () -> Unit,
     onLogoutSuccess: () -> Unit,
     viewModel: AuthViewModel = hiltViewModel(),
-    isEmbedded: Boolean = false
+    isEmbedded: Boolean = false,
+    onNavigateToReLogin: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
     val useDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val avatarPath = uiState.avatarPath
+    val context = LocalContext.current
 
     AccountManagementEffects(
         uiState = uiState,
@@ -105,8 +107,22 @@ fun AccountManagementScreen(
                     ProfileHeaderSection(
                         uiState = uiState,
                         avatarPath = avatarPath,
-                        onEditAvatar = { viewModel.showDialog(UserDialogType.UPDATE_AVATAR) }
+                        onEditAvatar = {
+                            if (uiState.isCloudSessionExpired) {
+                                Toast.makeText(context, R.string.user_account_err_relogin_required, Toast.LENGTH_SHORT).show()
+                            } else {
+                                viewModel.showDialog(UserDialogType.UPDATE_AVATAR)
+                            }
+                        }
                     )
+
+                    if (uiState.isCloudSessionExpired) {
+                        SessionExpiredBannerCard(
+                            useDarkTheme = useDarkTheme,
+                            onReLogin = onNavigateToReLogin,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(24.dp))
 
@@ -115,6 +131,9 @@ fun AccountManagementScreen(
                         cardBg = cardBg,
                         useDarkTheme = useDarkTheme,
                         viewModel = viewModel,
+                        onRequireReLoginToast = {
+                            Toast.makeText(context, R.string.user_account_err_relogin_required, Toast.LENGTH_SHORT).show()
+                        },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
                 }
@@ -151,7 +170,8 @@ fun AccountManagementScreen(
             uiState = uiState,
             avatarPath = avatarPath,
             useDarkTheme = useDarkTheme,
-            viewModel = viewModel
+            viewModel = viewModel,
+            onNavigateToReLogin = onNavigateToReLogin
         )
     }
 }
@@ -163,7 +183,8 @@ fun AccountManagementScreen(
 fun AccountManagementModalDialog(
     onDismiss: () -> Unit,
     onLogoutSuccess: () -> Unit,
-    viewModel: AuthViewModel = hiltViewModel()
+    viewModel: AuthViewModel = hiltViewModel(),
+    onNavigateToReLogin: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
@@ -172,6 +193,7 @@ fun AccountManagementModalDialog(
     val avatarPath = uiState.avatarPath
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val cardBg = MaterialTheme.colorScheme.surface
+    val context = LocalContext.current
 
     AccountManagementEffects(
         uiState = uiState,
@@ -247,7 +269,13 @@ fun AccountManagementModalDialog(
                         // 居中头像与编辑角标
                         Box(
                             contentAlignment = Alignment.BottomEnd,
-                            modifier = Modifier.clickable { viewModel.showDialog(UserDialogType.UPDATE_AVATAR) }
+                            modifier = Modifier.clickable {
+                                if (uiState.isCloudSessionExpired) {
+                                    Toast.makeText(context, R.string.user_account_err_relogin_required, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    viewModel.showDialog(UserDialogType.UPDATE_AVATAR)
+                                }
+                            }
                         ) {
                             Surface(
                                 shape = CircleShape,
@@ -306,11 +334,25 @@ fun AccountManagementModalDialog(
 
                         Spacer(modifier = Modifier.height(20.dp))
 
+                        if (uiState.isCloudSessionExpired) {
+                            SessionExpiredBannerCard(
+                                useDarkTheme = useDarkTheme,
+                                onReLogin = {
+                                    onDismiss()
+                                    onNavigateToReLogin()
+                                }
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                        }
+
                         AccountManagementSettingsGroups(
                             uiState = uiState,
                             cardBg = cardBg,
                             useDarkTheme = useDarkTheme,
-                            viewModel = viewModel
+                            viewModel = viewModel,
+                            onRequireReLoginToast = {
+                                Toast.makeText(context, R.string.user_account_err_relogin_required, Toast.LENGTH_SHORT).show()
+                            }
                         )
                     }
                 }
@@ -321,7 +363,11 @@ fun AccountManagementModalDialog(
             uiState = uiState,
             avatarPath = avatarPath,
             useDarkTheme = useDarkTheme,
-            viewModel = viewModel
+            viewModel = viewModel,
+            onNavigateToReLogin = {
+                onDismiss()
+                onNavigateToReLogin()
+            }
         )
     }
 }
@@ -365,6 +411,7 @@ private fun AccountManagementSettingsGroups(
     cardBg: Color,
     useDarkTheme: Boolean,
     viewModel: AuthViewModel,
+    onRequireReLoginToast: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -376,7 +423,10 @@ private fun AccountManagementSettingsGroups(
                 icon = Icons.Rounded.Badge,
                 iconTint = if (useDarkTheme) SystemColors.BlueDark else SystemColors.Blue,
                 title = stringResource(R.string.user_account_btn_change_username),
-                onClick = { viewModel.showDialog(UserDialogType.UPDATE_USERNAME) }
+                onClick = {
+                    if (uiState.isCloudSessionExpired) onRequireReLoginToast()
+                    else viewModel.showDialog(UserDialogType.UPDATE_USERNAME)
+                }
             )
             if (uiState.user?.isOnlyGoogleIdentity != true) {
                 HorizontalDivider(
@@ -388,7 +438,10 @@ private fun AccountManagementSettingsGroups(
                     icon = Icons.Rounded.Mail,
                     iconTint = if (useDarkTheme) SystemColors.GreenDark else SystemColors.Green,
                     title = stringResource(R.string.user_account_btn_change_email),
-                    onClick = { viewModel.showDialog(UserDialogType.UPDATE_EMAIL) }
+                    onClick = {
+                        if (uiState.isCloudSessionExpired) onRequireReLoginToast()
+                        else viewModel.showDialog(UserDialogType.UPDATE_EMAIL)
+                    }
                 )
             }
         }
@@ -403,7 +456,10 @@ private fun AccountManagementSettingsGroups(
                 icon = Icons.Rounded.LockReset,
                 iconTint = if (useDarkTheme) SystemColors.OrangeDark else SystemColors.Orange,
                 title = stringResource(R.string.user_account_btn_reset_password),
-                onClick = { viewModel.showDialog(UserDialogType.RESET_PASSWORD) }
+                onClick = {
+                    if (uiState.isCloudSessionExpired) onRequireReLoginToast()
+                    else viewModel.showDialog(UserDialogType.RESET_PASSWORD)
+                }
             )
         }
 
@@ -418,7 +474,10 @@ private fun AccountManagementSettingsGroups(
                 iconTint = if (useDarkTheme) SystemColors.RedDark else SystemColors.Red,
                 title = stringResource(R.string.user_account_btn_delete_account),
                 titleColor = MaterialTheme.colorScheme.error,
-                onClick = { viewModel.showDialog(UserDialogType.DELETE_ACCOUNT) }
+                onClick = {
+                    if (uiState.isCloudSessionExpired) onRequireReLoginToast()
+                    else viewModel.showDialog(UserDialogType.DELETE_ACCOUNT)
+                }
             )
         }
 
@@ -449,7 +508,8 @@ private fun AccountManagementDialogs(
     uiState: AuthUiState,
     avatarPath: String,
     useDarkTheme: Boolean,
-    viewModel: AuthViewModel
+    viewModel: AuthViewModel,
+    onNavigateToReLogin: () -> Unit = {}
 ) {
     when (uiState.activeDialog) {
         UserDialogType.RESET_PASSWORD -> {
@@ -536,6 +596,11 @@ private fun AccountManagementDialogs(
                 onConfirmLogout = {
                     viewModel.logout()
                     viewModel.dismissDialog()
+                },
+                isCloudSessionExpired = uiState.isCloudSessionExpired,
+                onReLoginInstead = {
+                    viewModel.dismissDialog()
+                    onNavigateToReLogin()
                 },
                 useDarkTheme = useDarkTheme
             )
@@ -747,6 +812,86 @@ fun PremiumSettingsItem(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f),
                 modifier = Modifier.size(14.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun SessionExpiredBannerCard(
+    useDarkTheme: Boolean,
+    onReLogin: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val warningColor = if (useDarkTheme) SystemColors.OrangeDark else SystemColors.Orange
+    val actionColor = if (useDarkTheme) SystemColors.BlueDark else SystemColors.Blue
+    val iconStyle = LocalSettingIconStyle.current
+    val isSoftTranslucent = (iconStyle == SettingIconStyle.SOFT_TRANSLUCENT)
+    val iconContainerBg = if (isSoftTranslucent) warningColor.copy(alpha = 0.15f) else warningColor
+    val iconTint = if (isSoftTranslucent) warningColor else Color.White
+
+    Card(
+        shape = RoundedRectangle(24.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+        border = BorderStroke(1.dp, warningColor.copy(alpha = if (useDarkTheme) 0.35f else 0.25f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .softCardShadow(borderRadius = 24.dp, isDark = useDarkTheme)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(iconContainerBg, RoundedRectangle(10.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CloudOff,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.user_account_session_expired_title),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.user_account_session_expired_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        lineHeight = 18.sp
+                    )
+                }
+            }
+
+            ColoredLiquidGlassButton(
+                onClick = onReLogin,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                tint = actionColor,
+                backdrop = null,
+                shape = Capsule()
+            ) {
+                Text(
+                    text = stringResource(R.string.user_account_btn_relogin),
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
         }
     }
 }

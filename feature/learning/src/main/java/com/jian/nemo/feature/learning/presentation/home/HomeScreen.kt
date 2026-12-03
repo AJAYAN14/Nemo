@@ -22,6 +22,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 import kotlin.math.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -30,6 +31,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.shape.CircleShape
+import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
@@ -103,6 +105,7 @@ fun HomeScreen(
     onNavigateToAIReading: () -> Unit,
     onNavigateToProfile: () -> Unit = {},
     onNavigateToVerbHandbook: () -> Unit = {},
+    onNavigateToReLogin: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -217,6 +220,8 @@ fun HomeScreen(
                         hasActiveSession = uiState.hasCurrentModeSession,
                         dailyCompletionRate = uiState.dailyCompletionRate,
                         readinessState = uiState.readinessState,
+                        isCloudSessionExpired = uiState.isCloudSessionExpired,
+                        onNavigateToReLogin = onNavigateToReLogin,
                         primaryModeColor = primaryModeColor,
                         reviewColor = reviewColor,
                         completionColor = completionColor,
@@ -270,6 +275,8 @@ fun HomeScreen(
                         hasActiveSession = uiState.hasCurrentModeSession,
                         dailyCompletionRate = uiState.dailyCompletionRate,
                         readinessState = uiState.readinessState,
+                        isCloudSessionExpired = uiState.isCloudSessionExpired,
+                        onNavigateToReLogin = onNavigateToReLogin,
                         primaryModeColor = primaryModeColor,
                         reviewColor = reviewColor,
                         completionColor = completionColor,
@@ -322,6 +329,8 @@ fun HomeScreen(
                         hasActiveSession = uiState.hasCurrentModeSession,
                         dailyCompletionRate = uiState.dailyCompletionRate,
                         readinessState = uiState.readinessState,
+                        isCloudSessionExpired = uiState.isCloudSessionExpired,
+                        onNavigateToReLogin = onNavigateToReLogin,
                         primaryModeColor = primaryModeColor,
                         reviewColor = reviewColor,
                         completionColor = completionColor,
@@ -389,6 +398,8 @@ private fun PhoneHomeLayout(
     hasActiveSession: Boolean = false,
     dailyCompletionRate: Int,
     readinessState: HomeReadinessState,
+    isCloudSessionExpired: Boolean,
+    onNavigateToReLogin: () -> Unit,
     primaryModeColor: Color,
     reviewColor: Color,
     completionColor: Color,
@@ -435,6 +446,16 @@ private fun PhoneHomeLayout(
             textMuted = textMuted,
             onNavigateToProfile = onNavigateToProfile
         )
+
+        AnimatedVisibility(visible = isCloudSessionExpired) {
+            HomeSessionExpiredBannerCard(
+                surfaceColor = surfaceColor,
+                textMain = textMain,
+                textSub = textSub,
+                isDark = isDark,
+                onClick = onNavigateToReLogin
+            )
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(
@@ -612,6 +633,8 @@ private fun TabletPortraitHomeLayout(
     hasActiveSession: Boolean = false,
     dailyCompletionRate: Int,
     readinessState: HomeReadinessState,
+    isCloudSessionExpired: Boolean,
+    onNavigateToReLogin: () -> Unit,
     primaryModeColor: Color,
     reviewColor: Color,
     completionColor: Color,
@@ -657,6 +680,16 @@ private fun TabletPortraitHomeLayout(
             textMuted = textMuted,
             onNavigateToProfile = onNavigateToProfile
         )
+
+        AnimatedVisibility(visible = isCloudSessionExpired) {
+            HomeSessionExpiredBannerCard(
+                surfaceColor = surfaceColor,
+                textMain = textMain,
+                textSub = textSub,
+                isDark = isDark,
+                onClick = onNavigateToReLogin
+            )
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             HomeControlCard(
@@ -808,6 +841,8 @@ private fun TabletLandscapeHomeLayout(
     hasActiveSession: Boolean = false,
     dailyCompletionRate: Int,
     readinessState: HomeReadinessState,
+    isCloudSessionExpired: Boolean,
+    onNavigateToReLogin: () -> Unit,
     primaryModeColor: Color,
     reviewColor: Color,
     completionColor: Color,
@@ -855,6 +890,16 @@ private fun TabletLandscapeHomeLayout(
             textMuted = textMuted,
             onNavigateToProfile = onNavigateToProfile
         )
+
+        AnimatedVisibility(visible = isCloudSessionExpired) {
+            HomeSessionExpiredBannerCard(
+                surfaceColor = surfaceColor,
+                textMain = textMain,
+                textSub = textSub,
+                isDark = isDark,
+                onClick = onNavigateToReLogin
+            )
+        }
 
         // 顶部通栏功能控制条（连续天数与模式切换器）
         HomeControlCard(
@@ -1825,6 +1870,74 @@ private fun BentoStartButton(
                         }
                     }
             )
+        }
+    }
+}
+
+@Composable
+private fun HomeSessionExpiredBannerCard(
+    surfaceColor: Color,
+    textMain: Color,
+    textSub: Color,
+    isDark: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val warningColor = if (isDark) SystemColors.OrangeDark else SystemColors.Orange
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .softCardShadow(borderRadius = 24.dp, isDark = isDark)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick
+            ),
+        shape = RoundedRectangle(24.dp),
+        color = surfaceColor,
+        border = BorderStroke(1.dp, warningColor.copy(alpha = if (isDark) 0.35f else 0.25f)),
+        shadowElevation = 0.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HomeSquircleIconBox(
+                icon = Icons.Rounded.CloudOff,
+                iconColor = warningColor,
+                containerSize = 36.dp,
+                iconSize = 24.dp,
+                cornerRadius = 10.dp
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.home_session_expired_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = textMain,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.home_session_expired_subtitle),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = textSub,
+                    maxLines = 2
+                )
+            }
+            Surface(
+                shape = Capsule(),
+                color = warningColor.copy(alpha = if (isDark) 0.20f else 0.14f)
+            ) {
+                Text(
+                    text = stringResource(R.string.home_session_expired_action),
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = warningColor,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
         }
     }
 }

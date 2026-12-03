@@ -9,6 +9,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -51,6 +52,12 @@ class SettingsViewModel @Inject constructor(
     private var loadVoicesJob: Job? = null
     private var previewJob: Job? = null
     private var switchIconJob: Job? = null
+    private var speechRateSaveJob: Job? = null
+    private var pitchSaveJob: Job? = null
+    @Volatile
+    private var pendingSpeechRate: Float? = null
+    @Volatile
+    private var pendingPitch: Float? = null
     private var activePreviewUtteranceId: String? = null
     private var previewSeq = 0L
 
@@ -263,6 +270,22 @@ class SettingsViewModel @Inject constructor(
             ) { theme, goals, advanced, tts ->
                 val (dailyGoal, grammarDailyGoal, defaultBonusBatchSize, resetHour, isRandom) = goals
                 _uiState.update { state ->
+                    val resolvedSpeechRate = pendingSpeechRate?.let { pending ->
+                        if (kotlin.math.abs(tts.rate - pending) < 0.001f) {
+                            pendingSpeechRate = null
+                            tts.rate
+                        } else {
+                            state.ttsSpeechRate
+                        }
+                    } ?: tts.rate
+                    val resolvedPitch = pendingPitch?.let { pending ->
+                        if (kotlin.math.abs(tts.pitch - pending) < 0.001f) {
+                            pendingPitch = null
+                            tts.pitch
+                        } else {
+                            state.ttsPitch
+                        }
+                    } ?: tts.pitch
                     state.copy(
                         darkMode = when (theme.darkMode) {
                             null -> DarkModeOption.AUTO
@@ -291,8 +314,8 @@ class SettingsViewModel @Inject constructor(
                         sessionBatchSize = advanced.sessionBatchSize,
                         maxDailyReviews = advanced.maxDailyReviews,
                         backlogNewItemStrategy = advanced.backlogNewItemStrategy,
-                        ttsSpeechRate = tts.rate,
-                        ttsPitch = tts.pitch,
+                        ttsSpeechRate = resolvedSpeechRate,
+                        ttsPitch = resolvedPitch,
                         ttsVoiceName = tts.voiceName,
                         ttsChineseVoiceName = tts.chineseVoiceName,
                         isLoading = false
@@ -789,14 +812,24 @@ class SettingsViewModel @Inject constructor(
     }
 
     private fun setTtsSpeechRate(rate: Float) {
-        viewModelScope.launch {
-            settingsRepository.setTtsSpeechRate(rate)
+        pendingSpeechRate = rate
+        _uiState.update { it.copy(ttsSpeechRate = rate) }
+        speechRateSaveJob?.cancel()
+        speechRateSaveJob = viewModelScope.launch {
+            withContext(NonCancellable) {
+                settingsRepository.setTtsSpeechRate(rate)
+            }
         }
     }
 
     private fun setTtsPitch(pitch: Float) {
-        viewModelScope.launch {
-            settingsRepository.setTtsPitch(pitch)
+        pendingPitch = pitch
+        _uiState.update { it.copy(ttsPitch = pitch) }
+        pitchSaveJob?.cancel()
+        pitchSaveJob = viewModelScope.launch {
+            withContext(NonCancellable) {
+                settingsRepository.setTtsPitch(pitch)
+            }
         }
     }
 

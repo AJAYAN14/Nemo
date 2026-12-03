@@ -612,6 +612,15 @@ interface GrammarDao {
     @Query("SELECT MIN(id) FROM grammars GROUP BY grammar, grammar_level")
     suspend fun getDuplicateKeepIds(): List<Int>
 
+    @Query("UPDATE grammars SET is_delisted = 1 WHERE id IN (:ids)")
+    suspend fun markAsDelisted(ids: List<Int>): Int
+
+    @Query("SELECT id FROM grammars WHERE is_delisted = 0")
+    suspend fun getActiveGrammarIds(): List<Int>
+
+    @Query("SELECT id FROM grammars WHERE UPPER(grammar_level) = UPPER(:level) AND is_delisted = 0")
+    suspend fun getActiveGrammarIdsByLevel(level: String): List<Int>
+
     /**
      * 将指定等级下，不在给定 ID 列表中的语法标记为已下架
      */

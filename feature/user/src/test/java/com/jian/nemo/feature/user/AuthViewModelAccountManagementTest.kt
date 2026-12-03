@@ -23,6 +23,7 @@ import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -66,6 +67,7 @@ class AuthViewModelAccountManagementTest {
         )
     )
     private val isSessionResolvedFlow = MutableStateFlow(true)
+    private val isCloudSessionExpiredFlow = MutableStateFlow(false)
     private val userAvatarPathFlow = MutableStateFlow("https://cdn.example.com/avatar.jpg")
     private val settingIconStyleFlow = MutableStateFlow(SettingIconStyle.SOFT_TRANSLUCENT)
 
@@ -83,6 +85,7 @@ class AuthViewModelAccountManagementTest {
 
         every { authRepository.getUserFlow() } returns userFlow
         every { authRepository.isSessionResolved } returns isSessionResolvedFlow
+        every { authRepository.isCloudSessionExpired } returns isCloudSessionExpiredFlow
         every { settingsRepository.userAvatarPathFlow } returns userAvatarPathFlow
         every { settingsRepository.settingIconStyleFlow } returns settingIconStyleFlow
 
@@ -157,6 +160,74 @@ class AuthViewModelAccountManagementTest {
         assertFalse(state.isLoggedIn)
         assertTrue(state.isAuthChecked)
         assertNull(state.user)
+    }
+
+    @Test
+    fun test_cloudSessionExpired_keepsLocalUserAndExposesExpiredFlag() = runTest(testDispatcher) {
+        isCloudSessionExpiredFlow.value = true
+        val viewModel = createViewModel()
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isLoggedIn)
+        assertTrue(state.isCloudSessionExpired)
+        assertNotNull(state.user)
+        assertEquals("test_user_001", state.user?.id)
+    }
+
+    @Test
+    fun test_cloudSessionExpired_reloginClearsExpiredFlagAndPreservesUser() = runTest(testDispatcher) {
+        isCloudSessionExpiredFlow.value = true
+        val loginUseCase = mockk<LoginUseCase>(relaxed = true)
+        val refreshedUser = userFlow.value!!.copy(sessionToken = "fresh_token_456")
+        coEvery { loginUseCase("nemo@example.com", "secret123") } returns Result.Success(refreshedUser)
+
+        val viewModel = AuthViewModel(
+            loginUseCase = loginUseCase,
+            registerUseCase = mockk<RegisterUseCase>(relaxed = true),
+            logoutUseCase = logoutUseCase,
+            updateUserProfileUseCase = updateUserProfileUseCase,
+            deleteAccountUseCase = deleteAccountUseCase,
+            getCurrentUserUseCase = mockk<GetCurrentUserUseCase>(relaxed = true),
+            getUserFlowUseCase = GetUserFlowUseCase(authRepository),
+            settingsRepository = settingsRepository,
+            getUserAvatarPathUseCase = GetUserAvatarPathUseCase(settingsRepository),
+            authRepository = authRepository,
+            avatarStorageRepository = avatarStorageRepository,
+            supabaseClient = mockk<SupabaseClient>(relaxed = true),
+            context = context
+        )
+        advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isCloudSessionExpired)
+
+        viewModel.login("nemo@example.com", "secret123")
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertTrue(state.isLoggedIn)
+        assertFalse(state.isCloudSessionExpired)
+        assertEquals("fresh_token_456", state.user?.sessionToken)
+    }
+
+    @Test
+    fun test_cloudSessionExpired_neverEmitsTransientLoggedInNonExpiredStateOnViewModelCreation() = runTest(testDispatcher) {
+        isCloudSessionExpiredFlow.value = true
+        val viewModel = createViewModel()
+        val observedStates = mutableListOf<AuthUiState>()
+        val collectJob = launch {
+            viewModel.uiState.collect { observedStates += it }
+        }
+
+        advanceUntilIdle()
+        collectJob.cancel()
+
+        assertTrue(observedStates.isNotEmpty())
+        assertFalse(
+            "重登页初始化期间绝不允许出现 isLoggedIn=true 且 isCloudSessionExpired=false 的瞬态撕裂",
+            observedStates.any { it.isLoggedIn && !it.isCloudSessionExpired }
+        )
+        assertTrue(viewModel.uiState.value.isLoggedIn)
+        assertTrue(viewModel.uiState.value.isCloudSessionExpired)
     }
 
     // ==========================================
@@ -569,5 +640,8 @@ class AuthViewModelAccountManagementTest {
         assertTrue(content.contains("""<string name="user_dialog_title_change_email">修改邮箱</string>"""))
         assertTrue(content.contains("""<string name="user_dialog_title_delete_account">注销账户</string>"""))
         assertTrue(content.contains("""<string name="user_dialog_title_logout_clear_data">即将清除数据</string>"""))
+        assertTrue(content.contains("""<string name="user_account_session_expired_title">云端会话已过期</string>"""))
+        assertTrue(content.contains("""<string name="user_account_btn_relogin">重新登录恢复同步</string>"""))
+        assertTrue(content.contains("""<string name="user_login_reauth_banner_title">登录状态已失效，请重新登录</string>"""))
     }
 }

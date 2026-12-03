@@ -3,6 +3,7 @@ package com.jian.nemo.core.data.sync
 import android.content.Context
 import android.util.Log
 import androidx.room.withTransaction
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -104,8 +105,22 @@ class RealtimeSyncEngine @Inject constructor(
             .build()
     }
 
+    private val pipelineLock = Any()
+
     @Volatile
     private var activeUserId: String? = null
+
+    @Volatile
+    private var syncingUserId: String? = null
+
+    @Volatile
+    private var isCurrentSyncForceReconcile: Boolean = false
+
+    @Volatile
+    private var forceFullReconcileUserId: String? = null
+
+    @Volatile
+    private var sawNotAuthenticated: Boolean = false
 
     @Volatile
     private var activeChannel: RealtimeChannel? = null
@@ -130,20 +145,38 @@ class RealtimeSyncEngine @Inject constructor(
 
     override suspend fun isInitialSyncCompletedForCurrentUser(): Boolean {
         val userId = supabase.auth.currentUserOrNull()?.id ?: return true
-        return phaseBCompletedUserId == userId || metadataStore.getInitialMigratedUserId() == userId
+        return (phaseBCompletedUserId == userId && forceFullReconcileUserId != userId) ||
+            metadataStore.getInitialMigratedUserId() == userId
     }
 
     override fun retryInitialSync() {
         val userId = supabase.auth.currentUserOrNull()?.id
         if (userId != null) {
             activeUserId = userId
-            launchSyncPipeline(userId)
+            launchSyncPipeline(userId, forceFullReconcile = forceFullReconcileUserId == userId)
         } else {
             externalScope.launch(Dispatchers.IO) {
                 if (!dictionarySyncManager.isDictionaryReady()) {
                     dictionarySyncManager.performDictionarySync(forceIncremental = true)
                 }
             }
+        }
+    }
+
+    override suspend fun onAuthenticatedSession(userId: String, forceFullReconcile: Boolean) {
+        withContext(Dispatchers.IO) {
+            val (switched, effectiveForce) = synchronized(pipelineLock) {
+                val isSwitched = activeUserId != null && activeUserId != userId
+                val recovered = sawNotAuthenticated
+                sawNotAuthenticated = false
+                activeUserId = userId
+                isSwitched to (forceFullReconcile || recovered || forceFullReconcileUserId == userId)
+            }
+            if (switched) {
+                _initialSyncStatus.value = InitialSyncStatus.Idle
+                closeChannelInternal()
+            }
+            launchSyncPipeline(userId, forceFullReconcile = effectiveForce)
         }
     }
 
@@ -155,21 +188,34 @@ class RealtimeSyncEngine @Inject constructor(
                 when (status) {
                     is SessionStatus.Authenticated -> {
                         val userId = supabase.auth.currentUserOrNull()?.id ?: return@collect
-                        val switched = activeUserId != null && activeUserId != userId
-                        activeUserId = userId
+                        val (switched, effectiveForce) = synchronized(pipelineLock) {
+                            val isSwitched = activeUserId != null && activeUserId != userId
+                            val recovered = sawNotAuthenticated
+                            sawNotAuthenticated = false
+                            activeUserId = userId
+                            isSwitched to (recovered || forceFullReconcileUserId == userId)
+                        }
                         if (switched) {
-                            phaseACompletedUserId = null
-                            phaseBCompletedUserId = null
                             _initialSyncStatus.value = InitialSyncStatus.Idle
                             closeChannelInternal()
                         }
-                        launchSyncPipeline(userId)
+                        launchSyncPipeline(
+                            userId = userId,
+                            forceFullReconcile = effectiveForce
+                        )
                     }
 
                     is SessionStatus.NotAuthenticated -> {
-                        activeUserId = null
-                        phaseACompletedUserId = null
-                        phaseBCompletedUserId = null
+                        synchronized(pipelineLock) {
+                            syncJob?.cancel()
+                            syncJob = null
+                            syncingUserId = null
+                            isCurrentSyncForceReconcile = false
+                            sawNotAuthenticated = true
+                            activeUserId = null
+                            phaseACompletedUserId = null
+                            phaseBCompletedUserId = null
+                        }
                         _initialSyncStatus.value = InitialSyncStatus.Idle
                         closeChannelInternal()
                     }
@@ -185,13 +231,18 @@ class RealtimeSyncEngine @Inject constructor(
         disconnectJob = null
         val userId = supabase.auth.currentUserOrNull()?.id ?: return
         activeUserId = userId
-        launchSyncPipeline(userId)
+        launchSyncPipeline(userId, forceFullReconcile = forceFullReconcileUserId == userId)
     }
 
     override fun onBackground() {
-        val userId = activeUserId ?: return
+        val userId = supabase.auth.currentUserOrNull()?.id ?: activeUserId ?: return
         externalScope.launch(Dispatchers.IO) {
-            runCatching { flushOutbox(userId) }
+            val allSucceeded = runCatching { flushOutbox(userId) }
+                .onFailure { if (it is CancellationException) throw it }
+                .getOrDefault(false)
+            if (!allSucceeded) {
+                scheduleRetryWorkerNow()
+            }
         }
         disconnectJob?.cancel()
         disconnectJob = externalScope.launch(Dispatchers.IO) {
@@ -206,21 +257,82 @@ class RealtimeSyncEngine @Inject constructor(
             if (!waitUntilDictionaryReady()) return@withContext
             syncMutex.withLock {
                 reconcileAllLocalAndRemote(userId, forceOverwriteShards)
-                metadataStore.setInitialMigratedUserId(userId)
                 phaseACompletedUserId = userId
                 phaseBCompletedUserId = userId
-                _initialSyncStatus.value = InitialSyncStatus.Ready
             }
-            flushOutbox(userId)
+            val flushed = flushOutbox(userId)
+            if (flushed) {
+                if (forceFullReconcileUserId == userId) {
+                    forceFullReconcileUserId = null
+                }
+                metadataStore.setInitialMigratedUserId(userId)
+                _initialSyncStatus.value = InitialSyncStatus.Ready
+            } else {
+                scheduleRetryWorkerNow()
+                if (metadataStore.getInitialMigratedUserId() != userId) {
+                    _initialSyncStatus.value = InitialSyncStatus.Failed
+                }
+            }
         }
+    }
+
+    suspend fun performScheduledRetry(): Boolean = withContext(Dispatchers.IO) {
+        runCatching { supabase.auth.awaitInitialization() }
+            .onFailure { if (it is CancellationException) throw it }
+        val userId = supabase.auth.currentUserOrNull()?.id ?: return@withContext true
+        activeUserId = userId
+
+        val needsInitialReconcile =
+            metadataStore.getInitialMigratedUserId() != userId ||
+                forceFullReconcileUserId == userId ||
+                _initialSyncStatus.value == InitialSyncStatus.Failed
+
+        if (needsInitialReconcile && phaseBCompletedUserId != userId) {
+            if (!dictionarySyncManager.isDictionaryReady()) {
+                dictionarySyncManager.performDictionarySync(forceIncremental = true)
+                if (!dictionarySyncManager.isDictionaryReady()) {
+                    _initialSyncStatus.value = InitialSyncStatus.Failed
+                    return@withContext false
+                }
+            }
+            syncMutex.withLock {
+                reconcileNonDictionaryData(userId)
+                phaseACompletedUserId = userId
+                val hasUnmatched = reconcileDictionaryDependentData(userId)
+                if (hasUnmatched) {
+                    dictionarySyncManager.performDictionarySync(forceIncremental = true)
+                    reconcileDictionaryDependentData(userId)
+                }
+                phaseBCompletedUserId = userId
+            }
+        }
+
+        val flushed = flushOutbox(userId)
+        if (flushed && phaseBCompletedUserId == userId) {
+            if (forceFullReconcileUserId == userId) {
+                forceFullReconcileUserId = null
+            }
+            metadataStore.setInitialMigratedUserId(userId)
+            _initialSyncStatus.value = InitialSyncStatus.Ready
+        } else if (!flushed && metadataStore.getInitialMigratedUserId() != userId) {
+            _initialSyncStatus.value = InitialSyncStatus.Failed
+        }
+        flushed
     }
 
     override suspend fun stopAndClearOnLogout() {
         withContext(Dispatchers.IO) {
             debouncePushJob?.cancel()
             disconnectJob?.cancel()
-            syncJob?.cancel()
+            synchronized(pipelineLock) {
+                syncJob?.cancel()
+                syncJob = null
+                syncingUserId = null
+                isCurrentSyncForceReconcile = false
+            }
             activeUserId = null
+            forceFullReconcileUserId = null
+            sawNotAuthenticated = false
             phaseACompletedUserId = null
             phaseBCompletedUserId = null
             _initialSyncStatus.value = InitialSyncStatus.Idle
@@ -238,8 +350,13 @@ class RealtimeSyncEngine @Inject constructor(
         }
     }
 
+    private suspend fun resolveBoundUserId(): String? {
+        return supabase.auth.currentUserOrNull()?.id
+            ?: runCatching { database.userDao().getCurrentUserSnapshot()?.id }.getOrNull()
+    }
+
     suspend fun enqueueWordState(entity: WordStudyStateEntity) {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+        val userId = resolveBoundUserId() ?: return
         val rawId = wordDao.getRawIdByIdSync(entity.wordId) ?: return
         val deviceId = metadataStore.getOrCreateDeviceId()
         val dto = entity.toRemoteDto(userId, rawId, deviceId)
@@ -254,9 +371,9 @@ class RealtimeSyncEngine @Inject constructor(
         triggerDebouncedPush()
     }
 
-    suspend fun enqueueWordStatesBatch(entities: List<WordStudyStateEntity>) {
+    suspend fun enqueueWordStatesBatch(entities: List<WordStudyStateEntity>, triggerPush: Boolean = true) {
         if (entities.isEmpty()) return
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+        val userId = resolveBoundUserId() ?: return
         val deviceId = metadataStore.getOrCreateDeviceId()
         val rawIdMap = wordDao.getAllWordsSync().associate { it.id to it.rawId }
         val outboxItems = entities.mapNotNull { state ->
@@ -270,15 +387,19 @@ class RealtimeSyncEngine @Inject constructor(
             )
         }
         if (outboxItems.isNotEmpty()) {
-            outboxItems.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
-                syncOutboxDao.upsertAll(chunk)
+            database.withTransaction {
+                outboxItems.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
+                    syncOutboxDao.upsertAll(chunk)
+                }
             }
-            triggerDebouncedPush()
+            if (triggerPush) {
+                triggerDebouncedPush()
+            }
         }
     }
 
     suspend fun enqueueGrammarState(entity: GrammarStudyStateEntity) {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+        val userId = resolveBoundUserId() ?: return
         val rawId = grammarDao.getRawIdByIdSync(entity.grammarId) ?: return
         val deviceId = metadataStore.getOrCreateDeviceId()
         val dto = entity.toRemoteDto(userId, rawId, deviceId)
@@ -293,9 +414,9 @@ class RealtimeSyncEngine @Inject constructor(
         triggerDebouncedPush()
     }
 
-    suspend fun enqueueGrammarStatesBatch(entities: List<GrammarStudyStateEntity>) {
+    suspend fun enqueueGrammarStatesBatch(entities: List<GrammarStudyStateEntity>, triggerPush: Boolean = true) {
         if (entities.isEmpty()) return
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+        val userId = resolveBoundUserId() ?: return
         val deviceId = metadataStore.getOrCreateDeviceId()
         val rawIdMap = grammarDao.getAllGrammarsSync().associate { it.id to it.rawId }
         val outboxItems = entities.mapNotNull { state ->
@@ -309,15 +430,19 @@ class RealtimeSyncEngine @Inject constructor(
             )
         }
         if (outboxItems.isNotEmpty()) {
-            outboxItems.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
-                syncOutboxDao.upsertAll(chunk)
+            database.withTransaction {
+                outboxItems.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
+                    syncOutboxDao.upsertAll(chunk)
+                }
             }
-            triggerDebouncedPush()
+            if (triggerPush) {
+                triggerDebouncedPush()
+            }
         }
     }
 
-    suspend fun enqueueStudyShard(shard: StudyRecordShardEntity) {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+    suspend fun enqueueStudyShard(shard: StudyRecordShardEntity, triggerPush: Boolean = true) {
+        val userId = resolveBoundUserId() ?: return
         val deviceId = metadataStore.getOrCreateDeviceId()
         val dto = shard.toRemoteDto(userId, deviceId)
         syncOutboxDao.upsert(
@@ -328,7 +453,9 @@ class RealtimeSyncEngine @Inject constructor(
                 clientTimestamp = shard.lastModifiedTime
             )
         )
-        triggerDebouncedPush()
+        if (triggerPush) {
+            triggerDebouncedPush()
+        }
     }
 
     override suspend fun enqueueResetProgress() {
@@ -339,21 +466,23 @@ class RealtimeSyncEngine @Inject constructor(
         metadataStore.setResetEpoch(nextEpoch)
 
         syncMutex.withLock {
-            studyRecordShardDao.clearAll()
-            syncOutboxDao.clearAll()
-            val metaDto = RemoteSyncMetaDto(
-                userId = userId,
-                resetEpoch = nextEpoch,
-                sourceDeviceId = deviceId
-            )
-            syncOutboxDao.upsert(
-                SyncOutboxEntity(
-                    entityKey = "meta:reset",
-                    entityType = SyncEntityTypes.SYNC_META,
-                    payloadJson = json.encodeToString(metaDto),
-                    clientTimestamp = now
+            database.withTransaction {
+                studyRecordShardDao.clearAll()
+                syncOutboxDao.clearAll()
+                val metaDto = RemoteSyncMetaDto(
+                    userId = userId,
+                    resetEpoch = nextEpoch,
+                    sourceDeviceId = deviceId
                 )
-            )
+                syncOutboxDao.upsert(
+                    SyncOutboxEntity(
+                        entityKey = "meta:reset",
+                        entityType = SyncEntityTypes.SYNC_META,
+                        payloadJson = json.encodeToString(metaDto),
+                        clientTimestamp = now
+                    )
+                )
+            }
         }
         triggerDebouncedPush()
     }
@@ -368,9 +497,10 @@ class RealtimeSyncEngine @Inject constructor(
         waitingUntil: Long,
         isAnswerShown: Boolean,
         isCleared: Boolean,
-        lastModifiedTime: Long
+        lastModifiedTime: Long,
+        triggerPush: Boolean = true
     ) {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+        val userId = resolveBoundUserId() ?: return
         val deviceId = metadataStore.getOrCreateDeviceId()
 
         val idToRawMap = if (mode == "word") {
@@ -412,11 +542,13 @@ class RealtimeSyncEngine @Inject constructor(
                 clientTimestamp = lastModifiedTime
             )
         )
-        triggerDebouncedPush()
+        if (triggerPush) {
+            triggerDebouncedPush()
+        }
     }
 
-    suspend fun enqueueLearningPreferences(snapshot: LearningPreferencesSnapshot) {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+    suspend fun enqueueLearningPreferences(snapshot: LearningPreferencesSnapshot, triggerPush: Boolean = true) {
+        val userId = resolveBoundUserId() ?: return
         val deviceId = metadataStore.getOrCreateDeviceId()
         val dto = snapshot.toRemoteDto(userId, deviceId)
         syncOutboxDao.upsert(
@@ -427,7 +559,9 @@ class RealtimeSyncEngine @Inject constructor(
                 clientTimestamp = dto.lastModifiedTime
             )
         )
-        triggerDebouncedPush()
+        if (triggerPush) {
+            triggerDebouncedPush()
+        }
     }
 
     suspend fun getLocalDeviceId(): String = metadataStore.getOrCreateDeviceId()
@@ -436,104 +570,164 @@ class RealtimeSyncEngine @Inject constructor(
 
     suspend fun flushPendingOutbox(): Boolean {
         val userId = supabase.auth.currentUserOrNull()?.id ?: return true
-        return flushOutbox(userId)
+        val flushed = flushOutbox(userId)
+        if (!flushed) {
+            scheduleRetryWorkerNow()
+        }
+        return flushed
     }
 
     private fun triggerDebouncedPush() {
+        if (supabase.auth.currentUserOrNull()?.id == null) return
         debouncePushJob?.cancel()
         debouncePushJob = externalScope.launch(Dispatchers.IO) {
             delay(PUSH_DEBOUNCE_MS)
             val userId = supabase.auth.currentUserOrNull()?.id ?: return@launch
             val allSucceeded = flushOutbox(userId)
             if (!allSucceeded) {
-                scheduleRetryWorker()
+                scheduleRetryWorkerNow()
             }
         }
     }
 
-    private fun launchSyncPipeline(userId: String) {
-        syncJob?.cancel()
-        syncJob = externalScope.launch(Dispatchers.IO) {
-            try {
-                val alreadyMigrated = metadataStore.getInitialMigratedUserId() == userId
-                if (alreadyMigrated) {
-                    phaseACompletedUserId = userId
-                    phaseBCompletedUserId = userId
-                    _initialSyncStatus.value = InitialSyncStatus.Ready
-                } else {
-                    _initialSyncStatus.value = InitialSyncStatus.Syncing
+    internal fun launchSyncPipeline(userId: String, forceFullReconcile: Boolean = false) {
+        val jobToStart: Job
+        synchronized(pipelineLock) {
+            val activeJob = syncJob
+            if (activeJob?.isActive == true && syncingUserId == userId) {
+                if (!forceFullReconcile || isCurrentSyncForceReconcile) {
+                    return
                 }
-
-                calibrateServerClockOffset()
-                if (activeUserId != userId) return@launch
-
-                // 阶段 A：不依赖词库的同步数据（重置纪元、学习偏好、每日分片），登录后立刻恢复
-                syncMutex.withLock {
-                    if (!alreadyMigrated) {
-                        reconcileNonDictionaryData(userId)
+                activeJob.cancel()
+            } else if (activeJob?.isActive == true && syncingUserId != userId) {
+                activeJob.cancel()
+            }
+            val clearPersistedMigration = forceFullReconcile
+            if (forceFullReconcile) {
+                forceFullReconcileUserId = userId
+                phaseACompletedUserId = null
+                phaseBCompletedUserId = null
+            } else if (syncingUserId != null && syncingUserId != userId) {
+                phaseACompletedUserId = null
+                phaseBCompletedUserId = null
+            }
+            syncingUserId = userId
+            isCurrentSyncForceReconcile = forceFullReconcile
+            lateinit var launched: Job
+            launched = externalScope.launch(Dispatchers.IO) {
+                try {
+                    if (clearPersistedMigration) {
+                        metadataStore.clearInitialMigratedUserId()
+                    }
+                    val shouldForceFull = forceFullReconcile || forceFullReconcileUserId == userId
+                    val alreadyMigrated = !shouldForceFull && metadataStore.getInitialMigratedUserId() == userId
+                    if (alreadyMigrated) {
+                        phaseACompletedUserId = userId
+                        phaseBCompletedUserId = userId
+                        _initialSyncStatus.value = InitialSyncStatus.Ready
                     } else {
-                        pullDeltaNonDictionaryData(userId)
+                        _initialSyncStatus.value = InitialSyncStatus.Syncing
                     }
-                    phaseACompletedUserId = userId
-                }
 
-                // 若词库尚未就绪，主动触发一次词库同步并在失败时标记失败状态
-                if (!dictionarySyncManager.isDictionaryReady()) {
-                    dictionarySyncManager.performDictionarySync(forceIncremental = true)
+                    calibrateServerClockOffset()
+                    if (activeUserId != userId) return@launch
+
+                    // 阶段 A：不依赖词库的同步数据（重置纪元、学习偏好、每日分片），登录后立刻恢复
+                    syncMutex.withLock {
+                        if (!alreadyMigrated) {
+                            reconcileNonDictionaryData(userId)
+                        } else {
+                            pullDeltaNonDictionaryData(userId)
+                        }
+                        phaseACompletedUserId = userId
+                    }
+
+                    // 若词库尚未就绪，主动触发一次词库同步并在失败时标记失败状态
                     if (!dictionarySyncManager.isDictionaryReady()) {
-                        if (dictionarySyncManager.syncStatusFlow.value == DictionarySyncStatus.Failed) {
-                            if (!alreadyMigrated) {
-                                _initialSyncStatus.value = InitialSyncStatus.Failed
+                        dictionarySyncManager.performDictionarySync(forceIncremental = true)
+                        if (!dictionarySyncManager.isDictionaryReady()) {
+                            if (dictionarySyncManager.syncStatusFlow.value == DictionarySyncStatus.Failed) {
+                                if (!alreadyMigrated) {
+                                    _initialSyncStatus.value = InitialSyncStatus.Failed
+                                }
+                                scheduleRetryWorkerNow()
+                                return@launch
                             }
-                            scheduleRetryWorker()
-                            return@launch
-                        }
-                        if (!waitUntilDictionaryReady()) {
-                            if (!alreadyMigrated) {
-                                _initialSyncStatus.value = InitialSyncStatus.Failed
+                            if (!waitUntilDictionaryReady()) {
+                                if (!alreadyMigrated) {
+                                    _initialSyncStatus.value = InitialSyncStatus.Failed
+                                }
+                                scheduleRetryWorkerNow()
+                                return@launch
                             }
-                            return@launch
                         }
                     }
-                }
-                if (activeUserId != userId) return@launch
+                    if (activeUserId != userId) return@launch
 
-                // 阶段 B：依赖词库 raw_id 映射的同步数据（单词进度、语法进度、学习会话）
-                syncMutex.withLock {
-                    if (metadataStore.getInitialMigratedUserId() != userId) {
-                        val hasUnmatched = reconcileDictionaryDependentData(userId)
-                        if (hasUnmatched) {
-                            // 尝试增量拉取一次词库后再重试一次未匹配项
-                            dictionarySyncManager.performDictionarySync(forceIncremental = true)
-                            reconcileDictionaryDependentData(userId)
+                    // 阶段 B：依赖词库 raw_id 映射的同步数据（单词进度、语法进度、学习会话）
+                    syncMutex.withLock {
+                        if (shouldForceFull || metadataStore.getInitialMigratedUserId() != userId) {
+                            val hasUnmatched = reconcileDictionaryDependentData(userId)
+                            if (hasUnmatched) {
+                                // 尝试增量拉取一次词库后再重试一次未匹配项
+                                dictionarySyncManager.performDictionarySync(forceIncremental = true)
+                                reconcileDictionaryDependentData(userId)
+                            }
+                        } else {
+                            pullDeltaDictionaryDependentData(userId)
+                        }
+                        phaseBCompletedUserId = userId
+                    }
+
+                    val allFlushed = flushOutbox(userId)
+                    if (allFlushed) {
+                        if (forceFullReconcileUserId == userId) {
+                            forceFullReconcileUserId = null
                         }
                         metadataStore.setInitialMigratedUserId(userId)
+                        _initialSyncStatus.value = InitialSyncStatus.Ready
                     } else {
-                        pullDeltaDictionaryDependentData(userId)
+                        scheduleRetryWorkerNow()
+                        if (!alreadyMigrated) {
+                            _initialSyncStatus.value = InitialSyncStatus.Failed
+                        }
                     }
-                    phaseBCompletedUserId = userId
-                    _initialSyncStatus.value = InitialSyncStatus.Ready
-                }
 
-                flushOutbox(userId)
-                ensureRealtimeSubscribed(userId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "同步管线执行失败: ${e.message}", e)
-                if (phaseBCompletedUserId != userId && metadataStore.getInitialMigratedUserId() != userId) {
-                    _initialSyncStatus.value = InitialSyncStatus.Failed
+                    ensureRealtimeSubscribed(userId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "同步管线执行失败: ${e.message}", e)
+                    if (phaseBCompletedUserId != userId && metadataStore.getInitialMigratedUserId() != userId) {
+                        _initialSyncStatus.value = InitialSyncStatus.Failed
+                    }
+                    scheduleRetryWorkerNow()
+                } finally {
+                    synchronized(pipelineLock) {
+                        if (syncJob === launched) {
+                            syncJob = null
+                            syncingUserId = null
+                            isCurrentSyncForceReconcile = false
+                        }
+                    }
                 }
-                scheduleRetryWorker()
             }
+            syncJob = launched
+            jobToStart = launched
         }
+        @Suppress("UNUSED_VARIABLE")
+        val unused = jobToStart
     }
 
     private suspend fun waitUntilDictionaryReady(): Boolean {
         if (dictionarySyncManager.isDictionaryReady()) return true
-        return runCatching {
+        return try {
             dictionarySyncManager.isDictionaryReadyFlow.first { it }
-        }.getOrDefault(false)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private suspend fun ensureRealtimeSubscribed(userId: String) {
@@ -592,9 +786,15 @@ class RealtimeSyncEngine @Inject constructor(
             channelCollectorJobs += channel.status.onEach { status ->
                 if (status == RealtimeChannel.Status.SUBSCRIBED && activeUserId == userId) {
                     externalScope.launch(Dispatchers.IO) {
-                        runCatching {
+                        val allSucceeded = runCatching {
                             syncMutex.withLock { pullDeltaInternal(userId) }
                             flushOutbox(userId)
+                        }.onFailure { e ->
+                            if (e is CancellationException) throw e
+                            Log.e(TAG, "Realtime 重连同步失败: ${e.message}", e)
+                        }.getOrDefault(false)
+                        if (!allSucceeded) {
+                            scheduleRetryWorkerNow()
                         }
                     }
                 }
@@ -759,9 +959,9 @@ class RealtimeSyncEngine @Inject constructor(
             } else {
                 localPrefs
             }
-            enqueueLearningPreferences(initialized)
+            enqueueLearningPreferences(initialized, triggerPush = false)
         } else if (remotePrefs != null && localPrefs.lastModifiedTime > remotePrefs.lastModifiedTime) {
-            enqueueLearningPreferences(localPrefs)
+            enqueueLearningPreferences(localPrefs, triggerPush = false)
         }
     }
 
@@ -794,7 +994,7 @@ class RealtimeSyncEngine @Inject constructor(
             remote == null || local.lastModifiedTime > remote.lastModifiedTime
         }
         if (localWordsToPush.isNotEmpty()) {
-            enqueueWordStatesBatch(localWordsToPush)
+            enqueueWordStatesBatch(localWordsToPush, triggerPush = false)
         }
 
         val remoteGrammarByRawId = remoteGrammars.associateBy { it.grammarRawId }
@@ -805,7 +1005,7 @@ class RealtimeSyncEngine @Inject constructor(
             remote == null || local.lastModifiedTime > remote.lastModifiedTime
         }
         if (localGrammarsToPush.isNotEmpty()) {
-            enqueueGrammarStatesBatch(localGrammarsToPush)
+            enqueueGrammarStatesBatch(localGrammarsToPush, triggerPush = false)
         }
 
         val remoteSessionByMode = remoteSessions.associateBy { it.mode }
@@ -823,7 +1023,8 @@ class RealtimeSyncEngine @Inject constructor(
                     waitingUntil = localSnap.waitingUntil,
                     isAnswerShown = localSnap.isAnswerShown,
                     isCleared = false,
-                    lastModifiedTime = localSnap.lastModifiedTime
+                    lastModifiedTime = localSnap.lastModifiedTime,
+                    triggerPush = false
                 )
             }
         }
@@ -835,7 +1036,7 @@ class RealtimeSyncEngine @Inject constructor(
         return wordResult.unmatchedCount > 0 || grammarResult.unmatchedCount > 0
     }
 
-    private suspend fun reconcileLocalStudyRecordsWithRemoteShards(
+    internal suspend fun reconcileLocalStudyRecordsWithRemoteShards(
         userId: String,
         remoteShards: List<RemoteStudyRecordShardDto>,
         forceOverwriteShards: Boolean = false
@@ -847,16 +1048,68 @@ class RealtimeSyncEngine @Inject constructor(
         val now = DateTimeUtils.getCurrentCompensatedMillis()
 
         val localRecords = studyRecordDao.getAllStudyRecordsSync()
-        if (localRecords.isEmpty()) return
+        val allLocalShards = studyRecordShardDao.getAllSync()
+        if (localRecords.isEmpty() && allLocalShards.isEmpty()) return
 
+        val localShardsByDate = allLocalShards.groupBy { it.date }
         val remoteByDate = remoteShards.filter { it.resetEpoch >= resetEpoch && !it.isDeleted }.groupBy { it.date }
+        val remoteShardByKey = remoteShards.associateBy { it.date to it.deviceId }
         val shardsToPersist = mutableListOf<StudyRecordShardEntity>()
+        val shardsToEnqueue = mutableListOf<StudyRecordShardEntity>()
 
         for (record in localRecords) {
-            val existingLocalShards = studyRecordShardDao.getShardsForDate(record.date)
-            if (!forceOverwriteShards && existingLocalShards.isNotEmpty()) continue
-
+            val existingLocalShards = localShardsByDate[record.date].orEmpty()
             val shardsForDate = remoteByDate[record.date].orEmpty()
+
+            if (!forceOverwriteShards && existingLocalShards.isNotEmpty()) {
+                for (localShard in existingLocalShards) {
+                    if (localShard.resetEpoch < resetEpoch) continue
+                    val remoteMatch = remoteShardByKey[localShard.date to localShard.deviceId]
+                    if (shouldPushExistingShard(localShard, remoteMatch)) {
+                        shardsToEnqueue += localShard
+                    }
+                }
+
+                val activeExisting = existingLocalShards.filter { it.resetEpoch >= resetEpoch && !it.isDeleted }
+                val sumLW = activeExisting.sumOf { it.learnedWords }
+                val sumLG = activeExisting.sumOf { it.learnedGrammars }
+                val sumRW = activeExisting.sumOf { it.reviewedWords }
+                val sumRG = activeExisting.sumOf { it.reviewedGrammars }
+                val sumSW = activeExisting.sumOf { it.skippedWords }
+                val sumSG = activeExisting.sumOf { it.skippedGrammars }
+                val sumT = activeExisting.sumOf { it.testCount }
+                if (record.learnedWords > sumLW || record.learnedGrammars > sumLG ||
+                    record.reviewedWords > sumRW || record.reviewedGrammars > sumRG ||
+                    record.skippedWords > sumSW || record.skippedGrammars > sumSG ||
+                    record.testCount > sumT
+                ) {
+                    val targetDeviceId = if (record.date < today) SyncEntityTypes.LEGACY_SHARD_DEVICE_ID else localDeviceId
+                    val baseShard = existingLocalShards.firstOrNull { it.deviceId == targetDeviceId }
+                        ?: StudyRecordShardEntity(
+                            date = record.date,
+                            deviceId = targetDeviceId,
+                            resetEpoch = resetEpoch,
+                            lastModifiedTime = maxOf(record.timestamp, now)
+                        )
+                    val patched = baseShard.copy(
+                        learnedWords = baseShard.learnedWords + (record.learnedWords - sumLW).coerceAtLeast(0),
+                        learnedGrammars = baseShard.learnedGrammars + (record.learnedGrammars - sumLG).coerceAtLeast(0),
+                        reviewedWords = baseShard.reviewedWords + (record.reviewedWords - sumRW).coerceAtLeast(0),
+                        reviewedGrammars = baseShard.reviewedGrammars + (record.reviewedGrammars - sumRG).coerceAtLeast(0),
+                        skippedWords = baseShard.skippedWords + (record.skippedWords - sumSW).coerceAtLeast(0),
+                        skippedGrammars = baseShard.skippedGrammars + (record.skippedGrammars - sumSG).coerceAtLeast(0),
+                        testCount = baseShard.testCount + (record.testCount - sumT).coerceAtLeast(0),
+                        resetEpoch = resetEpoch,
+                        isDeleted = record.isDeleted,
+                        deletedTime = record.deletedTime,
+                        lastModifiedTime = maxOf(baseShard.lastModifiedTime, record.timestamp, now)
+                    )
+                    shardsToPersist += patched
+                    shardsToEnqueue += patched
+                }
+                continue
+            }
+
             if (record.date < today) {
                 val mergedLegacy = SyncMergeRules.mergeLegacyStudyRecord(
                     localRecord = record,
@@ -865,6 +1118,7 @@ class RealtimeSyncEngine @Inject constructor(
                     timestamp = now
                 )
                 shardsToPersist += mergedLegacy
+                shardsToEnqueue += mergedLegacy
             } else {
                 val otherDevicesSumLearnedW = shardsForDate.filter { it.deviceId != localDeviceId }.sumOf { it.learnedWords }
                 val otherDevicesSumLearnedG = shardsForDate.filter { it.deviceId != localDeviceId }.sumOf { it.learnedGrammars }
@@ -891,17 +1145,67 @@ class RealtimeSyncEngine @Inject constructor(
                     lastModifiedTime = maxOf(record.timestamp, now)
                 )
                 shardsToPersist += shard
+                shardsToEnqueue += shard
             }
         }
 
-        if (shardsToPersist.isNotEmpty()) {
-            database.withTransaction {
-                studyRecordShardDao.upsertAll(shardsToPersist)
-                recomputeAggregatedStudyRecords(shardsToPersist.map { it.date }.distinct(), resetEpoch)
+        val processedDates = localRecords.mapTo(HashSet()) { it.date }
+        for (localShard in allLocalShards) {
+            if (localShard.date in processedDates) continue
+            if (localShard.resetEpoch < resetEpoch) continue
+            val remoteMatch = remoteShardByKey[localShard.date to localShard.deviceId]
+            if (shouldPushExistingShard(localShard, remoteMatch)) {
+                shardsToEnqueue += localShard
             }
-            shardsToPersist.forEach { enqueueStudyShard(it) }
-            metadataStore.refreshDerivedStreakStats()
         }
+
+        val dedupedPersist = shardsToPersist.associateBy { it.date to it.deviceId }.values.toList()
+        val dedupedEnqueue = shardsToEnqueue.associateBy { it.date to it.deviceId }.values.toList()
+        val outboxItems = dedupedEnqueue.map { shard ->
+            val dto = shard.toRemoteDto(userId, localDeviceId)
+            SyncOutboxEntity(
+                entityKey = "shard:${shard.date}:${shard.deviceId}",
+                entityType = SyncEntityTypes.STUDY_SHARD,
+                payloadJson = json.encodeToString(dto),
+                clientTimestamp = shard.lastModifiedTime
+            )
+        }
+
+        if (dedupedPersist.isNotEmpty() || outboxItems.isNotEmpty()) {
+            database.withTransaction {
+                if (dedupedPersist.isNotEmpty()) {
+                    studyRecordShardDao.upsertAll(dedupedPersist)
+                    recomputeAggregatedStudyRecords(dedupedPersist.map { it.date }.distinct(), resetEpoch)
+                }
+                if (outboxItems.isNotEmpty()) {
+                    outboxItems.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
+                        syncOutboxDao.upsertAll(chunk)
+                    }
+                }
+            }
+            if (dedupedPersist.isNotEmpty()) {
+                metadataStore.refreshDerivedStreakStats()
+            }
+        }
+    }
+
+    private fun shouldPushExistingShard(
+        local: StudyRecordShardEntity,
+        remote: RemoteStudyRecordShardDto?
+    ): Boolean {
+        if (remote == null) return true
+        if (local.resetEpoch > remote.resetEpoch) return true
+        if (local.resetEpoch < remote.resetEpoch) return false
+        if (local.lastModifiedTime > remote.lastModifiedTime) return true
+        if (local.lastModifiedTime < remote.lastModifiedTime) return false
+        return local.learnedWords > remote.learnedWords ||
+            local.learnedGrammars > remote.learnedGrammars ||
+            local.reviewedWords > remote.reviewedWords ||
+            local.reviewedGrammars > remote.reviewedGrammars ||
+            local.skippedWords > remote.skippedWords ||
+            local.skippedGrammars > remote.skippedGrammars ||
+            local.testCount > remote.testCount ||
+            local.isDeleted != remote.isDeleted
     }
 
     private suspend fun pullDeltaInternal(userId: String) {
@@ -923,7 +1227,7 @@ class RealtimeSyncEngine @Inject constructor(
         val shardCursor = metadataStore.getShardCursor()
         val remoteShards = fetchStudyShardsSince(userId, shardCursor)
         applyRemoteStudyShards(remoteShards)
-        remoteShards.lastOrNull()?.updatedAt?.let { advanceShardCursor(it) }
+        remoteShards.maxOfOrNull { it.updatedAt ?: "" }?.takeIf { it.isNotBlank() }?.let { advanceShardCursor(it) }
 
         val localPrefs = metadataStore.readLocalLearningPreferences()
         if (SyncMergeRules.shouldInitializeRemoteLearningPreferences(remotePrefs)) {
@@ -934,9 +1238,9 @@ class RealtimeSyncEngine @Inject constructor(
             } else {
                 localPrefs
             }
-            enqueueLearningPreferences(initialized)
+            enqueueLearningPreferences(initialized, triggerPush = false)
         } else if (remotePrefs != null && localPrefs.lastModifiedTime > remotePrefs.lastModifiedTime) {
-            enqueueLearningPreferences(localPrefs)
+            enqueueLearningPreferences(localPrefs, triggerPush = false)
         }
     }
 
@@ -954,12 +1258,12 @@ class RealtimeSyncEngine @Inject constructor(
         val sessionEvents = applyRemoteLearningSessions(remoteSessions)
 
         if (wordResult.unmatchedCount == 0) {
-            remoteWords.lastOrNull()?.updatedAt?.let { advanceWordCursor(it) }
+            remoteWords.maxOfOrNull { it.updatedAt ?: "" }?.takeIf { it.isNotBlank() }?.let { advanceWordCursor(it) }
         }
         if (grammarResult.unmatchedCount == 0) {
-            remoteGrammars.lastOrNull()?.updatedAt?.let { advanceGrammarCursor(it) }
+            remoteGrammars.maxOfOrNull { it.updatedAt ?: "" }?.takeIf { it.isNotBlank() }?.let { advanceGrammarCursor(it) }
         }
-        remoteSessions.lastOrNull()?.updatedAt?.let { advanceSessionCursor(it) }
+        remoteSessions.maxOfOrNull { it.updatedAt ?: "" }?.takeIf { it.isNotBlank() }?.let { advanceSessionCursor(it) }
 
         wordResult.events.forEach { syncEventBus.emit(it) }
         grammarResult.events.forEach { syncEventBus.emit(it) }
@@ -1055,17 +1359,17 @@ class RealtimeSyncEngine @Inject constructor(
         return events
     }
 
-    private data class ApplyWordResult(
+    internal data class ApplyWordResult(
         val events: List<RemoteStudyStateChange.WordStateChanged>,
         val unmatchedCount: Int
     )
 
-    private data class ApplyGrammarResult(
+    internal data class ApplyGrammarResult(
         val events: List<RemoteStudyStateChange.GrammarStateChanged>,
         val unmatchedCount: Int
     )
 
-    private suspend fun applyRemoteWordStates(dtos: List<RemoteWordStudyStateDto>): ApplyWordResult {
+    internal suspend fun applyRemoteWordStates(dtos: List<RemoteWordStudyStateDto>): ApplyWordResult {
         if (dtos.isEmpty()) return ApplyWordResult(emptyList(), 0)
         val resetHour = metadataStore.getLearningDayResetHour()
         val today = DateTimeUtils.getLearningDay(resetHour)
@@ -1074,23 +1378,41 @@ class RealtimeSyncEngine @Inject constructor(
         val wordEntityMap = mutableMapOf<Int, com.jian.nemo.core.data.local.entity.WordEntity>()
         var unmatchedCount = 0
 
-        for (dto in dtos) {
-            val wordEntity = wordDao.getWordByRawId(dto.wordRawId)
+        val wordsByRawId = wordDao.getAllWordsSync().associateBy { it.rawId }
+        val matchedPairs = dtos.mapNotNull { dto ->
+            val wordEntity = wordsByRawId[dto.wordRawId]
             if (wordEntity == null) {
                 unmatchedCount++
-                continue
+                null
+            } else {
+                dto to wordEntity
             }
-            val local = wordStudyStateDao.getByWordId(wordEntity.id)
+        }
+        val matchedWordIds = matchedPairs.map { it.second.id }.distinct()
+        val localStatesById = if (matchedWordIds.isEmpty()) {
+            emptyMap()
+        } else if (matchedWordIds.size > SQLITE_IN_CHUNK) {
+            wordStudyStateDao.getAllSync().associateBy { it.wordId }
+        } else {
+            wordStudyStateDao.getStatesByIds(matchedWordIds).associateBy { it.wordId }
+        }
+
+        val pendingStateById = HashMap<Int, WordStudyStateEntity>()
+        for ((dto, wordEntity) in matchedPairs) {
+            val local = pendingStateById[wordEntity.id] ?: localStatesById[wordEntity.id]
             if (SyncMergeRules.shouldAcceptRemoteWord(local, dto)) {
                 val mapped = dto.toLocalEntity(wordEntity.id)
-                toInsert += mapped
+                pendingStateById[wordEntity.id] = mapped
                 wordEntityMap[wordEntity.id] = wordEntity
             }
         }
+        toInsert += pendingStateById.values
 
         if (toInsert.isNotEmpty()) {
-            toInsert.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
-                wordStudyStateDao.insertAll(chunk)
+            database.withTransaction {
+                toInsert.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
+                    wordStudyStateDao.insertAll(chunk)
+                }
             }
             for (state in toInsert) {
                 val wordEntity = wordEntityMap[state.wordId] ?: continue
@@ -1105,7 +1427,7 @@ class RealtimeSyncEngine @Inject constructor(
         return ApplyWordResult(events, unmatchedCount)
     }
 
-    private suspend fun applyRemoteGrammarStates(dtos: List<RemoteGrammarStudyStateDto>): ApplyGrammarResult {
+    internal suspend fun applyRemoteGrammarStates(dtos: List<RemoteGrammarStudyStateDto>): ApplyGrammarResult {
         if (dtos.isEmpty()) return ApplyGrammarResult(emptyList(), 0)
         val resetHour = metadataStore.getLearningDayResetHour()
         val today = DateTimeUtils.getLearningDay(resetHour)
@@ -1113,24 +1435,48 @@ class RealtimeSyncEngine @Inject constructor(
         val toInsert = mutableListOf<GrammarStudyStateEntity>()
         var unmatchedCount = 0
 
-        for (dto in dtos) {
-            val grammarEntity = grammarDao.getGrammarByRawId(dto.grammarRawId)
+        val grammarsByRawId = grammarDao.getAllGrammarsSync().associateBy { it.rawId }
+        val matchedPairs = dtos.mapNotNull { dto ->
+            val grammarEntity = grammarsByRawId[dto.grammarRawId]
             if (grammarEntity == null) {
                 unmatchedCount++
-                continue
-            }
-            val local = grammarStudyStateDao.getByGrammarId(grammarEntity.id)
-            if (SyncMergeRules.shouldAcceptRemoteGrammar(local, dto)) {
-                toInsert += dto.toLocalEntity(grammarEntity.id)
+                null
+            } else {
+                dto to grammarEntity
             }
         }
+        val matchedGrammarIds = matchedPairs.map { it.second.id }.distinct()
+        val localStatesById = if (matchedGrammarIds.isEmpty()) {
+            emptyMap()
+        } else if (matchedGrammarIds.size > SQLITE_IN_CHUNK) {
+            grammarStudyStateDao.getAllSync().associateBy { it.grammarId }
+        } else {
+            grammarStudyStateDao.getStatesByIds(matchedGrammarIds).associateBy { it.grammarId }
+        }
+
+        val pendingStateById = HashMap<Int, GrammarStudyStateEntity>()
+        for ((dto, grammarEntity) in matchedPairs) {
+            val local = pendingStateById[grammarEntity.id] ?: localStatesById[grammarEntity.id]
+            if (SyncMergeRules.shouldAcceptRemoteGrammar(local, dto)) {
+                pendingStateById[grammarEntity.id] = dto.toLocalEntity(grammarEntity.id)
+            }
+        }
+        toInsert += pendingStateById.values
 
         if (toInsert.isNotEmpty()) {
-            toInsert.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
-                grammarStudyStateDao.insertAll(chunk)
+            database.withTransaction {
+                toInsert.chunked(OUTBOX_WRITE_CHUNK).forEach { chunk ->
+                    grammarStudyStateDao.insertAll(chunk)
+                }
             }
+            val fullGrammarsById = toInsert.map { it.grammarId }
+                .distinct()
+                .chunked(SQLITE_IN_CHUNK)
+                .flatMap { chunk -> grammarDao.getGrammarsByIdsWithUsages(chunk) }
+                .associateBy { it.grammar.id }
+
             for (state in toInsert) {
-                val fullGrammar = grammarDao.getGrammarWithUsagesSync(state.grammarId)?.toDomainModel() ?: continue
+                val fullGrammar = fullGrammarsById[state.grammarId]?.toDomainModel() ?: continue
                 events += RemoteStudyStateChange.GrammarStateChanged(
                     grammarId = state.grammarId,
                     isCompletedOrUnavailable = SyncMergeRules.isGrammarCompletedOrUnavailable(state, today),
@@ -1141,17 +1487,24 @@ class RealtimeSyncEngine @Inject constructor(
         return ApplyGrammarResult(events, unmatchedCount)
     }
 
-    private suspend fun applyRemoteStudyShards(dtos: List<RemoteStudyRecordShardDto>) {
+    internal suspend fun applyRemoteStudyShards(dtos: List<RemoteStudyRecordShardDto>) {
         if (dtos.isEmpty()) return
         val resetEpoch = metadataStore.getResetEpoch()
-        val toInsert = mutableListOf<StudyRecordShardEntity>()
+        val localShardsMap = if (dtos.size > 20) {
+            studyRecordShardDao.getAllSync().associateBy { it.date to it.deviceId }
+        } else {
+            null
+        }
+        val pendingByKey = LinkedHashMap<Pair<Long, String>, StudyRecordShardEntity>()
         for (dto in dtos) {
             if (dto.resetEpoch < resetEpoch) continue
-            val local = studyRecordShardDao.getByKey(dto.date, dto.deviceId)
+            val key = dto.date to dto.deviceId
+            val local = pendingByKey[key] ?: localShardsMap?.get(key) ?: studyRecordShardDao.getByKey(dto.date, dto.deviceId)
             if (SyncMergeRules.shouldAcceptRemoteShard(local, dto)) {
-                toInsert += dto.toLocalEntity()
+                pendingByKey[key] = dto.toLocalEntity()
             }
         }
+        val toInsert = pendingByKey.values.toList()
         if (toInsert.isEmpty()) return
 
         database.withTransaction {
@@ -1186,102 +1539,109 @@ class RealtimeSyncEngine @Inject constructor(
         }
     }
 
-    private suspend fun flushOutbox(userId: String): Boolean = pushMutex.withLock {
+    internal suspend fun flushOutbox(userId: String): Boolean = pushMutex.withLock {
         val now = System.currentTimeMillis()
         var hasFailure = false
         val migratedUser = metadataStore.getInitialMigratedUserId()
         val isPhaseAReady = phaseACompletedUserId == userId || migratedUser == userId
         val isPhaseBReady = phaseBCompletedUserId == userId || migratedUser == userId
 
-        while (true) {
-            val batch = syncOutboxDao.getReadyItems(nowMillis = now, limit = OUTBOX_PUSH_BATCH)
-            if (batch.isEmpty()) break
-
-            val wordItems = if (isPhaseBReady) batch.filter { it.entityType == SyncEntityTypes.WORD_STATE } else emptyList()
-            val grammarItems = if (isPhaseBReady) batch.filter { it.entityType == SyncEntityTypes.GRAMMAR_STATE } else emptyList()
-            val shardItems = batch.filter { it.entityType == SyncEntityTypes.STUDY_SHARD }
-            val sessionItems = if (isPhaseBReady) batch.filter { it.entityType == SyncEntityTypes.LEARNING_SESSION } else emptyList()
-            val prefsItems = if (isPhaseAReady) batch.filter { it.entityType == SyncEntityTypes.LEARNING_PREFERENCES } else emptyList()
-            val metaItems = batch.filter { it.entityType == SyncEntityTypes.SYNC_META }
-            val hasDeferredItems = (batch.size > wordItems.size + grammarItems.size + shardItems.size + sessionItems.size + prefsItems.size + metaItems.size)
-
-            if (metaItems.isNotEmpty()) {
-                val ok = pushBatch(metaItems) { items ->
-                    supabase.postgrest[TABLE_WORD_STATES].delete {
-                        filter { eq("user_id", userId) }
-                    }
-                    supabase.postgrest[TABLE_GRAMMAR_STATES].delete {
-                        filter { eq("user_id", userId) }
-                    }
-                    supabase.postgrest[TABLE_STUDY_SHARDS].delete {
-                        filter { eq("user_id", userId) }
-                    }
-                    supabase.postgrest[TABLE_LEARNING_SESSIONS].delete {
-                        filter { eq("user_id", userId) }
-                    }
-                    val dtos = items.map { json.decodeFromString<RemoteSyncMetaDto>(it.payloadJson).copy(userId = userId) }
-                    supabase.postgrest[TABLE_SYNC_META].upsert(dtos) {
-                        onConflict = "user_id"
-                    }
+        if (!flushEntityType(SyncEntityTypes.SYNC_META, now) { items ->
+                supabase.postgrest[TABLE_WORD_STATES].delete {
+                    filter { eq("user_id", userId) }
                 }
-                if (!ok) hasFailure = true
-            }
-
-            if (wordItems.isNotEmpty()) {
-                val ok = pushBatch(wordItems) { items ->
-                    val dtos = items.map { json.decodeFromString<RemoteWordStudyStateDto>(it.payloadJson).copy(userId = userId) }
-                    supabase.postgrest[TABLE_WORD_STATES].upsert(dtos) {
-                        onConflict = "user_id,word_raw_id"
-                    }
+                supabase.postgrest[TABLE_GRAMMAR_STATES].delete {
+                    filter { eq("user_id", userId) }
                 }
-                if (!ok) hasFailure = true
-            }
-
-            if (grammarItems.isNotEmpty()) {
-                val ok = pushBatch(grammarItems) { items ->
-                    val dtos = items.map { json.decodeFromString<RemoteGrammarStudyStateDto>(it.payloadJson).copy(userId = userId) }
-                    supabase.postgrest[TABLE_GRAMMAR_STATES].upsert(dtos) {
-                        onConflict = "user_id,grammar_raw_id"
-                    }
+                supabase.postgrest[TABLE_STUDY_SHARDS].delete {
+                    filter { eq("user_id", userId) }
                 }
-                if (!ok) hasFailure = true
-            }
-
-            if (shardItems.isNotEmpty()) {
-                val ok = pushBatch(shardItems) { items ->
-                    val dtos = items.map { json.decodeFromString<RemoteStudyRecordShardDto>(it.payloadJson).copy(userId = userId) }
-                    supabase.postgrest[TABLE_STUDY_SHARDS].upsert(dtos) {
-                        onConflict = "user_id,date,device_id"
-                    }
+                supabase.postgrest[TABLE_LEARNING_SESSIONS].delete {
+                    filter { eq("user_id", userId) }
                 }
-                if (!ok) hasFailure = true
-            }
-
-            if (sessionItems.isNotEmpty()) {
-                val ok = pushBatch(sessionItems) { items ->
-                    val dtos = items.map { json.decodeFromString<RemoteLearningSessionDto>(it.payloadJson).copy(userId = userId) }
-                    supabase.postgrest[TABLE_LEARNING_SESSIONS].upsert(dtos) {
-                        onConflict = "user_id,mode"
-                    }
+                val dtos = items.map { json.decodeFromString<RemoteSyncMetaDto>(it.payloadJson).copy(userId = userId) }
+                supabase.postgrest[TABLE_SYNC_META].upsert(dtos) {
+                    onConflict = "user_id"
                 }
-                if (!ok) hasFailure = true
             }
+        ) {
+            hasFailure = true
+        }
 
-            if (prefsItems.isNotEmpty()) {
-                val ok = pushBatch(prefsItems) { items ->
-                    val latest = items.maxByOrNull { it.clientTimestamp } ?: return@pushBatch
+        if (isPhaseAReady) {
+            if (!flushEntityType(SyncEntityTypes.LEARNING_PREFERENCES, now) { items ->
+                    val latest = items.maxByOrNull { it.clientTimestamp } ?: return@flushEntityType
                     val dto = json.decodeFromString<RemoteLearningPreferencesDto>(latest.payloadJson).copy(userId = userId)
                     supabase.postgrest[TABLE_LEARNING_PREFERENCES].upsert(dto) {
                         onConflict = "user_id"
                     }
                 }
-                if (!ok) hasFailure = true
+            ) {
+                hasFailure = true
+            }
+        }
+
+        if (!flushEntityType(SyncEntityTypes.STUDY_SHARD, now) { items ->
+                val dtos = items.map { json.decodeFromString<RemoteStudyRecordShardDto>(it.payloadJson).copy(userId = userId) }
+                supabase.postgrest[TABLE_STUDY_SHARDS].upsert(dtos) {
+                    onConflict = "user_id,date,device_id"
+                }
+            }
+        ) {
+            hasFailure = true
+        }
+
+        if (isPhaseBReady) {
+            if (!flushEntityType(SyncEntityTypes.LEARNING_SESSION, now) { items ->
+                    val dtos = items.map { json.decodeFromString<RemoteLearningSessionDto>(it.payloadJson).copy(userId = userId) }
+                    supabase.postgrest[TABLE_LEARNING_SESSIONS].upsert(dtos) {
+                        onConflict = "user_id,mode"
+                    }
+                }
+            ) {
+                hasFailure = true
             }
 
-            if (hasFailure || hasDeferredItems || batch.size < OUTBOX_PUSH_BATCH) break
+            if (!flushEntityType(SyncEntityTypes.GRAMMAR_STATE, now) { items ->
+                    val dtos = items.map { json.decodeFromString<RemoteGrammarStudyStateDto>(it.payloadJson).copy(userId = userId) }
+                    supabase.postgrest[TABLE_GRAMMAR_STATES].upsert(dtos) {
+                        onConflict = "user_id,grammar_raw_id"
+                    }
+                }
+            ) {
+                hasFailure = true
+            }
+
+            if (!flushEntityType(SyncEntityTypes.WORD_STATE, now) { items ->
+                    val dtos = items.map { json.decodeFromString<RemoteWordStudyStateDto>(it.payloadJson).copy(userId = userId) }
+                    supabase.postgrest[TABLE_WORD_STATES].upsert(dtos) {
+                        onConflict = "user_id,word_raw_id"
+                    }
+                }
+            ) {
+                hasFailure = true
+            }
         }
 
         return !hasFailure && syncOutboxDao.getCount() == 0
+    }
+
+    private suspend fun flushEntityType(
+        entityType: String,
+        now: Long,
+        uploader: suspend (List<SyncOutboxEntity>) -> Unit
+    ): Boolean {
+        while (true) {
+            val batch = syncOutboxDao.getReadyItemsByType(
+                entityType = entityType,
+                nowMillis = now,
+                limit = OUTBOX_PUSH_BATCH
+            )
+            if (batch.isEmpty()) return true
+            val ok = pushBatch(batch, uploader)
+            if (!ok) return false
+            if (batch.size < OUTBOX_PUSH_BATCH) return true
+        }
     }
 
     private suspend fun pushBatch(
@@ -1300,7 +1660,7 @@ class RealtimeSyncEngine @Inject constructor(
             Log.e(TAG, "批量推送失败: ${e.message}", e)
             val now = System.currentTimeMillis()
             items.forEach { item ->
-                val backoffMs = min(60_000L, 1_000L * (1L shl item.retryCount.coerceAtMost(6)))
+                val backoffMs = computeRetryBackoffMs(item.retryCount)
                 syncOutboxDao.markRetryIfNotUpdated(
                     entityKey = item.entityKey,
                     pushedTimestamp = item.clientTimestamp,
@@ -1311,28 +1671,24 @@ class RealtimeSyncEngine @Inject constructor(
         }
     }
 
-    private suspend fun fetchRemoteSyncMeta(userId: String): RemoteSyncMetaDto? {
-        return runCatching {
-            supabase.postgrest[TABLE_SYNC_META]
-                .select {
-                    filter { eq("user_id", userId) }
-                    limit(1)
-                }
-                .decodeList<RemoteSyncMetaDto>()
-                .firstOrNull()
-        }.getOrNull()
+    internal suspend fun fetchRemoteSyncMeta(userId: String): RemoteSyncMetaDto? {
+        return supabase.postgrest[TABLE_SYNC_META]
+            .select {
+                filter { eq("user_id", userId) }
+                limit(1)
+            }
+            .decodeList<RemoteSyncMetaDto>()
+            .firstOrNull()
     }
 
-    private suspend fun fetchRemoteLearningPreferences(userId: String): RemoteLearningPreferencesDto? {
-        return runCatching {
-            supabase.postgrest[TABLE_LEARNING_PREFERENCES]
-                .select {
-                    filter { eq("user_id", userId) }
-                    limit(1)
-                }
-                .decodeList<RemoteLearningPreferencesDto>()
-                .firstOrNull()
-        }.getOrNull()
+    internal suspend fun fetchRemoteLearningPreferences(userId: String): RemoteLearningPreferencesDto? {
+        return supabase.postgrest[TABLE_LEARNING_PREFERENCES]
+            .select {
+                filter { eq("user_id", userId) }
+                limit(1)
+            }
+            .decodeList<RemoteLearningPreferencesDto>()
+            .firstOrNull()
     }
 
     private suspend fun fetchAllRemoteWordStates(userId: String): List<RemoteWordStudyStateDto> {
@@ -1341,6 +1697,7 @@ class RealtimeSyncEngine @Inject constructor(
                 .select {
                     filter { eq("user_id", userId) }
                     order("updated_at", Order.ASCENDING)
+                    order("word_raw_id", Order.ASCENDING)
                     range(from, to)
                 }
                 .decodeList()
@@ -1353,6 +1710,7 @@ class RealtimeSyncEngine @Inject constructor(
                 .select {
                     filter { eq("user_id", userId) }
                     order("updated_at", Order.ASCENDING)
+                    order("grammar_raw_id", Order.ASCENDING)
                     range(from, to)
                 }
                 .decodeList()
@@ -1365,6 +1723,8 @@ class RealtimeSyncEngine @Inject constructor(
                 .select {
                     filter { eq("user_id", userId) }
                     order("updated_at", Order.ASCENDING)
+                    order("date", Order.ASCENDING)
+                    order("device_id", Order.ASCENDING)
                     range(from, to)
                 }
                 .decodeList()
@@ -1381,6 +1741,7 @@ class RealtimeSyncEngine @Inject constructor(
                         gt("updated_at", cursor)
                     }
                     order("updated_at", Order.ASCENDING)
+                    order("word_raw_id", Order.ASCENDING)
                     range(from, to)
                 }
                 .decodeList()
@@ -1397,6 +1758,7 @@ class RealtimeSyncEngine @Inject constructor(
                         gt("updated_at", cursor)
                     }
                     order("updated_at", Order.ASCENDING)
+                    order("grammar_raw_id", Order.ASCENDING)
                     range(from, to)
                 }
                 .decodeList()
@@ -1413,6 +1775,8 @@ class RealtimeSyncEngine @Inject constructor(
                         gt("updated_at", cursor)
                     }
                     order("updated_at", Order.ASCENDING)
+                    order("date", Order.ASCENDING)
+                    order("device_id", Order.ASCENDING)
                     range(from, to)
                 }
                 .decodeList()
@@ -1425,6 +1789,7 @@ class RealtimeSyncEngine @Inject constructor(
                 .select {
                     filter { eq("user_id", userId) }
                     order("updated_at", Order.ASCENDING)
+                    order("mode", Order.ASCENDING)
                     range(from, to)
                 }
                 .decodeList()
@@ -1441,6 +1806,7 @@ class RealtimeSyncEngine @Inject constructor(
                         gt("updated_at", cursor)
                     }
                     order("updated_at", Order.ASCENDING)
+                    order("mode", Order.ASCENDING)
                     range(from, to)
                 }
                 .decodeList()
@@ -1488,7 +1854,7 @@ class RealtimeSyncEngine @Inject constructor(
     }
 
     private fun calibrateServerClockOffset() {
-        runCatching {
+        try {
             val url = supabase.supabaseUrl.trimEnd('/') + "/rest/v1/"
             val req = Request.Builder()
                 .url(url)
@@ -1505,17 +1871,26 @@ class RealtimeSyncEngine @Inject constructor(
                 val localMidpoint = (before + after) / 2L
                 DateTimeUtils.setServerTimeOffset(serverMillis - localMidpoint)
             }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "校准服务端时钟偏移失败: ${e.message}")
         }
     }
 
-    private fun scheduleRetryWorker() {
+    internal suspend fun scheduleRetryWorkerNow() {
+        val minNextRetryAt = runCatching { syncOutboxDao.getMinNextRetryAt() }
+            .onFailure { if (it is CancellationException) throw it }
+            .getOrNull()
+        val delayMs = computeNextWorkerDelayMs(minNextRetryAt, System.currentTimeMillis())
         runCatching {
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .build()
             val request = OneTimeWorkRequestBuilder<SyncRetryWorker>()
                 .setConstraints(constraints)
-                .setInitialDelay(10, TimeUnit.SECONDS)
+                .setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
+                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BASE_RETRY_BACKOFF_MS, TimeUnit.MILLISECONDS)
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
                 RETRY_WORK_NAME,
@@ -1523,6 +1898,16 @@ class RealtimeSyncEngine @Inject constructor(
                 request
             )
         }
+    }
+
+    internal fun computeRetryBackoffMs(retryCount: Int): Long {
+        val shift = retryCount.coerceAtLeast(0).coerceAtMost(5)
+        return min(MAX_RETRY_BACKOFF_MS, BASE_RETRY_BACKOFF_MS * (1L shl shift))
+    }
+
+    internal fun computeNextWorkerDelayMs(minNextRetryAt: Long?, nowMs: Long): Long {
+        if (minNextRetryAt == null) return MIN_WORKER_DELAY_MS
+        return (minNextRetryAt - nowMs).coerceIn(MIN_WORKER_DELAY_MS, MAX_RETRY_BACKOFF_MS)
     }
 
     companion object {
@@ -1537,7 +1922,11 @@ class RealtimeSyncEngine @Inject constructor(
         private const val BACKGROUND_DISCONNECT_DELAY_MS = 30_000L
         private const val OUTBOX_PUSH_BATCH = 200
         private const val OUTBOX_WRITE_CHUNK = 500
+        private const val SQLITE_IN_CHUNK = 500
         private const val PAGE_SIZE = 1000L
+        private const val BASE_RETRY_BACKOFF_MS = 10_000L
+        private const val MIN_WORKER_DELAY_MS = 10_000L
+        private const val MAX_RETRY_BACKOFF_MS = 300_000L
         private const val RETRY_WORK_NAME = "nemo_realtime_sync_retry"
     }
 }
