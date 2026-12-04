@@ -64,16 +64,11 @@ class DampedDragAnimation(
     val scaleY: Float get() = scaleYAnimation.value
     val velocity: Float get() = velocityAnimation.value
 
-    private var pressGeneration = 0L
-    private var pressJob: Job? = null
-    private var releaseJob: Job? = null
     private var dragJob: Job? = null
     private var velocityJob: Job? = null
-    private val isPressPendingState = androidx.compose.runtime.mutableStateOf(false)
 
     val isActive: Boolean
-        get() = isPressPendingState.value ||
-            pressProgress > 0.001f ||
+        get() = pressProgress > 0.001f ||
             valueAnimation.isRunning ||
             velocityAnimation.isRunning ||
             pressProgressAnimation.isRunning ||
@@ -100,12 +95,8 @@ class DampedDragAnimation(
     }
 
     fun press() {
-        pressGeneration++
-        releaseJob?.cancel()
-        pressJob?.cancel()
-        isPressPendingState.value = true
         velocityTracker.resetTracking()
-        pressJob = animationScope.launch {
+        animationScope.launch {
             launch { pressProgressAnimation.animateTo(1f, pressProgressAnimationSpec) }
             launch { scaleXAnimation.animateTo(pressedScale, scaleXAnimationSpec) }
             launch { scaleYAnimation.animateTo(pressedScale, scaleYAnimationSpec) }
@@ -113,27 +104,17 @@ class DampedDragAnimation(
     }
 
     fun release() {
-        val token = pressGeneration
-        releaseJob?.cancel()
-        releaseJob = animationScope.launch {
-            try {
-                awaitFrame()
-                if (value != targetValue) {
-                    val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
-                    snapshotFlow { valueAnimation.value }
-                        .filter { abs(it - valueAnimation.targetValue) < threshold }
-                        .first()
-                }
-                kotlinx.coroutines.coroutineScope {
-                    launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
-                    launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
-                    launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
-                }
-            } finally {
-                if (token == pressGeneration) {
-                    isPressPendingState.value = false
-                }
+        animationScope.launch {
+            awaitFrame()
+            if (value != targetValue) {
+                val threshold = (valueRange.endInclusive - valueRange.start) * 0.025f
+                snapshotFlow { valueAnimation.value }
+                    .filter { abs(it - valueAnimation.targetValue) < threshold }
+                    .first()
             }
+            launch { pressProgressAnimation.animateTo(0f, pressProgressAnimationSpec) }
+            launch { scaleXAnimation.animateTo(initialScale, scaleXAnimationSpec) }
+            launch { scaleYAnimation.animateTo(initialScale, scaleYAnimationSpec) }
         }
     }
 
@@ -166,10 +147,6 @@ class DampedDragAnimation(
         velocityJob?.cancel()
         animationScope.launch {
             mutatorMutex.mutate {
-                pressGeneration++
-                releaseJob?.cancel()
-                pressJob?.cancel()
-                isPressPendingState.value = false
                 valueAnimation.snapTo(targetValue)
                 velocityAnimation.snapTo(0f)
                 pressProgressAnimation.snapTo(0f)

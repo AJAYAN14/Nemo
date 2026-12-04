@@ -219,6 +219,7 @@ fun LoginScreen(
             .background(pageBgColor)
     ) {
         val screenHeight = maxHeight
+        val isTablet = maxWidth >= 600.dp
         val density = LocalDensity.current
         val imeInsets = WindowInsets.ime
         val imeBottomDp = with(density) { imeInsets.getBottom(density).toDp() }
@@ -245,10 +246,11 @@ fun LoginScreen(
         )
 
         // 顶部假名天幕随底部表单内容高度动态自适应延伸，彻底消除中间空白断层
+        val minWaveHeight = if (isTablet) 180.dp else 300.dp
         val targetWaveHeight = when (stage) {
-            AuthStage.WELCOME -> screenHeight * 0.70f
-            AuthStage.LOGIN -> (screenHeight - if (uiState.isCloudSessionExpired) 375.dp else 310.dp).coerceAtLeast(300.dp)
-            AuthStage.REGISTER -> (screenHeight - 390.dp).coerceAtLeast(300.dp)
+            AuthStage.WELCOME -> if (isTablet) (screenHeight * 0.58f).coerceAtLeast(220.dp) else screenHeight * 0.70f
+            AuthStage.LOGIN -> (screenHeight - if (uiState.isCloudSessionExpired) 375.dp else 310.dp).coerceAtLeast(minWaveHeight)
+            AuthStage.REGISTER -> (screenHeight - 390.dp).coerceAtLeast(minWaveHeight)
         }
         val waveHeight by animateDpAsState(
             targetValue = targetWaveHeight,
@@ -309,7 +311,7 @@ fun LoginScreen(
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Bottom,
-            horizontalAlignment = Alignment.Start
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // 顶部弹性占位：将下方的一切内容稳稳推到屏幕最底部！
             Spacer(modifier = Modifier.weight(1f))
@@ -322,7 +324,9 @@ fun LoginScreen(
                     fadeOut(animationSpec = tween(200)) + slideOutVertically(animationSpec = tween(200)) { -it / 10 }
                 },
                 label = "AuthStageAnimation",
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .widthIn(max = 500.dp)
+                    .fillMaxWidth()
             ) { currentStage ->
                 when (currentStage) {
                     AuthStage.WELCOME -> {

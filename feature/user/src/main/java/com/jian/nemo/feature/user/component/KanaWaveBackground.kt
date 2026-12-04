@@ -5,12 +5,16 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebSettings
 import android.webkit.WebView
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.viewinterop.AndroidView
 
 private const val KANA_WAVE_SHADER_URL = "file:///android_asset/shaders/kana_wave.html"
@@ -25,6 +29,15 @@ fun KanaWaveBackground(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    if (LocalInspectionMode.current) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(if (isDark) Color(0xFF161822) else Color(0xFFEEF3FF))
+        )
+        return
+    }
+
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
 
     LaunchedEffect(isDark) {

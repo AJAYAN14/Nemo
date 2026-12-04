@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -137,7 +138,9 @@ internal fun InitialSyncContent(
                     fadeIn(tween(260)) togetherWith fadeOut(tween(180))
                 },
                 label = "InitialSyncStageAnimation",
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .widthIn(max = 500.dp)
+                    .fillMaxWidth()
             ) { stage ->
                 val isFailed = stage == InitialSyncStage.FAILED_DICTIONARY ||
                     stage == InitialSyncStage.FAILED_USER_DATA
@@ -239,7 +242,9 @@ internal fun InitialSyncContent(
 
             if (isFailed) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .widthIn(max = 500.dp)
+                        .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     ColoredLiquidGlassButton(

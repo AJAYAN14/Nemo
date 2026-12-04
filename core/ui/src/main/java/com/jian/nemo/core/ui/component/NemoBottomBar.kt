@@ -89,20 +89,6 @@ fun NemoBottomBar(
 ) {
     // 根据主题判断深色/浅色模式
     val isDarkTheme = MaterialTheme.colorScheme.surface.luminance() < 0.5
-    
-    val accentColor = MaterialTheme.colorScheme.primary
-    
-    // 胶囊容器背景色设置
-    val containerColor = if (isDarkTheme) 
-        NemoBottomBarContainerDark.copy(alpha = 0.4f)
-    else 
-        NemoBottomBarContainerLight.copy(alpha = 0.4f)
-        
-    // 边框描边颜色 (规范 5.2 微光发丝线)
-    val borderColor = if (isDarkTheme)
-        Color.White.copy(alpha = 0.10f)
-    else
-        Color.White.copy(alpha = 0.45f)
 
     // 避免 pointerInput 闭包中捕获到旧的值
     val currentRouteState by androidx.compose.runtime.rememberUpdatedState(currentRoute)
@@ -126,89 +112,8 @@ fun NemoBottomBar(
         activeTabIndex = selectedIndex
     }
 
-    // 核心动画状态
-    val offsetIndex = remember { Animatable(selectedIndex.toFloat()) }
-    val pressProgress = remember { Animatable(0f) }
-    val smoothedVelocity = remember { Animatable(0f) }
-    // scaleX 与 scaleY 独立 Animatable，使用非对称弹簧实现自然回弹
-    val scaleXAnim = remember { Animatable(1f) }
-    val scaleYAnim = remember { Animatable(1f) }
-    
     // 主题色
     val themePrimary = MaterialTheme.colorScheme.primary
-
-    val coroutineScope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val view = LocalView.current
-    val velocityTracker = remember { VelocityTracker() }
-
-    // 1. 整体容器的阻尼拉伸平移动画 (X轴偏置动画)
-    val offsetAnimation = remember { Animatable(0f) }
-    
-    // 2. 交互式流光触碰点 X 坐标动画
-    val touchX = remember { Animatable(0f) }
-
-    // 保存内部 Row 的实际可用宽度
-    var innerWidth by remember { mutableFloatStateOf(0f) }
-    val paddingOffsetPx = with(density) { 4.dp.toPx() }
-    val strokeWidthPx = with(density) { 1.dp.toPx() }
-
-    // 饱和度增强滤镜：缓存 RenderEffect
-    @Suppress("NewApi")
-    val vibrancyEffect = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val cm = android.graphics.ColorMatrix()
-            cm.setSaturation(1.5f)
-            android.graphics.RenderEffect.createColorFilterEffect(
-                android.graphics.ColorMatrixColorFilter(cm)
-            ).asComposeRenderEffect()
-        } else null
-    }
-
-    // 用来识别当前是否处于拖动状态
-    var isDragging by remember { mutableStateOf(false) }
-
-    // 计算整个胶囊体的阻尼弹性偏置拉扯位移
-    val panelOffset = remember(density, innerWidth) {
-        derivedStateOf<Float> {
-            if (innerWidth <= 0f) 0f else {
-                val fraction = (offsetAnimation.value / innerWidth).coerceIn(-1f, 1f)
-                // 物理公式：最高拉扯 4.dp 的弹性位移量
-                with(density) {
-                    val directionSign = if (fraction > 0f) 1f else if (fraction < 0f) -1f else 0f
-                    4.dp.toPx() * directionSign * EaseOut.transform(abs(fraction))
-                }
-            }
-        }
-    }
-
-    // 当页面由外部（如刚进入应用或系统导航）改变时，让滑块动画移动 to 对应 Tab
-    LaunchedEffect(selectedIndex) {
-        if (!offsetIndex.isRunning || offsetIndex.targetValue != selectedIndex.toFloat()) {
-            offsetIndex.animateTo(
-                targetValue = selectedIndex.toFloat(),
-                animationSpec = spring(
-                    dampingRatio = 1f,
-                    stiffness = 300f
-                )
-            )
-            offsetIndex.snapTo(selectedIndex.toFloat())
-            if (offsetAnimation.value != 0f) {
-                offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
-            }
-            // 外部对齐时，高光也流淌到对应的 Tab 中心
-            if (innerWidth > 0f) {
-                val tabWidth = innerWidth / tabsCount
-                val targetCenter = (selectedIndex + 0.5f) * tabWidth
-                coroutineScope.launch {
-                    touchX.animateTo(
-                        targetCenter,
-                        spring(dampingRatio = 0.5f, stiffness = 300f)
-                    )
-                }
-            }
-        }
-    }
 
     AnimatedVisibility(
         visible = visible,
@@ -252,16 +157,13 @@ fun NemoBottomBar(
                         LiquidBottomTab(
                             onClick = {
                                 activeTabIndex = index
-                                if (item.route != currentRouteState) {
-                                    currentOnNavigateState(item.route)
-                                }
                             }
                         ) {
                             if (item == BottomNavItem.SETTINGS && user != null) {
                                 AvatarImage(
                                     username = user.username,
                                     avatarPath = user.avatarUrl,
-                                    size = 24.dp,
+                                    size = 28.dp,
                                     borderWidth = if (isSelected) 1.5.dp else 0.dp,
                                     borderColor = if (isSelected) themePrimary else Color.Transparent
                                 )
@@ -269,15 +171,15 @@ fun NemoBottomBar(
                                 Icon(
                                     imageVector = item.icon,
                                     contentDescription = tabTitle,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(28.dp)
                                 )
                             }
 
                             Text(
                                 text = tabTitle,
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 11.sp
+                                    fontWeight = FontWeight.Medium,
+                                    fontSize = 12.sp
                                 ),
                                 maxLines = 1
                             )
@@ -286,6 +188,83 @@ fun NemoBottomBar(
                 }
             }
         } else {
+            val containerColor = if (isDarkTheme)
+                NemoBottomBarContainerDark.copy(alpha = 0.4f)
+            else
+                NemoBottomBarContainerLight.copy(alpha = 0.4f)
+
+            val borderColor = if (isDarkTheme)
+                Color.White.copy(alpha = 0.10f)
+            else
+                Color.White.copy(alpha = 0.45f)
+
+            val offsetIndex = remember { Animatable(selectedIndex.toFloat()) }
+            val pressProgress = remember { Animatable(0f) }
+            val smoothedVelocity = remember { Animatable(0f) }
+            val scaleXAnim = remember { Animatable(1f) }
+            val scaleYAnim = remember { Animatable(1f) }
+
+            val coroutineScope = rememberCoroutineScope()
+            val density = LocalDensity.current
+            val view = LocalView.current
+            val velocityTracker = remember { VelocityTracker() }
+
+            val offsetAnimation = remember { Animatable(0f) }
+            val touchX = remember { Animatable(0f) }
+
+            var innerWidth by remember { mutableFloatStateOf(0f) }
+
+            @Suppress("NewApi")
+            val vibrancyEffect = remember {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val cm = android.graphics.ColorMatrix()
+                    cm.setSaturation(1.5f)
+                    android.graphics.RenderEffect.createColorFilterEffect(
+                        android.graphics.ColorMatrixColorFilter(cm)
+                    ).asComposeRenderEffect()
+                } else null
+            }
+
+            var isDragging by remember { mutableStateOf(false) }
+
+            val panelOffset = remember(density, innerWidth) {
+                derivedStateOf<Float> {
+                    if (innerWidth <= 0f) 0f else {
+                        val fraction = (offsetAnimation.value / innerWidth).coerceIn(-1f, 1f)
+                        with(density) {
+                            val directionSign = if (fraction > 0f) 1f else if (fraction < 0f) -1f else 0f
+                            4.dp.toPx() * directionSign * EaseOut.transform(abs(fraction))
+                        }
+                    }
+                }
+            }
+
+            LaunchedEffect(selectedIndex) {
+                if (!offsetIndex.isRunning || offsetIndex.targetValue != selectedIndex.toFloat()) {
+                    offsetIndex.animateTo(
+                        targetValue = selectedIndex.toFloat(),
+                        animationSpec = spring(
+                            dampingRatio = 1f,
+                            stiffness = 300f
+                        )
+                    )
+                    offsetIndex.snapTo(selectedIndex.toFloat())
+                    if (offsetAnimation.value != 0f) {
+                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                    }
+                    if (innerWidth > 0f) {
+                        val tabWidth = innerWidth / tabsCount
+                        val targetCenter = (selectedIndex + 0.5f) * tabWidth
+                        coroutineScope.launch {
+                            touchX.animateTo(
+                                targetCenter,
+                                spring(dampingRatio = 0.5f, stiffness = 300f)
+                            )
+                        }
+                    }
+                }
+            }
+
             Box(
                 modifier = modifier
                     .fillMaxWidth()

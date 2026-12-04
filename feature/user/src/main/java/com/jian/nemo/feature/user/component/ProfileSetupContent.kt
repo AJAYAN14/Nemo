@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
@@ -115,6 +116,7 @@ fun ProfileSetupContent(
             // 顶部标题与液态玻璃操作栏
             Row(
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
                     .padding(top = 16.dp, bottom = 12.dp),
@@ -189,6 +191,7 @@ fun ProfileSetupContent(
                     AvatarImage(
                         avatarPath = avatarPath,
                         username = nickname.takeIf { it.isNotBlank() } ?: stringResource(R.string.user_profile_setup_default_username),
+                        size = 100.dp,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -227,6 +230,7 @@ fun ProfileSetupContent(
             // 表单输入区域
             Column(
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -376,6 +380,7 @@ fun ProfileSetupContent(
             // 核心主按钮【开始体验】：彩色液态玻璃按钮（物理透镜折射 + 色相注入）
             Box(
                 modifier = Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp)
             ) {
@@ -427,4 +432,24 @@ fun ProfileSetupContent(
             Spacer(modifier = Modifier.height(36.dp))
         }
     }
+}
+
+@Preview(name = "Phone", showBackground = true)
+@Preview(name = "Tablet", device = "spec:width=1280dp,height=800dp,dpi=240", showBackground = true)
+@Composable
+private fun ProfileSetupContentPreview() {
+    ProfileSetupContent(
+        nickname = "Nemo",
+        onNicknameChange = {},
+        avatarPath = null,
+        isGoogleOnlyUser = true,
+        password = "",
+        onPasswordChange = {},
+        isPasswordVisible = false,
+        onTogglePasswordVisibility = {},
+        isLoading = false,
+        onSkip = {},
+        onStartClick = {},
+        onAvatarClick = {}
+    )
 }

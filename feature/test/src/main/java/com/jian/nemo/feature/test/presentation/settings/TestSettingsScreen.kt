@@ -489,10 +489,18 @@ fun TestSettingsScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.padding(bottom = if (isEmbedded) 104.dp else 0.dp)
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                SnackbarHost(
+                    hostState = snackbarHostState,
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                        .padding(bottom = if (isEmbedded) 104.dp else 0.dp)
+                )
+            }
         },
         containerColor = backgroundColor
     ) { _ ->

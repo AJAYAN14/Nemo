@@ -28,10 +28,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.toRect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.withSaveLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -193,10 +198,6 @@ fun LiquidBottomTabs(
                             blur(8f.dp.toPx())
                             lens(24f.dp.toPx(), 24f.dp.toPx())
                         },
-                        highlight = {
-                            if (isLightTheme) Highlight.Default
-                            else Highlight.Default.copy(alpha = 0.45f)
-                        },
                         layerBlock = {
                             val progress = dampedDragAnimation.pressProgress
                             val scale = lerp(1f, 1f + 16f.dp.toPx() / size.width, progress)
@@ -227,6 +228,11 @@ fun LiquidBottomTabs(
         }
 
         if (enableBackdrop) {
+            val tintPaint = remember(accentColor) {
+                Paint().apply {
+                    colorFilter = ColorFilter.tint(accentColor)
+                }
+            }
             CompositionLocalProvider(
                 LocalLiquidBottomTabScale provides {
                     lerp(1f, 1.2f, dampedDragAnimation.pressProgress)
@@ -262,7 +268,15 @@ fun LiquidBottomTabs(
                         .then(interactiveHighlight.modifier)
                         .height(56f.dp)
                         .fillMaxWidth()
-                        .padding(horizontal = 4f.dp),
+                        .padding(horizontal = 4f.dp)
+                        .drawWithContent {
+                            drawContext.canvas.withSaveLayer(
+                                bounds = size.toRect(),
+                                paint = tintPaint
+                            ) {
+                                drawContent()
+                            }
+                        },
                     verticalAlignment = Alignment.CenterVertically,
                     content = content
                 )
