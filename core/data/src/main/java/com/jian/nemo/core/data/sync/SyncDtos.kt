@@ -168,7 +168,7 @@ data class LearningPreferencesSnapshot(
         targetRetention = if (targetRetention.isNaN()) LearningPreferencesDefaults.TARGET_RETENTION else targetRetention.coerceIn(0.7f, 0.99f),
         learningSteps = learningSteps.trim().ifEmpty { LearningPreferencesDefaults.STEPS },
         relearningSteps = relearningSteps.trim().ifEmpty { LearningPreferencesDefaults.STEPS },
-        sessionBatchSize = sessionBatchSize.coerceIn(10, 30),
+        sessionBatchSize = sessionBatchSize.coerceIn(5, 100),
         maxDailyReviews = maxDailyReviews.coerceAtLeast(0),
         backlogNewItemStrategy = if (backlogNewItemStrategy == "review_only") "review_only" else "taste",
         leechThreshold = leechThreshold.coerceAtLeast(1),

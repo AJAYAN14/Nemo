@@ -137,14 +137,14 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
-    /** 单组微会话容量 Flow (默认 20, 范围 10..30) */
+    /** 单组微会话容量 Flow (默认 20, 范围 5..100) */
     override val sessionBatchSizeFlow: Flow<Int> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.SESSION_BATCH_SIZE] ?: 20
     }
 
     /** 设置单组微会话容量 */
     override suspend fun setSessionBatchSize(size: Int) {
-        val validSize = size.coerceIn(10, 30)
+        val validSize = size.coerceIn(5, 100)
         editLearningPreferencesAndSync { preferences, _ ->
             preferences[PreferencesKeys.SESSION_BATCH_SIZE] = validSize
         }
@@ -1454,7 +1454,7 @@ class SettingsRepositoryImpl @Inject constructor(
                 } else {
                     targetRetention.coerceIn(0.7f, 0.99f)
                 }
-                preferences[PreferencesKeys.SESSION_BATCH_SIZE] = sessionBatchSize.coerceIn(10, 30)
+                preferences[PreferencesKeys.SESSION_BATCH_SIZE] = sessionBatchSize.coerceIn(5, 100)
                 preferences[PreferencesKeys.MAX_DAILY_REVIEWS] = maxDailyReviews.coerceAtLeast(0)
                 preferences[PreferencesKeys.BACKLOG_NEW_ITEM_STRATEGY] = if (backlogNewItemStrategy == "review_only") "review_only" else "taste"
             }

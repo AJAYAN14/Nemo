@@ -62,7 +62,7 @@ class SrsCalculatorImpl @Inject constructor(
         scope.launch {
             try {
                 settingsRepository.targetRetentionFlow.collect { retention ->
-                    val clamped = retention.coerceIn(0.70f, 0.97f)
+                    val clamped = retention.coerceIn(0.70f, 0.99f)
                     currentRetention = clamped
                     fsrs = FsrsAlgorithm(currentParameters, clamped)
                     logger.info("FSRS 目标保留率更新: $clamped")

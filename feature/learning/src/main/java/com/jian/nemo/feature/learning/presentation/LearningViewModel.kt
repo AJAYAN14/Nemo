@@ -56,6 +56,7 @@ import com.jian.nemo.feature.learning.presentation.delegate.StatsTimerDelegate
 import com.jian.nemo.feature.learning.presentation.delegate.StateUpdater
 import com.jian.nemo.feature.learning.presentation.delegate.UndoDelegate
 import com.jian.nemo.feature.learning.presentation.delegate.calculateRatingIntervals
+import com.jian.nemo.feature.learning.presentation.delegate.currentLearningItem
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -190,6 +191,15 @@ class LearningViewModel @Inject constructor(
     ).also { delegate ->
         sessionState.onActiveDailyGoalChanged = { newGoal ->
             delegate.reconcileActiveSessionForGoalChange(newGoal)
+        }
+        sessionState.onActiveReviewLimitChanged = {
+            delegate.reconcileActiveSessionForReviewLimitChange()
+        }
+        sessionState.onActivePreviewRefreshNeeded = {
+            refreshCurrentCardRatingIntervals()
+        }
+        sessionState.onLearnAheadLimitChanged = {
+            queueNavigationDelegate.resumeFromWaiting()
         }
     }
     private val remoteSyncDelegate = RemoteSyncDelegate(
@@ -366,6 +376,14 @@ class LearningViewModel @Inject constructor(
             else -> return
         }
         playSoundEffectUseCase(effectType)
+    }
+
+    private fun refreshCurrentCardRatingIntervals() {
+        val state = _uiState.value
+        if (state.status != LearningStatus.Learning) return
+        val currentItem = state.currentLearningItem(sessionState) ?: return
+        val updatedIntervals = calculateRatingIntervals(currentItem, srsIntervalPreview, sessionState)
+        _uiState.update { it.copy(ratingIntervals = updatedIntervals) }
     }
 
     override fun onCleared() {

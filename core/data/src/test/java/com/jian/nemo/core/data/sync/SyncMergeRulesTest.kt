@@ -168,7 +168,7 @@ class SyncMergeRulesTest {
             targetRetention = 0.2f,
             learningSteps = "   ",
             relearningSteps = "",
-            sessionBatchSize = 50,
+            sessionBatchSize = 150,
             maxDailyReviews = -10,
             backlogNewItemStrategy = "unknown",
             leechThreshold = 0,
@@ -184,11 +184,14 @@ class SyncMergeRulesTest {
         assertEquals(0.7f, raw.targetRetention)
         assertEquals("1 10", raw.learningSteps)
         assertEquals("1 10", raw.relearningSteps)
-        assertEquals(30, raw.sessionBatchSize)
+        assertEquals(100, raw.sessionBatchSize)
         assertEquals(0, raw.maxDailyReviews)
         assertEquals("taste", raw.backlogNewItemStrategy)
         assertEquals(1, raw.leechThreshold)
         assertEquals("skip", raw.leechAction)
         assertEquals(0, raw.learnAheadLimit)
+
+        val validCustomBatch = raw.copy(sessionBatchSize = 50).normalized()
+        assertEquals(50, validCustomBatch.sessionBatchSize)
     }
 }

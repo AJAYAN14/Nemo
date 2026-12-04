@@ -136,6 +136,45 @@ class SettingsDelegate(
                 }
             }
 
+            launch {
+                var initialized = false
+                settingsRepository.maxDailyReviewsFlow.distinctUntilChanged().collect { newLimit ->
+                    val state = stateUpdater.currentState
+                    val limitChanged = initialized && state.maxDailyReviews != newLimit
+                    stateUpdater.update { it.copy(maxDailyReviews = newLimit) }
+                    initialized = true
+                    if (limitChanged && (state.status == LearningStatus.Learning || state.status == LearningStatus.Waiting)) {
+                        sessionState.onActiveReviewLimitChanged?.invoke()
+                    }
+                }
+            }
+
+            launch {
+                var initialized = false
+                settingsRepository.sessionBatchSizeFlow.distinctUntilChanged().collect {
+                    val state = stateUpdater.currentState
+                    val shouldReconcile = initialized &&
+                        (state.status == LearningStatus.Learning || state.status == LearningStatus.Waiting)
+                    initialized = true
+                    if (shouldReconcile) {
+                        sessionState.onActiveReviewLimitChanged?.invoke()
+                    }
+                }
+            }
+
+            launch {
+                var initialized = false
+                settingsRepository.backlogNewItemStrategyFlow.distinctUntilChanged().collect {
+                    val state = stateUpdater.currentState
+                    val shouldReconcile = initialized &&
+                        (state.status == LearningStatus.Learning || state.status == LearningStatus.Waiting)
+                    initialized = true
+                    if (shouldReconcile) {
+                        sessionState.onActiveReviewLimitChanged?.invoke()
+                    }
+                }
+            }
+
             // 监听失败次数
             launch {
                 settingsRepository.wordLapsesFlow.collect { lapses ->
@@ -155,23 +194,62 @@ class SettingsDelegate(
 
             // 监听学习配置
             launch {
-                settingsRepository.learningStepsFlow.collect { stepsStr ->
+                var initialized = false
+                settingsRepository.learningStepsFlow.distinctUntilChanged().collect { stepsStr ->
                     sessionState.learningStepsConfig = parseSteps(stepsStr)
                     println("学习步进更新: ${sessionState.learningStepsConfig} (mins)")
+                    val state = stateUpdater.currentState
+                    val shouldRefresh = initialized && state.status == LearningStatus.Learning
+                    initialized = true
+                    if (shouldRefresh) {
+                        sessionState.onActivePreviewRefreshNeeded?.invoke()
+                    }
                 }
             }
 
             launch {
-                settingsRepository.relearningStepsFlow.collect { stepsStr ->
+                var initialized = false
+                settingsRepository.relearningStepsFlow.distinctUntilChanged().collect { stepsStr ->
                     sessionState.relearningStepsConfig = parseSteps(stepsStr)
                     println("重学步进更新: ${sessionState.relearningStepsConfig} (mins)")
+                    val state = stateUpdater.currentState
+                    val shouldRefresh = initialized && state.status == LearningStatus.Learning
+                    initialized = true
+                    if (shouldRefresh) {
+                        sessionState.onActivePreviewRefreshNeeded?.invoke()
+                    }
                 }
             }
 
             launch {
-                settingsRepository.learnAheadLimitFlow.collect { limit ->
+                var initialized = false
+                settingsRepository.targetRetentionFlow.distinctUntilChanged().collect {
+                    val state = stateUpdater.currentState
+                    val shouldRefresh = initialized && state.status == LearningStatus.Learning
+                    initialized = true
+                    if (shouldRefresh) {
+                        kotlinx.coroutines.delay(50)
+                        sessionState.onActivePreviewRefreshNeeded?.invoke()
+                    }
+                }
+            }
+
+            launch {
+                var initialized = false
+                settingsRepository.learnAheadLimitFlow.distinctUntilChanged().collect { limit ->
                     sessionState.learnAheadLimitMs = limit * 60 * 1000L
                     println("提前学习限制更新: $limit mins")
+                    val state = stateUpdater.currentState
+                    val remainingWaitMs = state.waitingUntil - System.currentTimeMillis()
+                    val shouldWake = initialized &&
+                        state.status == LearningStatus.Waiting &&
+                        state.waitingUntil > 0L &&
+                        sessionState.learnAheadLimitMs > 0L &&
+                        remainingWaitMs <= sessionState.learnAheadLimitMs
+                    initialized = true
+                    if (shouldWake) {
+                        sessionState.onLearnAheadLimitChanged?.invoke()
+                    }
                 }
             }
 

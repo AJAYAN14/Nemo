@@ -328,12 +328,14 @@ class SessionLifecycleDelegate(
                 statsTimerDelegate.checkAndRestoreOrReset()
                 statsTimerDelegate.resumeStatsTimer()
 
+                val bonusLevel = if (bonusMode == BonusMode.ReviewBacklog) "BONUS_REVIEW" else "BONUS_NEW"
                 val learningItems = bonusItems.toLearningItems()
                 val firstItem = learningItems.firstOrNull()
 
                 stateUpdater.update {
                     it.copy(
                         status = LearningStatus.Learning,
+                        selectedLevel = bonusLevel,
                         wordList = if (mode == LearningMode.Word) bonusItems.filterIsInstance<Word>() else emptyList(),
                         grammarList = if (mode == LearningMode.Grammar) bonusItems.filterIsInstance<Grammar>() else emptyList(),
                         currentIndex = 0,
@@ -360,7 +362,7 @@ class SessionLifecycleDelegate(
                 settingsDelegate.armShowAnswerDelay()
                 queueNavigationDelegate.updateQueueBadgeCounts()
 
-                queueNavigationDelegate.saveSessionState(learningItems.map { it.id }, 0, "GLOBAL")
+                queueNavigationDelegate.saveSessionState(learningItems.map { it.id }, 0, bonusLevel)
                 println("加餐会话成功启动: ${learningItems.size} 个新项目")
 
             } catch (e: Exception) {
@@ -532,6 +534,7 @@ class SessionLifecycleDelegate(
 
                 stateUpdater.update {
                     it.copy(
+                        selectedLevel = result.level,
                         wordList = if (mode == LearningMode.Word) result.items.filterIsInstance<Word>() else emptyList(),
                         grammarList = if (mode == LearningMode.Grammar) result.items.filterIsInstance<Grammar>() else emptyList(),
                         currentIndex = result.index,
@@ -559,7 +562,7 @@ class SessionLifecycleDelegate(
                 settingsDelegate.armShowAnswerDelay()
                 queueNavigationDelegate.updateQueueBadgeCounts()
                 if (result.wasAdjusted) {
-                    queueNavigationDelegate.saveSessionState(items.map { it.id }, result.index, "GLOBAL")
+                    queueNavigationDelegate.saveSessionState(items.map { it.id }, result.index, result.level)
                 }
 
                 println("恢复学习会话: ${items.size} 个项目, 索引 ${result.index}")
@@ -642,15 +645,10 @@ class SessionLifecycleDelegate(
             }
         }
 
-        // 异步加载今日待复习、明日到期复习卡片预测及复习上限
+        // 异步加载今日待复习及明日到期复习卡片预测
         val todayEpoch = sessionState.lockedDayOrToday()
         val tomorrowEpoch = todayEpoch + 1
         scope.launch {
-            launch {
-                settingsRepository.maxDailyReviewsFlow.collect { maxReviews ->
-                    stateUpdater.update { it.copy(maxDailyReviews = maxReviews) }
-                }
-            }
             if (mode == LearningMode.Word) {
                 launch {
                     wordRepository.getDueWordsCount(todayEpoch).collect { count ->
@@ -688,6 +686,17 @@ class SessionLifecycleDelegate(
     /** 会话处于活跃/等待态时每日目标变更的动态队列重校准 */
     fun reconcileActiveSessionForGoalChange(newGoal: Int) {
         if (newGoal <= 0) return
+        reconcileActiveSession(newGoal)
+    }
+
+    /** 会话处于活跃/等待态时每日复习上限变更的动态队列重校准 */
+    fun reconcileActiveSessionForReviewLimitChange() {
+        val currentGoal = stateUpdater.currentState.dailyGoal
+        if (currentGoal <= 0) return
+        reconcileActiveSession(currentGoal)
+    }
+
+    private fun reconcileActiveSession(targetDailyGoal: Int) {
         loadingJob?.cancel()
         loadingJob = scope.launch {
             val state = stateUpdater.currentState
@@ -739,13 +748,13 @@ class SessionLifecycleDelegate(
                 }
 
                 val result = when (mode) {
-                    LearningMode.Word -> loadWordSession(newGoal, completedToday, inMemorySession)
-                    LearningMode.Grammar -> loadGrammarSession(newGoal, completedToday, inMemorySession)
+                    LearningMode.Word -> loadWordSession(targetDailyGoal, completedToday, inMemorySession)
+                    LearningMode.Grammar -> loadGrammarSession(targetDailyGoal, completedToday, inMemorySession)
                 }
-                handleSessionLoadResult(result, newGoal, completedToday)
+                handleSessionLoadResult(result, targetDailyGoal, completedToday)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                println("活跃会话目标动态校准失败: ${e.message}")
+                println("活跃会话动态校准失败: ${e.message}")
             }
         }
     }

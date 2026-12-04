@@ -260,4 +260,384 @@ class SessionLoaderGoalUpdateTest {
         assertEquals(listOf(2), restored.items.map { it.id })
         assertFalse(restored.isAnswerShown)
     }
+
+    @Test
+    fun `setting maxDailyReviews trims untouched review items to remaining review quota`() = runTest {
+        val reviewItems = (1..20).map { word(it, repetitionCount = 2) }
+        val itemMap = reviewItems.associateBy { it.id }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 17,
+            savedSession = SavedSession(
+                ids = reviewItems.map { it.id },
+                index = 0,
+                level = "GLOBAL",
+                steps = emptyMap()
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            maxDailyReviews = 40,
+            todayReviewedCount = 35
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertTrue(restored.wasAdjusted)
+        assertEquals((1..5).toList(), restored.items.map { it.id })
+    }
+
+    @Test
+    fun `reaching maxDailyReviews with met new goal returns Completed when only untouched reviews remain`() = runTest {
+        val review1 = word(1, repetitionCount = 2)
+        val review2 = word(2, repetitionCount = 3)
+        val itemMap = listOf(review1, review2).associateBy { it.id }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 10,
+            savedSession = SavedSession(
+                ids = listOf(1, 2),
+                index = 0,
+                level = "GLOBAL",
+                steps = emptyMap()
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            maxDailyReviews = 40,
+            todayReviewedCount = 40
+        )
+
+        assertTrue(result is SessionLoadResult.Completed)
+    }
+
+    @Test
+    fun `shrinking maxDailyReviews preserves relearning, learning, and in-step cards`() = runTest {
+        val relearnCard = word(1, repetitionCount = 2).copy(type = 3)
+        val learningCard = word(2, repetitionCount = 1).copy(type = 1)
+        val memoryStep0Review = word(3, repetitionCount = 2).copy(type = 2)
+        val untouchedReview4 = word(4, repetitionCount = 2)
+        val untouchedReview5 = word(5, repetitionCount = 2)
+        val itemMap = listOf(
+            relearnCard,
+            learningCard,
+            memoryStep0Review,
+            untouchedReview4,
+            untouchedReview5
+        ).associateBy { it.id }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 10,
+            savedSession = SavedSession(
+                ids = listOf(1, 2, 3, 4, 5),
+                index = 0,
+                level = "GLOBAL",
+                steps = mapOf(3 to 0)
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            maxDailyReviews = 40,
+            todayReviewedCount = 39
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertTrue(restored.wasAdjusted)
+        assertEquals(listOf(1, 2, 3, 4), restored.items.map { it.id })
+    }
+
+    @Test
+    fun `shrinking maxDailyReviews when index greater than zero prefers tail and resets isAnswerShown`() = runTest {
+        val skippedReview1 = word(1, repetitionCount = 2)
+        val skippedReview2 = word(2, repetitionCount = 2)
+        val currentReview3 = word(3, repetitionCount = 2)
+        val tailInStep4 = word(4, repetitionCount = 2).copy(type = 3)
+        val itemMap = listOf(skippedReview1, skippedReview2, currentReview3, tailInStep4).associateBy { it.id }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 10,
+            savedSession = SavedSession(
+                ids = listOf(1, 2, 3, 4),
+                index = 2,
+                level = "GLOBAL",
+                steps = emptyMap(),
+                isAnswerShown = true
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            maxDailyReviews = 40,
+            todayReviewedCount = 40
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertTrue(restored.wasAdjusted)
+        assertEquals(listOf(4), restored.items.map { it.id })
+        assertEquals(0, restored.index)
+        assertFalse(restored.isAnswerShown)
+    }
+
+    @Test
+    fun `restoring session with unlimited or unreached maxDailyReviews does not append extra review items`() = runTest {
+        val savedReview1 = word(1, repetitionCount = 2)
+        val savedReview2 = word(2, repetitionCount = 2)
+        val extraDue3 = word(3, repetitionCount = 2)
+        val itemMap = listOf(savedReview1, savedReview2, extraDue3).associateBy { it.id }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 10,
+            savedSession = SavedSession(
+                ids = listOf(1, 2),
+                index = 0,
+                level = "GLOBAL",
+                steps = emptyMap()
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { listOf(extraDue3) },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            maxDailyReviews = 0,
+            todayReviewedCount = 5
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertFalse(restored.wasAdjusted)
+        assertEquals(listOf(1, 2), restored.items.map { it.id })
+    }
+
+    @Test
+    fun `bonus review session skips daily review limit trimming on restore`() = runTest {
+        val review1 = word(1, repetitionCount = 2)
+        val review2 = word(2, repetitionCount = 2)
+        val review3 = word(3, repetitionCount = 2)
+        val itemMap = listOf(review1, review2, review3).associateBy { it.id }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 10,
+            savedSession = SavedSession(
+                ids = listOf(1, 2, 3),
+                index = 0,
+                level = "BONUS_REVIEW",
+                steps = emptyMap()
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            maxDailyReviews = 40,
+            todayReviewedCount = 40
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertFalse(restored.wasAdjusted)
+        assertEquals(listOf(1, 2, 3), restored.items.map { it.id })
+        assertEquals("BONUS_REVIEW", restored.level)
+    }
+
+    @Test
+    fun `shrinking sessionBatchSize trims untouched items while preserving in-step and relearning cards`() = runTest {
+        val relearn1 = word(1, repetitionCount = 2).copy(type = 3)
+        val memoryStep2 = word(2, repetitionCount = 0).copy(type = 0)
+        val untouchedReviews = (3..20).map { word(it, repetitionCount = 2) }
+        val allItems = listOf(relearn1, memoryStep2) + untouchedReviews
+        val itemMap = allItems.associateBy { it.id }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 0,
+            savedSession = SavedSession(
+                ids = allItems.map { it.id },
+                index = 0,
+                level = "GLOBAL",
+                steps = mapOf(2 to 0)
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 10,
+            maxDailyReviews = 0,
+            todayReviewedCount = 0
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertTrue(restored.wasAdjusted)
+        assertEquals(10, restored.items.size)
+        assertEquals((1..10).toList(), restored.items.map { it.id })
+    }
+
+    @Test
+    fun `switching backlogStrategy to review_only trims untouched new items during backlog`() = runTest {
+        val review1 = word(1, repetitionCount = 2)
+        val review2 = word(2, repetitionCount = 2)
+        val inStepNew3 = word(3, repetitionCount = 0).copy(type = 0)
+        val untouchedNew4 = word(4, repetitionCount = 0)
+        val untouchedNew5 = word(5, repetitionCount = 0)
+        val allSaved = listOf(review1, review2, inStepNew3, untouchedNew4, untouchedNew5)
+        val itemMap = allSaved.associateBy { it.id }
+        val activeDuePool = (1..25).map { word(100 + it, repetitionCount = 2) }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 0,
+            savedSession = SavedSession(
+                ids = allSaved.map { it.id },
+                index = 0,
+                level = "GLOBAL",
+                steps = mapOf(3 to 0)
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { activeDuePool },
+            getNewItems = { listOf(word(201, repetitionCount = 0)) },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            backlogStrategy = "review_only",
+            maxDailyReviews = 0,
+            todayReviewedCount = 0
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertTrue(restored.wasAdjusted)
+        assertEquals(listOf(1, 2, 3), restored.items.map { it.id })
+    }
+
+    @Test
+    fun `switching backlogStrategy to review_only preserves new items when not in backlog`() = runTest {
+        val review1 = word(1, repetitionCount = 2)
+        val untouchedNew2 = word(2, repetitionCount = 0)
+        val untouchedNew3 = word(3, repetitionCount = 0)
+        val allSaved = listOf(review1, untouchedNew2, untouchedNew3)
+        val itemMap = allSaved.associateBy { it.id }
+        val smallDuePool = (1..5).map { word(100 + it, repetitionCount = 2) }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 8,
+            savedSession = SavedSession(
+                ids = allSaved.map { it.id },
+                index = 0,
+                level = "GLOBAL",
+                steps = emptyMap()
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { smallDuePool },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            backlogStrategy = "review_only",
+            maxDailyReviews = 0,
+            todayReviewedCount = 0
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertFalse(restored.wasAdjusted)
+        assertEquals(listOf(1, 2, 3), restored.items.map { it.id })
+    }
+
+    @Test
+    fun `legacy review items with type 0 and repetitionCount greater than 0 are trimmed by maxDailyReviews`() = runTest {
+        val legacyReviews = (1..19).map { word(it, repetitionCount = 2).copy(type = 0) }
+        val normalReview = word(20, repetitionCount = 2).copy(type = 2)
+        val allSaved = legacyReviews + normalReview
+        val itemMap = allSaved.associateBy { it.id }
+
+        val trimToFive = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 17,
+            savedSession = SavedSession(
+                ids = allSaved.map { it.id },
+                index = 0,
+                level = "GLOBAL",
+                steps = emptyMap()
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            maxDailyReviews = 40,
+            todayReviewedCount = 35
+        )
+
+        assertTrue(trimToFive is SessionLoadResult.Restored)
+        val restoredFive = trimToFive as SessionLoadResult.Restored
+        assertTrue(restoredFive.wasAdjusted)
+        assertEquals((1..5).toList(), restoredFive.items.map { it.id })
+
+        val trimToZero = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 17,
+            savedSession = SavedSession(
+                ids = allSaved.map { it.id },
+                index = 0,
+                level = "GLOBAL",
+                steps = emptyMap()
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { emptyList() },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            maxDailyReviews = 30,
+            todayReviewedCount = 35
+        )
+
+        assertTrue(trimToZero is SessionLoadResult.Completed)
+    }
 }

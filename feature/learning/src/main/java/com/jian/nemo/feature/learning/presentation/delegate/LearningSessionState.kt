@@ -73,6 +73,15 @@ class LearningSessionState {
     /** 会话进行中每日目标变更时的队列校准回调 */
     var onActiveDailyGoalChanged: ((Int) -> Unit)? = null
 
+    /** 会话进行中每日复习上限变更时的队列校准回调 */
+    var onActiveReviewLimitChanged: (() -> Unit)? = null
+
+    /** 步进或目标保留率变更时刷新当前卡片评分预估回调 */
+    var onActivePreviewRefreshNeeded: (() -> Unit)? = null
+
+    /** 提前学习限制变更时唤醒等待态回调 */
+    var onLearnAheadLimitChanged: (() -> Unit)? = null
+
     /** 当前会话锁定的学习日（兜底实时计算），零点跨天保护统一入口 */
     fun lockedDayOrToday(): Long =
         sessionLockedDay ?: DateTimeUtils.getLearningDay(resetHour)

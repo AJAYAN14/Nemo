@@ -21,7 +21,8 @@ sealed class SessionLoadResult<T> {
         val waitingUntil: Long = 0L,
         val isAnswerShown: Boolean = false,
         val wasAdjusted: Boolean = false,
-        val dueTimes: Map<Int, Long> = emptyMap()
+        val dueTimes: Map<Int, Long> = emptyMap(),
+        val level: String = "GLOBAL"
     ) : SessionLoadResult<T>()
 
     /**
@@ -115,8 +116,9 @@ class SessionLoader @Inject constructor(
         todayEpochDay: Long = LocalDate.now().toEpochDay()
     ): SessionLoadResult<T> {
 
-        // 1. 尝试恢复会话并按最新每日目标动态校准队列
-        if (savedSession != null && savedSession.level == level) {
+        // 1. 尝试恢复会话并按最新每日目标与复习上限动态校准队列
+        val isBonusSession = savedSession?.level?.startsWith("BONUS_") == true
+        if (savedSession != null && (savedSession.level == level || (level == "GLOBAL" && isBonusSession))) {
             val (ids, index, _, steps) = savedSession
             val safeIndex = index.coerceAtLeast(0)
             val allItems = getItemsByIds(ids)
@@ -127,83 +129,146 @@ class SessionLoader @Inject constructor(
 
             // 确保恢复后的列表不为空，且索引有效
             if (restoredItems.isNotEmpty() && safeIndex < restoredItems.size) {
-                val effectiveBatchSize = sessionBatchSize.coerceIn(5, 100)
-                val remainingNewQuota = (dailyGoal - completedToday).coerceAtLeast(0)
-                val prefixItems = restoredItems.take(safeIndex)
-                val tailItems = restoredItems.drop(safeIndex)
-                val isUntouchedNew: (T) -> Boolean = { item ->
-                    val itemId = getItemId(item)
-                    isItemNew(item) && item.type == 0 && !steps.containsKey(itemId)
-                }
-                val untouchedNewCount = restoredItems.count(isUntouchedNew)
-
                 var finalItems = restoredItems
                 var finalIndex = safeIndex
                 var wasAdjusted = false
 
-                if (untouchedNewCount > remainingNewQuota) {
-                    var keptNew = 0
-                    val adjustedTail = tailItems.filter { item ->
-                        if (!isUntouchedNew(item)) {
-                            true
-                        } else if (keptNew < remainingNewQuota) {
-                            keptNew++
-                            true
-                        } else {
-                            false
+                if (!isBonusSession) {
+                    val effectiveBatchSize = sessionBatchSize.coerceIn(5, 100)
+                    val remainingNewQuota = (dailyGoal - completedToday).coerceAtLeast(0)
+                    val remainingReviewQuota = if (maxDailyReviews > 0) {
+                        (maxDailyReviews - todayReviewedCount).coerceAtLeast(0)
+                    } else {
+                        Int.MAX_VALUE
+                    }
+                    val effectiveType: (T) -> Int = { item ->
+                        if (item.repetitionCount > 0 && item.type == 0) 2 else item.type
+                    }
+                    val isUntouchedNew: (T) -> Boolean = { item ->
+                        val itemId = getItemId(item)
+                        isItemNew(item) && effectiveType(item) == 0 && !steps.containsKey(itemId)
+                    }
+                    val isUntouchedReview: (T) -> Boolean = { item ->
+                        val itemId = getItemId(item)
+                        !isItemNew(item) && effectiveType(item) == 2 && !steps.containsKey(itemId)
+                    }
+                    val untouchedNewCount = restoredItems.count(isUntouchedNew)
+                    val untouchedReviewCount = restoredItems.count(isUntouchedReview)
+
+                    var effectiveNewQuota = remainingNewQuota
+                    if (backlogStrategy == "review_only" && untouchedNewCount > 0 && remainingReviewQuota > 0) {
+                        val learningItems = getLearningItems?.invoke() ?: emptyList()
+                        val allDueItems = getDueItems()
+                        val partition = learningSessionPolicy.partitionOverdueItems(allDueItems, todayEpochDay)
+                        val activeDueCount = learningItems.size +
+                            partition.p0UrgentRescue.size +
+                            partition.p2RegularCurrent.size +
+                            partition.p1DeepOverdue.size
+                        if (activeDueCount >= effectiveBatchSize) {
+                            effectiveNewQuota = 0
                         }
                     }
-                    val adjustedPrefix = prefixItems.filter { item ->
-                        if (!isUntouchedNew(item)) {
-                            true
-                        } else if (keptNew < remainingNewQuota) {
-                            keptNew++
-                            true
-                        } else {
-                            false
+
+                    val applyTrim: (List<T>, Int, (T) -> Boolean) -> Pair<List<T>, Int> = { source, idx, keepPredicate ->
+                        val curPrefix = source.take(idx)
+                        val curTail = source.drop(idx)
+                        val adjustedTail = curTail.filter(keepPredicate)
+                        val adjustedPrefix = curPrefix.filter(keepPredicate)
+                        when {
+                            adjustedTail.isEmpty() && adjustedPrefix.isEmpty() -> emptyList<T>() to 0
+                            adjustedTail.isEmpty() -> adjustedPrefix to 0
+                            else -> (adjustedPrefix + adjustedTail) to adjustedPrefix.size
                         }
                     }
-                    if (adjustedTail.isEmpty() && adjustedPrefix.isEmpty()) {
+
+                    if (untouchedNewCount > effectiveNewQuota || untouchedReviewCount > remainingReviewQuota) {
+                        var keptNew = 0
+                        var keptReview = 0
+                        val (trimmedItems, trimmedIndex) = applyTrim(finalItems, finalIndex) { item ->
+                            when {
+                                isUntouchedNew(item) -> {
+                                    if (keptNew < effectiveNewQuota) {
+                                        keptNew++
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                isUntouchedReview(item) -> {
+                                    if (keptReview < remainingReviewQuota) {
+                                        keptReview++
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                else -> true
+                            }
+                        }
+                        finalItems = trimmedItems
+                        finalIndex = trimmedIndex
+                        wasAdjusted = finalItems.size != restoredItems.size || finalIndex != safeIndex
+                    }
+
+                    if (finalItems.size > effectiveBatchSize) {
+                        val protectedCount = finalItems.count { !isUntouchedNew(it) && !isUntouchedReview(it) }
+                        val allowedUntouched = (effectiveBatchSize - protectedCount).coerceAtLeast(0)
+                        var keptUntouched = 0
+                        val (shrunkItems, shrunkIndex) = applyTrim(finalItems, finalIndex) { item ->
+                            if (!isUntouchedNew(item) && !isUntouchedReview(item)) {
+                                true
+                            } else if (keptUntouched < allowedUntouched) {
+                                keptUntouched++
+                                true
+                            } else {
+                                false
+                            }
+                        }
+                        finalItems = shrunkItems
+                        finalIndex = shrunkIndex
+                        wasAdjusted = wasAdjusted || finalItems.size != restoredItems.size || finalIndex != safeIndex
+                    }
+
+                    val currentUntouchedNew = finalItems.count(isUntouchedNew)
+                    if (currentUntouchedNew < effectiveNewQuota) {
+                        val extraCapacity = (effectiveBatchSize - finalItems.size).coerceAtLeast(0)
+                        val nonNewCount = finalItems.count { !isUntouchedNew(it) }
+                        val isBacklog = nonNewCount >= effectiveBatchSize
+                        val backlogCap = when {
+                            !isBacklog -> Int.MAX_VALUE
+                            backlogStrategy == "review_only" -> 0
+                            else -> (3 - currentUntouchedNew).coerceAtLeast(0)
+                        }
+                        val needExtraNew = minOf(
+                            effectiveNewQuota - currentUntouchedNew,
+                            extraCapacity,
+                            backlogCap
+                        ).coerceAtLeast(0)
+
+                        if (needExtraNew > 0) {
+                            val existingIds = finalItems.map(getItemId).toSet()
+                            val extraNewItems = getNewItems()
+                                .asSequence()
+                                .filter { filterByLevel(it) && getItemId(it) !in existingIds }
+                                .take(needExtraNew)
+                                .toList()
+                            if (extraNewItems.isNotEmpty()) {
+                                val wasEmpty = finalItems.isEmpty()
+                                finalItems = finalItems + extraNewItems
+                                if (wasEmpty) {
+                                    finalIndex = 0
+                                }
+                                wasAdjusted = true
+                            }
+                        }
+                    }
+
+                    if (finalItems.isEmpty()) {
                         println("🏁 会话校准后剩余待学为空，直接结算今日完成")
                         return SessionLoadResult.Completed(
                             dailyGoal = dailyGoal,
                             completedToday = completedToday
                         )
-                    }
-                    if (adjustedTail.isEmpty()) {
-                        finalItems = adjustedPrefix
-                        finalIndex = 0
-                    } else {
-                        finalItems = adjustedPrefix + adjustedTail
-                        finalIndex = adjustedPrefix.size
-                    }
-                    wasAdjusted = finalItems.size != restoredItems.size || finalIndex != safeIndex
-                } else if (untouchedNewCount < remainingNewQuota) {
-                    val extraCapacity = (effectiveBatchSize - restoredItems.size).coerceAtLeast(0)
-                    val nonNewCount = restoredItems.count { !isUntouchedNew(it) }
-                    val isBacklog = nonNewCount >= effectiveBatchSize
-                    val backlogCap = when {
-                        !isBacklog -> Int.MAX_VALUE
-                        backlogStrategy == "review_only" -> 0
-                        else -> (3 - untouchedNewCount).coerceAtLeast(0)
-                    }
-                    val needExtraNew = minOf(
-                        remainingNewQuota - untouchedNewCount,
-                        extraCapacity,
-                        backlogCap
-                    ).coerceAtLeast(0)
-
-                    if (needExtraNew > 0) {
-                        val existingIds = restoredItems.map(getItemId).toSet()
-                        val extraNewItems = getNewItems()
-                            .asSequence()
-                            .filter { filterByLevel(it) && getItemId(it) !in existingIds }
-                            .take(needExtraNew)
-                            .toList()
-                        if (extraNewItems.isNotEmpty()) {
-                            finalItems = restoredItems + extraNewItems
-                            wasAdjusted = true
-                        }
                     }
                 }
 
@@ -224,7 +289,8 @@ class SessionLoader @Inject constructor(
                     waitingUntil = savedSession.waitingUntil,
                     isAnswerShown = keepAnswerShown,
                     wasAdjusted = wasAdjusted,
-                    dueTimes = cleanedDueTimes
+                    dueTimes = cleanedDueTimes,
+                    level = savedSession.level
                 )
             } else if (restoredItems.isNotEmpty() && safeIndex >= restoredItems.size) {
                 println("🏁 会话已完成")
