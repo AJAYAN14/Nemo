@@ -1,69 +1,93 @@
 package com.jian.nemo.feature.learning.presentation.components.common
 
 import android.content.Context
-import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AccessTime
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Flag
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Whatshot
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import com.jian.nemo.core.designsystem.theme.BentoColors
-import com.jian.nemo.core.designsystem.theme.CleanGradientUtils
-import com.jian.nemo.core.designsystem.theme.LearningPalette
-import com.jian.nemo.core.designsystem.theme.NemoKonfettiColors
-import com.jian.nemo.core.designsystem.theme.NemoNeutrals
-import com.jian.nemo.core.designsystem.theme.OceanTheme
-import com.jian.nemo.core.designsystem.theme.UiPalette
-import com.jian.nemo.feature.learning.R
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jian.nemo.core.designsystem.R as DesignR
+import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import com.jian.nemo.core.designsystem.theme.BentoColors
+import com.jian.nemo.core.designsystem.theme.LearningPalette
+import com.jian.nemo.core.designsystem.theme.NemoKonfettiColors
+import com.jian.nemo.core.designsystem.theme.NemoTheme
+import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.dialog.BonusMode
 import com.jian.nemo.core.ui.component.dialog.BonusStudyDialog
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.feature.learning.R
 import com.jian.nemo.feature.learning.presentation.components.dialogs.DailyAchievementShareDialog
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.dionsegijn.konfetti.compose.KonfettiView
@@ -77,30 +101,8 @@ import kotlin.math.roundToInt
 /**
  * 学习微会话及每日目标达成结算页面组件。
  *
- * 呈现学习汇总数据、出清明细、连击与用时战报，并支持快速开启追加学习。
- *
- * @param title 结算主标题
- * @param subtitle 结算副标题
- * @param completedToday 今日累计完成数
- * @param dailyGoal 每日目标数
- * @param sessionDurationSeconds 学习总用时（秒）
- * @param sessionMaxCombo 本次最高连击数
- * @param sessionNewCount 新词学习数
- * @param sessionReviewCount 复习单词数
- * @param sessionRelearnCount 重学/反复攻克单词数
- * @param tomorrowReviewForecastCount 明日自然到期复习预估数
- * @param showShareDialog 是否展示打卡海报弹窗
- * @param onDismissShareDialog 关闭打卡海报弹窗回调
- * @param onConfirmBonus 追加学习确认回调
- * @param todayDueReviewCount 今日待复习词量
- * @param dailyStreak 连续学习天数
- * @param isGrandAchievement 是否为全天目标达成等重大里程碑（控制庆祝彩纸与仪式感）
- * @param showShareDialog 是否展示打卡海报弹窗
- * @param onDismissShareDialog 关闭打卡海报弹窗回调
- * @param onConfirmBonus 追加学习确认回调
- * @param onBackClick 返回事件回调
+ * 采用 Bento 便当格布局呈现核心战报、24 格离散分段构成进度、复习预估与加餐入口。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LearningFinishedContent(
     title: String = stringResource(R.string.learning_finished_default_title),
@@ -127,53 +129,55 @@ fun LearningFinishedContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isTablet = configuration.screenWidthDp >= 600
+    val isTabletLandscape = isTablet && configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val effectiveTopPadding = topContentPadding ?: (statusBarTop + 60.dp + 16.dp)
+    val effectiveTopPadding = topContentPadding ?: (statusBarTop + 60.dp + 12.dp)
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    // 动态跟随 App 主题色系统
+    val bgColor = if (isDark) LearningPalette.WaitingBgDark else LearningPalette.WaitingBgLight
+    val cardBg = if (isDark) LearningPalette.WaitingCardBgDark else LearningPalette.WaitingCardBgLight
+    val trackIdleColor = if (isDark) LearningPalette.FinishedTrackIdleDark else LearningPalette.FinishedTrackIdleLight
+    val textPrimary = if (isDark) LearningPalette.WaitingTextPrimaryDark else LearningPalette.WaitingTextPrimaryLight
+    val textSecondary = if (isDark) LearningPalette.WaitingTextSecondaryDark else LearningPalette.WaitingTextSecondaryLight
+    val textMuted = if (isDark) LearningPalette.WaitingTextMutedDark else LearningPalette.WaitingTextMutedLight
+    val restBtnBg = if (isDark) LearningPalette.WaitingRestBtnDark else LearningPalette.WaitingRestBtnLight
+    val restBtnText = if (isDark) LearningPalette.WaitingRestBtnTextDark else LearningPalette.WaitingRestBtnTextLight
+    val bonusBg = if (isDark) LearningPalette.FinishedBonusBgDark else LearningPalette.FinishedBonusBgLight
+    val bonusIconBg = if (isDark) LearningPalette.FinishedBonusIconBgDark else LearningPalette.FinishedBonusIconBgLight
+    val bonusText = if (isDark) LearningPalette.FinishedBonusTextDark else LearningPalette.FinishedBonusTextLight
+
     val themePrimary = MaterialTheme.colorScheme.primary
-    val cardBg = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f) else MaterialTheme.colorScheme.surface
-    val cardBorder = if (isDark) MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    val shadowSpotColor = Color.Black.copy(alpha = if (isDark) 0.32f else 0.05f)
-    val shadowAmbientColor = Color.Black.copy(alpha = if (isDark) 0.18f else 0.02f)
+    val accentGreen = BentoColors.AccentGreen
+    val accentBlue = themePrimary
+    val accentOrange = BentoColors.AccentOrange
 
-    val textPrimary = MaterialTheme.colorScheme.onSurface
-    val textSecondary = MaterialTheme.colorScheme.onSurfaceVariant
-
-    // 构成明细配色系统
-    val accentGreen = BentoColors.AccentGreen // 旧词巩固（复习）
-    val accentBlue = BentoColors.AccentBlue  // 新词拓展（新知）
-    val accentGold = BentoColors.AccentOrange  // 反复攻克 / 最高连击金
-    val bonusOrange = UiPalette.BonusOrange // 加餐专属橙
+    val digitFontFamily = remember {
+        FontFamily(Font(DesignR.font.sf_text_medium, FontWeight.Medium))
+    }
 
     // 互斥三分类计算：旧词总数拆解为「顺畅巩固」与「反复攻克」，杜绝一词两算
     val smoothReviewCount = (sessionReviewCount - sessionRelearnCount).coerceAtLeast(0)
-    val relearnCount = sessionRelearnCount
+    val relearnCount = sessionRelearnCount.coerceAtLeast(0)
     val sessionTotalCount = (sessionNewCount + maxOf(sessionReviewCount, sessionRelearnCount)).coerceAtLeast(1)
 
-    // 动效控制器
-    val countUpNumber = remember { Animatable(0f) }
-    val comboAnim = remember { Animatable(0f) }
-    val barProgressAnim = remember { Animatable(0f) }
+    val isInspection = LocalInspectionMode.current
+    val countUpNumber = remember(isInspection, sessionTotalCount) {
+        Animatable(if (isInspection) sessionTotalCount.toFloat() else 0f)
+    }
+    val comboAnim = remember(isInspection, sessionMaxCombo) {
+        Animatable(if (isInspection) sessionMaxCombo.toFloat() else 0f)
+    }
+    val barProgressAnim = remember(isInspection) {
+        Animatable(if (isInspection) 1f else 0f)
+    }
     var showBonusDialog by remember { mutableStateOf(false) }
     var showConfetti by remember { mutableStateOf(false) }
 
-    // 2.4 秒周期的柔和流动着色器
-    val shimmerTransition = rememberInfiniteTransition(label = "ShimmerTransition")
-    val shimmerProgress by shimmerTransition.animateFloat(
-        initialValue = -1.5f,
-        targetValue = 2.5f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ShimmerProgress"
-    )
-
-    // 触发结算仪式感阶梯动画与标点触觉反馈
-    LaunchedEffect(sessionTotalCount, sessionMaxCombo) {
-        // 轻微标点触觉反馈（符合原生分级规范）
+    LaunchedEffect(sessionTotalCount, sessionMaxCombo, isInspection) {
+        if (isInspection) return@LaunchedEffect
         try {
             val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             vibrator?.let {
@@ -216,851 +220,203 @@ fun LearningFinishedContent(
         }
     }
 
+    val displayedNumber = countUpNumber.value.roundToInt()
+    val displayedCombo = comboAnim.value.roundToInt()
+    val durationFormatted = remember(sessionDurationSeconds) {
+        if (sessionDurationSeconds <= 0L) {
+            "1m"
+        } else {
+            val m = sessionDurationSeconds / 60
+            val s = sessionDurationSeconds % 60
+            if (m > 0) "%d:%02d".format(m, s) else "${s}s"
+        }
+    }
+    val heroSubtext = if (sessionDurationSeconds > 0 && sessionTotalCount > 0) {
+        val avgSeconds = String.format(Locale.getDefault(), "%.1f", sessionDurationSeconds.toFloat() / sessionTotalCount)
+        stringResource(R.string.learn_finish_avg_seconds_format, avgSeconds)
+    } else {
+        subtitle
+    }
+
     Box(
-        modifier = modifier.fillMaxSize()
+        modifier = modifier
+            .fillMaxSize()
+            .background(bgColor)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(modifier = Modifier.height(effectiveTopPadding))
-
-            // ==========================================
-            // 1. 核心成就区 (Hero Area - 居中基线对齐，现代通透视觉)
-            // ==========================================
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+        if (isTabletLandscape) {
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 12.dp)
-            ) {
-                // 居中大数字与单位（基线自然对齐，等宽排版杜绝抖动）
-                Row(
-                    verticalAlignment = Alignment.Bottom,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    val displayedNumber = countUpNumber.value.roundToInt()
-                    Text(
-                        text = "$displayedNumber",
-                        fontSize = 64.sp,
-                        fontWeight = FontWeight.Black,
-                        letterSpacing = (-2).sp,
-                        color = textPrimary,
-                        lineHeight = 64.sp,
-                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                    )
-                    Text(
-                        text = stringResource(R.string.learn_finish_unit_word),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textSecondary,
-                        modifier = Modifier.padding(start = 6.dp, bottom = 8.dp)
-                    )
-                }
-
-                // 主标题
-                Text(
-                    text = title,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Black,
-                    letterSpacing = (-0.3).sp,
-                    color = textPrimary
-                )
-
-                // 专注度或副标题动态激励反馈（精致药丸胶囊微徽章）
-                if (sessionDurationSeconds > 0 && sessionTotalCount > 0) {
-                    val avgSeconds = String.format(Locale.getDefault(), "%.1f", sessionDurationSeconds.toFloat() / sessionTotalCount)
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
-                        border = BorderStroke(1.dp, cardBorder.copy(alpha = 0.4f)),
-                        modifier = Modifier.padding(top = 4.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccessTime,
-                                contentDescription = null,
-                                tint = textSecondary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_finish_avg_seconds_format, avgSeconds),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = textSecondary
-                            )
-                        }
-                    }
-                } else {
-                    Text(
-                        text = subtitle,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = textSecondary.copy(alpha = 0.85f),
-                        lineHeight = 18.sp,
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // ==========================================
-            // 2. 今日词量明细卡片（去术语化 + 堆叠比例进度条）
-            // ==========================================
-            Surface(
-                shape = RoundedRectangle(20.dp),
-                color = cardBg,
-                border = BorderStroke(1.dp, cardBorder),
-                shadowElevation = 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = RoundedRectangle(20.dp),
-                        clip = false,
-                        spotColor = shadowSpotColor,
-                        ambientColor = shadowAmbientColor
-                    )
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // 标头行
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = stringResource(R.string.learn_finish_today_word_count),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            color = textPrimary
-                        )
-
-                        Surface(
-                            shape = CircleShape,
-                            color = LearningPalette.SrsEmeraldBgLight.copy(alpha = if (isDark) 0.22f else 1f)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.learn_finish_100_percent_mastered),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = accentGreen,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-
-                    // 独立分段圆角进度条（段间留 2dp 呼吸间隙，段内采用克制的同色系邻近微渐变）
-                    val progressSegments = remember(
-                        smoothReviewCount,
-                        sessionNewCount,
-                        relearnCount,
-                        accentGreen,
-                        accentBlue,
-                        accentGold
-                    ) {
-                        val raw = buildList {
-                            if (smoothReviewCount > 0) add(smoothReviewCount.toFloat() to accentGreen)
-                            if (sessionNewCount > 0) add(sessionNewCount.toFloat() to accentBlue)
-                            if (relearnCount > 0) add(relearnCount.toFloat() to accentGold)
-                        }
-                        val effective = raw.ifEmpty { listOf(1f to accentGreen) }
-                        effective.map { (weight, color) ->
-                            weight to CleanGradientUtils.buildAnalogousHorizontalBrush(color)
-                        }
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(10.dp)
-                            .clip(CircleShape)
-                            .background(if (isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.05f))
-                    ) {
-                        if (barProgressAnim.value > 0f) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth(barProgressAnim.value)
-                                    .fillMaxHeight()
-                                    .clip(CircleShape),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                progressSegments.forEach { (weight, brush) ->
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(weight)
-                                            .fillMaxHeight()
-                                            .clip(RoundedRectangle(3.dp))
-                                            .background(brush)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // 三等分居中结构：与 HTML 设计 1:1 对齐，极简细分割线
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 2.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // 第 1 等份: 旧词巩固
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(bottom = 6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(accentGreen)
-                                )
-                                Text(
-                                    text = stringResource(R.string.learn_finish_old_words_consolidate),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textSecondary
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = "$smoothReviewCount",
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = textPrimary,
-                                    lineHeight = 22.sp
-                                )
-                                Text(
-                                    text = stringResource(R.string.learn_finish_unit_words),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary,
-                                    modifier = Modifier.padding(start = 2.dp, end = 6.dp, bottom = 2.dp)
-                                )
-                                val reviewPercent = ((smoothReviewCount.toFloat() / sessionTotalCount) * 100).roundToInt()
-                                Text(
-                                    text = "$reviewPercent%",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = BentoColors.TextMuted,
-                                    modifier = Modifier.padding(bottom = 2.dp)
-                                )
-                            }
-                        }
-
-                        // 垂直细分割线 1
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(28.dp)
-                                .background(cardBorder.copy(alpha = 0.6f))
-                        )
-
-                        // 第 2 等份: 新词拓展
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(bottom = 6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .clip(CircleShape)
-                                        .background(accentBlue)
-                                )
-                                Text(
-                                    text = stringResource(R.string.learn_finish_new_words_expand),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textSecondary
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.Bottom,
-                                horizontalArrangement = Arrangement.Center
-                            ) {
-                                Text(
-                                    text = "$sessionNewCount",
-                                    fontSize = 22.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = textPrimary,
-                                    lineHeight = 22.sp
-                                )
-                                Text(
-                                    text = stringResource(R.string.learn_finish_unit_words),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary,
-                                    modifier = Modifier.padding(start = 2.dp, end = 6.dp, bottom = 2.dp)
-                                )
-                                val newPercent = ((sessionNewCount.toFloat() / sessionTotalCount) * 100).roundToInt()
-                                Text(
-                                    text = "$newPercent%",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = BentoColors.TextMuted,
-                                    modifier = Modifier.padding(bottom = 2.dp)
-                                )
-                            }
-                        }
-
-                        // 第 3 等份: 攻克 (如果有反复攻克词数)
-                        if (relearnCount > 0) {
-                            // 垂直细分割线 2
-                            Box(
-                                modifier = Modifier
-                                .width(1.dp)
-                                .height(28.dp)
-                                .background(cardBorder.copy(alpha = 0.6f))
-                            )
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(bottom = 6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(accentGold)
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.learn_finish_relearn_conquer),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = textSecondary
-                                    )
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.Bottom,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = "$relearnCount",
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = textPrimary,
-                                        lineHeight = 22.sp
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.learn_finish_unit_words),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = textPrimary,
-                                        modifier = Modifier.padding(start = 2.dp, end = 6.dp, bottom = 2.dp)
-                                    )
-                                    val relearnPercent = ((relearnCount.toFloat() / sessionTotalCount) * 100).roundToInt()
-                                    Text(
-                                        text = "$relearnPercent%",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = BentoColors.TextMuted,
-                                        modifier = Modifier.padding(bottom = 2.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // ==========================================
-            // 3. 最高连击与专注用时（双等分居中排版 + 细分割线）
-            // ==========================================
-            Surface(
-                shape = RoundedRectangle(20.dp),
-                color = cardBg,
-                border = BorderStroke(1.dp, cardBorder),
-                shadowElevation = 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = RoundedRectangle(20.dp),
-                        clip = false,
-                        spotColor = shadowSpotColor,
-                        ambientColor = shadowAmbientColor
-                    )
+                    .fillMaxSize()
+                    .padding(top = effectiveTopPadding, bottom = 24.dp, start = 32.dp, end = 32.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Row(
                     modifier = Modifier
+                        .widthIn(max = 860.dp)
                         .fillMaxWidth()
-                        .padding(vertical = 14.dp, horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(IntrinsicSize.Max),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    // 左半部：最高连击
                     Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Whatshot,
-                                contentDescription = null,
-                                tint = LearningPalette.FinishedDeepOrange,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_finish_max_combo),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textSecondary
-                            )
-                        }
-                        val displayedCombo = comboAnim.value.roundToInt()
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "$displayedCombo",
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Black,
-                                color = textPrimary,
-                                lineHeight = 24.sp,
-                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_finish_unit_times),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary,
-                                modifier = Modifier.padding(start = 3.dp, bottom = 2.dp)
-                            )
-                        }
-                    }
-
-                    // 中间极简垂直分割线
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(32.dp)
-                            .background(cardBorder.copy(alpha = 0.6f))
-                    )
-
-                    // 右半部：专注用时
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccessTime,
-                                contentDescription = null,
-                                tint = NemoNeutrals.Blue600,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_finish_focus_duration),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textSecondary
-                            )
-                        }
-                        val minutes = sessionDurationSeconds / 60
-                        val seconds = sessionDurationSeconds % 60
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            if (minutes > 0) {
-                                Text(
-                                    text = "$minutes",
-                                    fontSize = 24.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = textPrimary,
-                                    lineHeight = 24.sp,
-                                    style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                                )
-                                Text(
-                                    text = stringResource(R.string.learn_finish_unit_minute),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary,
-                                    modifier = Modifier.padding(start = 2.dp, end = 2.dp, bottom = 2.dp)
-                                )
-                            }
-                            Text(
-                                text = if (sessionDurationSeconds > 0) "$seconds" else "1",
-                                fontSize = 24.sp,
-                                fontWeight = FontWeight.Black,
-                                color = textPrimary,
-                                lineHeight = 24.sp,
-                                style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
-                            )
-                            Text(
-                                text = if (sessionDurationSeconds > 0) stringResource(R.string.learn_finish_unit_second) else stringResource(R.string.learn_finish_unit_minute),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary,
-                                modifier = Modifier.padding(start = 2.dp, bottom = 2.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // ==========================================
-            // 4. 复习与预估卡片（今日待复习与明日自然到期预估）
-            // ==========================================
-            Surface(
-                shape = RoundedRectangle(18.dp),
-                color = cardBg,
-                border = BorderStroke(1.dp, cardBorder),
-                shadowElevation = 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .shadow(
-                        elevation = 8.dp,
-                        shape = RoundedRectangle(18.dp),
-                        clip = false,
-                        spotColor = shadowSpotColor,
-                        ambientColor = shadowAmbientColor
-                    )
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                ) {
-                    // 今日待复习词量
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Autorenew,
-                                contentDescription = null,
-                                tint = BentoColors.Primary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_finish_today_due_review),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textSecondary
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "${todayDueReviewCount.coerceAtLeast(0)}",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black,
-                                color = textPrimary
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_finish_unit_words),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary,
-                                modifier = Modifier.padding(bottom = 1.dp)
-                            )
-                        }
-                    }
-
-                    // 极简水平分割线
-                    HorizontalDivider(
-                        modifier = Modifier.fillMaxWidth(),
-                        thickness = 1.dp,
-                        color = cardBorder.copy(alpha = 0.5f)
-                    )
-
-                    // 明日自然到期预估
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CalendarToday,
-                                contentDescription = null,
-                                tint = OceanTheme.Primary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_finish_tomorrow_review_forecast),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textSecondary
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = "${tomorrowReviewForecastCount.coerceAtLeast(0)}",
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black,
-                                color = textPrimary
-                            )
-                            Text(
-                                text = stringResource(R.string.learn_finish_unit_words),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary,
-                                modifier = Modifier.padding(bottom = 1.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            if (showBonusCard) {
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // ==========================================
-                // 5. 今日加餐入口卡片（45° 斜扫光动效）
-                // ==========================================
-                Surface(
-                    onClick = { showBonusDialog = true },
-                    shape = RoundedRectangle(24.dp),
-                    color = if (isDark) LearningPalette.FinishedWarmBgDark else LearningPalette.FinishedWarmBgLight,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = bonusOrange.copy(alpha = if (isDark) 0.35f else 0.20f)
-                    ),
-                    shadowElevation = 0.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(
-                            elevation = 10.dp,
-                            shape = RoundedRectangle(24.dp),
-                            clip = false,
-                            spotColor = shadowSpotColor,
-                            ambientColor = shadowAmbientColor
-                        )
-                        .clip(RoundedRectangle(24.dp))
-                        .drawWithContent {
-                            drawContent()
-                            // 克制内敛的微光流转，消除生硬反光
-                            val width = size.width
-                            val height = size.height
-                            val xOffset = shimmerProgress * width
-
-                            val shimmerBrush = Brush.linearGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    bonusOrange.copy(alpha = if (isDark) 0.14f else 0.20f),
-                                    Color.Transparent
-                                ),
-                                start = Offset(xOffset, 0f),
-                                end = Offset(xOffset + width * 0.35f, height * 1.1f)
-                            )
-                            drawRect(brush = shimmerBrush)
-                        }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Flag,
-                                contentDescription = null,
-                                tint = bonusOrange,
-                                modifier = Modifier.size(26.dp)
-                            )
-
-                            Column(
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.learn_finish_bonus_title),
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textPrimary
-                                )
-                                Text(
-                                    text = stringResource(R.string.learn_finish_bonus_subtitle),
-                                    fontSize = 13.sp,
-                                    color = textSecondary
-                                )
-                            }
-                        }
-
-                        // 右侧亮橙全胶囊标签
-                        Surface(
-                            shape = CircleShape,
-                            color = bonusOrange,
-                            contentColor = Color.White
-                        ) {
-                            Text(
-                                text = stringResource(R.string.learn_finish_btn_go_bonus),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // ==========================================
-            // 6. 底部主操作区 (Primary CTA)
-            // ==========================================
-            if (showNextGroupButton) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    // 左侧：完成今日学习（次要磨砂液态玻璃按钮）
-                    FrostedLiquidGlassButton(
-                        onClick = onBackClick,
-                        shape = RoundedRectangle(18.dp),
-                        border = BorderStroke(1.dp, themePrimary.copy(alpha = if (isDark) 0.35f else 0.45f)),
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Check,
-                            contentDescription = null,
-                            tint = themePrimary,
-                            modifier = Modifier.size(18.dp)
+                        FinishedTopBentoRow(
+                            title = title,
+                            displayedNumber = displayedNumber,
+                            heroSubtext = heroSubtext,
+                            displayedCombo = displayedCombo,
+                            durationFormatted = durationFormatted,
+                            themePrimary = themePrimary,
+                            cardBg = cardBg,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            textMuted = textMuted,
+                            digitFontFamily = digitFontFamily
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.learn_finish_btn_complete_today),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = themePrimary
+                        FinishedForecastRow(
+                            todayDueReviewCount = todayDueReviewCount,
+                            tomorrowReviewForecastCount = tomorrowReviewForecastCount,
+                            cardBg = cardBg,
+                            textPrimary = textPrimary,
+                            textMuted = textMuted,
+                            digitFontFamily = digitFontFamily,
+                            modifier = Modifier.weight(1f),
+                            fillHeight = true
                         )
                     }
 
-                    // 右侧：学习下一组（核心高亮按钮）
-                    ColoredLiquidGlassButton(
-                        onClick = onNextGroupClick,
-                        tint = themePrimary,
-                        shape = RoundedRectangle(18.dp),
-                        border = null,
+                    Column(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxHeight()
+                            .fillMaxHeight(),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = stringResource(R.string.learn_finish_btn_learn_next_group),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                        FinishedBreakdownCard(
+                            smoothReviewCount = smoothReviewCount,
+                            sessionNewCount = sessionNewCount,
+                            relearnCount = relearnCount,
+                            progress = barProgressAnim.value,
+                            cardBg = cardBg,
+                            trackIdleColor = trackIdleColor,
+                            textPrimary = textPrimary,
+                            textSecondary = textSecondary,
+                            accentGreen = accentGreen,
+                            accentBlue = accentBlue,
+                            accentOrange = accentOrange
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(18.dp)
+                        if (showBonusCard) {
+                            FinishedBonusBar(
+                                bonusBg = bonusBg,
+                                bonusIconBg = bonusIconBg,
+                                bonusText = bonusText,
+                                textSecondary = textSecondary,
+                                onClick = { showBonusDialog = true }
+                            )
+                        }
+                        FinishedActionButtons(
+                            showNextGroupButton = showNextGroupButton,
+                            onBackClick = onBackClick,
+                            onNextGroupClick = onNextGroupClick,
+                            themePrimary = themePrimary,
+                            restBtnBg = restBtnBg,
+                            restBtnText = restBtnText
                         )
                     }
                 }
-            } else {
-                ColoredLiquidGlassButton(
-                    onClick = onBackClick,
-                    tint = themePrimary,
-                    shape = RoundedRectangle(18.dp),
-                    border = null,
+            }
+        } else {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxSize()
+            ) {
+                val viewportMinHeight = maxHeight
+                Column(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.learn_finish_btn_complete_today),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    Column(
+                        modifier = Modifier
+                            .then(if (isTablet) Modifier.widthIn(max = 460.dp) else Modifier.fillMaxWidth())
+                            .fillMaxWidth()
+                            .heightIn(min = viewportMinHeight),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Spacer(modifier = Modifier.height(effectiveTopPadding - 14.dp))
+
+                            FinishedTopBentoRow(
+                                title = title,
+                                displayedNumber = displayedNumber,
+                                heroSubtext = heroSubtext,
+                                displayedCombo = displayedCombo,
+                                durationFormatted = durationFormatted,
+                                themePrimary = themePrimary,
+                                cardBg = cardBg,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                textMuted = textMuted,
+                                digitFontFamily = digitFontFamily
+                            )
+
+                            FinishedBreakdownCard(
+                                smoothReviewCount = smoothReviewCount,
+                                sessionNewCount = sessionNewCount,
+                                relearnCount = relearnCount,
+                                progress = barProgressAnim.value,
+                                cardBg = cardBg,
+                                trackIdleColor = trackIdleColor,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                accentGreen = accentGreen,
+                                accentBlue = accentBlue,
+                                accentOrange = accentOrange
+                            )
+
+                            FinishedForecastRow(
+                                todayDueReviewCount = todayDueReviewCount,
+                                tomorrowReviewForecastCount = tomorrowReviewForecastCount,
+                                cardBg = cardBg,
+                                textPrimary = textPrimary,
+                                textMuted = textMuted,
+                                digitFontFamily = digitFontFamily
+                            )
+
+                            if (showBonusCard) {
+                                FinishedBonusBar(
+                                    bonusBg = bonusBg,
+                                    bonusIconBg = bonusIconBg,
+                                    bonusText = bonusText,
+                                    textSecondary = textSecondary,
+                                    onClick = { showBonusDialog = true }
+                                )
+                            }
+                        }
+
+                        Column {
+                            Spacer(modifier = Modifier.height(16.dp))
+                            FinishedActionButtons(
+                                showNextGroupButton = showNextGroupButton,
+                                onBackClick = onBackClick,
+                                onNextGroupClick = onNextGroupClick,
+                                themePrimary = themePrimary,
+                                restBtnBg = restBtnBg,
+                                restBtnText = restBtnText
+                            )
+                            Spacer(modifier = Modifier.height(24.dp))
+                        }
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(28.dp))
         }
 
-        // ==========================================
-        // 7. 五彩纸屑庆祝层（仅在全天重大达成时触发，普通微会话保持克制）
-        // ==========================================
         if (isGrandAchievement) {
             AnimatedVisibility(
                 visible = showConfetti,
@@ -1090,7 +446,6 @@ fun LearningFinishedContent(
             }
         }
 
-        // 今日加餐配置弹窗（居中挑战配置对话框，传递词数与加餐模式）
         if (showBonusDialog) {
             BonusStudyDialog(
                 onDismissRequest = { showBonusDialog = false },
@@ -1101,7 +456,6 @@ fun LearningFinishedContent(
             )
         }
 
-        // 今日打卡成就海报弹窗
         if (showShareDialog) {
             DailyAchievementShareDialog(
                 sessionTotalCount = sessionTotalCount,
@@ -1114,4 +468,699 @@ fun LearningFinishedContent(
     }
 }
 
+@Composable
+private fun FinishedTopBentoRow(
+    title: String,
+    displayedNumber: Int,
+    heroSubtext: String,
+    displayedCombo: Int,
+    durationFormatted: String,
+    themePrimary: Color,
+    cardBg: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    textMuted: Color,
+    digitFontFamily: FontFamily
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // 左侧 7/12：主色纯色高亮核心便当块
+        Box(
+            modifier = Modifier
+                .weight(7f)
+                .fillMaxHeight()
+                .heightIn(min = 186.dp)
+                .clip(RoundedRectangle(24.dp))
+                .background(themePrimary)
+                .padding(20.dp)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = title,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
 
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = "$displayedNumber",
+                            fontSize = 54.sp,
+                            fontFamily = digitFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = (-1).sp,
+                            lineHeight = 54.sp,
+                            color = Color.White,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
+                        Text(
+                            text = stringResource(R.string.learn_finish_unit_word),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.padding(start = 4.dp, bottom = 7.dp)
+                        )
+                    }
+
+                    Text(
+                        text = heroSubtext,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Normal,
+                        color = Color.White.copy(alpha = 0.85f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+
+        // 右侧 5/12：最高连击与专注用时双叠块
+        Column(
+            modifier = Modifier
+                .weight(5f)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedRectangle(20.dp))
+                    .background(cardBg)
+                    .padding(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.learn_finish_max_combo),
+                        fontSize = 11.5.sp,
+                        color = textMuted
+                    )
+                    Row(
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = "$displayedCombo",
+                            fontSize = 26.sp,
+                            fontFamily = digitFontFamily,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 26.sp,
+                            color = textPrimary,
+                            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                        )
+                        Text(
+                            text = stringResource(R.string.learn_finish_unit_times),
+                            fontSize = 12.sp,
+                            color = textSecondary,
+                            modifier = Modifier.padding(start = 3.dp, bottom = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clip(RoundedRectangle(20.dp))
+                    .background(cardBg)
+                    .padding(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = stringResource(R.string.learn_finish_focus_duration),
+                        fontSize = 11.5.sp,
+                        color = textMuted
+                    )
+                    Text(
+                        text = durationFormatted,
+                        fontSize = 24.sp,
+                        fontFamily = digitFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        lineHeight = 24.sp,
+                        color = textPrimary,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinishedBreakdownCard(
+    smoothReviewCount: Int,
+    sessionNewCount: Int,
+    relearnCount: Int,
+    progress: Float,
+    cardBg: Color,
+    trackIdleColor: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    accentGreen: Color,
+    accentBlue: Color,
+    accentOrange: Color
+) {
+    val totalBars = 24
+    val barColors = remember(
+        smoothReviewCount,
+        sessionNewCount,
+        relearnCount,
+        accentGreen,
+        accentBlue,
+        accentOrange
+    ) {
+        val sum = smoothReviewCount + sessionNewCount + relearnCount
+        if (sum <= 0) {
+            List(totalBars) { accentGreen }
+        } else {
+            val counts = listOf(
+                smoothReviewCount to accentGreen,
+                sessionNewCount to accentBlue,
+                relearnCount to accentOrange
+            ).filter { it.first > 0 }
+
+            val allocated = counts.map { (value, color) ->
+                val raw = (value.toFloat() / sum) * totalBars
+                color to raw.toInt().coerceAtLeast(1)
+            }.toMutableList()
+
+            var diff = totalBars - allocated.sumOf { it.second }
+            if (diff != 0 && allocated.isNotEmpty()) {
+                val maxIdx = allocated.indices.maxByOrNull { allocated[it].second } ?: 0
+                allocated[maxIdx] = allocated[maxIdx].first to (allocated[maxIdx].second + diff).coerceAtLeast(1)
+            }
+
+            buildList {
+                allocated.forEach { (color, count) ->
+                    repeat(count) { add(color) }
+                }
+            }.take(totalBars)
+        }
+    }
+
+    val litCount = (progress * totalBars).roundToInt().coerceIn(0, totalBars)
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedRectangle(20.dp))
+            .background(cardBg)
+            .padding(16.dp)
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.learn_finish_today_word_count),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textPrimary
+                )
+                Text(
+                    text = stringResource(R.string.learn_finish_100_percent_mastered),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = accentGreen
+                )
+            }
+
+            // 24 格离散竖向圆角矩形分段进度条
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(3.5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (i in 0 until totalBars) {
+                    val segColor = if (i < litCount) {
+                        barColors.getOrElse(i) { accentGreen }
+                    } else {
+                        trackIdleColor
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(24.dp)
+                            .clip(RoundedRectangle(4.dp))
+                            .background(segColor)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LegendItem(
+                    dotColor = accentGreen,
+                    label = "${stringResource(R.string.learn_finish_old_words_consolidate)} $smoothReviewCount",
+                    textColor = textSecondary
+                )
+                LegendItem(
+                    dotColor = accentBlue,
+                    label = "${stringResource(R.string.learn_finish_new_words_expand)} $sessionNewCount",
+                    textColor = textSecondary
+                )
+                if (relearnCount > 0) {
+                    LegendItem(
+                        dotColor = accentOrange,
+                        label = "${stringResource(R.string.learn_finish_relearn_conquer)} $relearnCount",
+                        textColor = textSecondary
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LegendItem(
+    dotColor: Color,
+    label: String,
+    textColor: Color
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = label,
+            fontSize = 11.5.sp,
+            color = textColor,
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+        )
+    }
+}
+
+@Composable
+private fun FinishedForecastRow(
+    todayDueReviewCount: Int,
+    tomorrowReviewForecastCount: Int,
+    cardBg: Color,
+    textPrimary: Color,
+    textMuted: Color,
+    digitFontFamily: FontFamily,
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .clip(RoundedRectangle(20.dp))
+                .background(cardBg)
+                .padding(16.dp)
+        ) {
+            Column(
+                modifier = if (fillHeight) Modifier.fillMaxHeight() else Modifier,
+                verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.learn_finish_today_due_review),
+                    fontSize = 12.sp,
+                    color = textMuted
+                )
+                Row(
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = "${todayDueReviewCount.coerceAtLeast(0)}",
+                        fontSize = 22.sp,
+                        fontFamily = digitFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        color = textPrimary,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                    Text(
+                        text = stringResource(R.string.learn_finish_unit_words),
+                        fontSize = 12.sp,
+                        color = textMuted,
+                        modifier = Modifier.padding(start = 3.dp, bottom = 2.dp)
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
+                .clip(RoundedRectangle(20.dp))
+                .background(cardBg)
+                .padding(16.dp)
+        ) {
+            Column(
+                modifier = if (fillHeight) Modifier.fillMaxHeight() else Modifier,
+                verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.learn_finish_tomorrow_review_forecast),
+                    fontSize = 12.sp,
+                    color = textMuted
+                )
+                Row(
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    Text(
+                        text = "${tomorrowReviewForecastCount.coerceAtLeast(0)}",
+                        fontSize = 22.sp,
+                        fontFamily = digitFontFamily,
+                        fontWeight = FontWeight.Medium,
+                        color = textPrimary,
+                        style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+                    )
+                    Text(
+                        text = stringResource(R.string.learn_finish_unit_words),
+                        fontSize = 12.sp,
+                        color = textMuted,
+                        modifier = Modifier.padding(start = 3.dp, bottom = 2.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinishedBonusBar(
+    bonusBg: Color,
+    bonusIconBg: Color,
+    bonusText: Color,
+    textSecondary: Color,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedRectangle(20.dp))
+            .background(bonusBg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.weight(1f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(bonusIconBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Add,
+                    contentDescription = null,
+                    tint = bonusText,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.learn_finish_bonus_title),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = bonusText
+                )
+                Text(
+                    text = stringResource(R.string.learn_finish_bonus_subtitle),
+                    fontSize = 12.sp,
+                    color = textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = bonusText,
+            modifier = Modifier.size(20.dp)
+        )
+    }
+}
+
+@Composable
+private fun FinishedActionButtons(
+    showNextGroupButton: Boolean,
+    onBackClick: () -> Unit,
+    onNextGroupClick: () -> Unit,
+    themePrimary: Color,
+    restBtnBg: Color,
+    restBtnText: Color
+) {
+    if (showNextGroupButton) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LiquidButton(
+                onClick = onBackClick,
+                backgroundColor = restBtnBg,
+                shape = RoundedRectangle(16.dp),
+                elevation = 0.dp,
+                useSoftShadow = false,
+                highlight = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Check,
+                        contentDescription = null,
+                        tint = restBtnText,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.learn_finish_btn_complete_today),
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = restBtnText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            LiquidButton(
+                onClick = onNextGroupClick,
+                backgroundColor = themePrimary,
+                shape = RoundedRectangle(16.dp),
+                elevation = 0.dp,
+                useSoftShadow = false,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(50.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Text(
+                        text = stringResource(R.string.learn_finish_btn_learn_next_group),
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
+            }
+        }
+    } else {
+        LiquidButton(
+            onClick = onBackClick,
+            backgroundColor = themePrimary,
+            shape = RoundedRectangle(16.dp),
+            elevation = 0.dp,
+            useSoftShadow = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.learn_finish_btn_complete_today),
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color.White
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FinishedPreviewScaffold(isDark: Boolean) {
+    NemoTheme(darkTheme = isDark) {
+        val backdrop = rememberLayerBackdrop()
+        val bgColor = if (isDark) LearningPalette.WaitingBgDark else LearningPalette.WaitingBgLight
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(bgColor)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+            ) {
+                LearningFinishedContent(
+                    title = stringResource(R.string.learning_finished_default_title),
+                    subtitle = stringResource(R.string.learning_finished_default_subtitle),
+                    completedToday = 32,
+                    dailyGoal = 30,
+                    sessionDurationSeconds = 402L,
+                    sessionMaxCombo = 14,
+                    sessionNewCount = 11,
+                    sessionReviewCount = 21,
+                    sessionRelearnCount = 3,
+                    tomorrowReviewForecastCount = 24,
+                    todayDueReviewCount = 8,
+                    dailyStreak = 12,
+                    showNextGroupButton = true,
+                    topContentPadding = 68.dp
+                )
+            }
+
+            CommonHeader(
+                title = "",
+                onBack = {},
+                backgroundColor = Color.Transparent,
+                backdrop = backdrop,
+                backButtonSize = 48.dp,
+                chromaticAberration = false,
+                centerContent = {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isDark) LearningPalette.BannerOrangeBgDark else LearningPalette.BannerOrangeBgLight,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isDark) LearningPalette.BannerOrangeBorderDark else LearningPalette.BannerOrangeBorderLight
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.learn_screen_badge_daily_streak, 12),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDark) LearningPalette.BannerOrangeTextDark else LearningPalette.BannerOrangeTextLight
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    FrostedLiquidGlassButton(
+                        onClick = {},
+                        backdrop = backdrop,
+                        shape = CircleShape,
+                        hasLens = true,
+                        chromaticAberration = false,
+                        contentPadding = PaddingValues(0.dp),
+                        isInteractive = true,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_share_ios),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(30.dp)
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Preview(name = "Finished Phone Light", widthDp = 390, heightDp = 844)
+@Composable
+private fun FinishedContentPhoneLightPreview() {
+    FinishedPreviewScaffold(isDark = false)
+}
+
+@Preview(
+    name = "Finished Phone Dark",
+    widthDp = 390,
+    heightDp = 844,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun FinishedContentPhoneDarkPreview() {
+    FinishedPreviewScaffold(isDark = true)
+}
+
+@Preview(name = "Finished Tablet Landscape", widthDp = 960, heightDp = 600)
+@Composable
+private fun FinishedContentTabletLandscapePreview() {
+    FinishedPreviewScaffold(isDark = false)
+}
