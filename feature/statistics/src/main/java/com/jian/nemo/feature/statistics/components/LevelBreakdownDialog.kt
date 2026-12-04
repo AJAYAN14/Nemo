@@ -27,7 +27,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -43,7 +46,7 @@ import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.Rubik
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.ui.component.dialog.NemoWindowBlurBehind
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.feature.statistics.LevelPredictionInfo
 import com.jian.nemo.feature.statistics.OverallPredictionSummary
 import com.jian.nemo.feature.statistics.R
@@ -221,21 +224,22 @@ internal fun LevelBreakdownDialogCard(
                     )
                 }
 
-                FrostedLiquidGlassButton(
+                LiquidButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onDismiss()
                     },
+                    backgroundColor = MaterialTheme.colorScheme.primary,
                     shape = CircleShape,
-                    hasLens = true,
-                    contentPadding = PaddingValues(0.dp),
+                    elevation = 0.dp,
+                    highlight = true,
                     isInteractive = true,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_google_close_rounded_bold),
                         contentDescription = stringResource(com.jian.nemo.core.ui.R.string.core_ui_dialog_cd_close),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -389,22 +393,39 @@ internal fun LevelBreakdownDialogCard(
                         )
                     }
 
+                    val lineColor = if (isDone) color.copy(alpha = 0.4f)
+                    else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(IntrinsicSize.Min)
                             .graphicsLayer {
                                 alpha = rowAlpha
                                 translationY = rowOffsetY
                             }
+                            .drawBehind {
+                                if (!isLast) {
+                                    val centerX = 9.dp.toPx()
+                                    val startY = 32.dp.toPx()
+                                    val endY = (size.height + 6.dp.toPx()).coerceAtLeast(startY)
+                                    if (endY > startY) {
+                                        drawLine(
+                                            color = lineColor,
+                                            start = Offset(centerX, startY),
+                                            end = Offset(centerX, endY),
+                                            strokeWidth = 1.5.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
+                                    }
+                                }
+                            }
                     ) {
-                        // 左侧时间轴列
-                        Column(
+                        // 左侧时间轴节点
+                        Box(
                             modifier = Modifier
-                                .width(18.dp)
-                                .fillMaxHeight()
-                                .padding(top = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                                .padding(top = 10.dp)
+                                .size(18.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             when {
                                 isDone -> {
@@ -449,34 +470,15 @@ internal fun LevelBreakdownDialogCard(
                                 }
                                 else -> {
                                     Box(
-                                        modifier = Modifier.size(18.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(12.dp)
-                                                .border(
-                                                    width = 1.5.dp,
-                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                                                    shape = CircleShape
-                                                )
-                                        )
-                                    }
+                                        modifier = Modifier
+                                            .size(12.dp)
+                                            .border(
+                                                width = 1.5.dp,
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                                                shape = CircleShape
+                                            )
+                                    )
                                 }
-                            }
-
-                            if (!isLast) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(vertical = 4.dp)
-                                        .width(1.5.dp)
-                                        .weight(1f)
-                                        .clip(RoundedRectangle(1.dp))
-                                        .background(
-                                            if (isDone) color.copy(alpha = 0.4f)
-                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
-                                        )
-                                )
                             }
                         }
 
@@ -637,11 +639,23 @@ internal fun LevelBreakdownDialogCard(
 
                             AnimatedVisibility(
                                 visible = isExpanded && prediction != null,
-                                enter = fadeIn() + expandVertically(
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioLowBouncy)
+                                enter = fadeIn(
+                                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing)
+                                ) + expandVertically(
+                                    expandFrom = Alignment.Top,
+                                    animationSpec = spring(
+                                        stiffness = 340f,
+                                        dampingRatio = 0.82f
+                                    )
                                 ),
-                                exit = fadeOut() + shrinkVertically(
-                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+                                exit = fadeOut(
+                                    animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing)
+                                ) + shrinkVertically(
+                                    shrinkTowards = Alignment.Top,
+                                    animationSpec = spring(
+                                        stiffness = 380f,
+                                        dampingRatio = 0.9f
+                                    )
                                 )
                             ) {
                                 if (prediction != null) {

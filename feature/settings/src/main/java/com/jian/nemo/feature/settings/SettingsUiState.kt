@@ -94,6 +94,7 @@ data class SettingsUiState(
     val pendingRestoreContent: String? = null,
     val restorePreview: com.jian.nemo.core.data.manager.ImportPreview? = null,
     val restoreSuccessMessage: String? = null,
+    val importProgress: com.jian.nemo.core.domain.repository.DataImportProgress? = null,
     val isDictionaryReady: Boolean = false,
     val isDictionarySyncing: Boolean = false,
     val isInitialSyncReady: Boolean = false
@@ -207,4 +208,6 @@ sealed interface SettingsEvent {
     data object ConfirmRestore : SettingsEvent
     data object CancelRestorePreview : SettingsEvent
     data object ClearRestoreSuccess : SettingsEvent
+    data object DismissImportProgress : SettingsEvent
+    data object RetryImportCloudSync : SettingsEvent
 }

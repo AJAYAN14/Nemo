@@ -28,10 +28,11 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import android.os.Build
+import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -84,7 +85,15 @@ fun LiquidToggle(
     val surfaceColor = MaterialTheme.colorScheme.surface
 
     val density = LocalDensity.current
-    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
+    val triggerToggleHaptic: (Boolean) -> Unit = { isOn ->
+        val feedbackConstant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (isOn) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        view.performHapticFeedback(feedbackConstant)
+    }
     val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
     val dragWidth = with(density) { 20f.dp.toPx() }
     val animationScope = rememberCoroutineScope()
@@ -149,6 +158,7 @@ fun LiquidToggle(
                     var isDragging = false
                     val touchSlop = viewConfiguration.touchSlop
                     var accumulatedDragX = 0f
+                    var wasPastThreshold = fraction >= 0.5f
                     val pointerId = down.id
 
                     while (true) {
@@ -160,7 +170,7 @@ fun LiquidToggle(
                             if (!isDragging) {
                                 // 点击 (Tap)：切换状态并触发弹簧弹性滑动
                                 val nextState = !currentSelected()
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                triggerToggleHaptic(nextState)
                                 if (optimisticToggle) {
                                     fraction = if (nextState) 1f else 0f
                                     dampedDragAnimation.animateToValue(fraction)
@@ -170,9 +180,6 @@ fun LiquidToggle(
                                 // 拖拽结束：吸附到 0 或 1
                                 val finalSelected = fraction >= 0.5f
                                 val current = currentSelected()
-                                if (finalSelected != current) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
                                 if (optimisticToggle) {
                                     fraction = if (finalSelected) 1f else 0f
                                     dampedDragAnimation.animateToValue(fraction)
@@ -204,6 +211,11 @@ fun LiquidToggle(
                                 fraction =
                                     if (isLtr) (fraction + delta).fastCoerceIn(0f, 1f)
                                     else (fraction - delta).fastCoerceIn(0f, 1f)
+                                val isNowPastThreshold = fraction >= 0.5f
+                                if (isNowPastThreshold != wasPastThreshold) {
+                                    wasPastThreshold = isNowPastThreshold
+                                    triggerToggleHaptic(isNowPastThreshold)
+                                }
                                 dampedDragAnimation.updateValue(fraction)
                             }
                         } else {
@@ -213,6 +225,11 @@ fun LiquidToggle(
                             fraction =
                                 if (isLtr) (fraction + delta).fastCoerceIn(0f, 1f)
                                 else (fraction - delta).fastCoerceIn(0f, 1f)
+                            val isNowPastThreshold = fraction >= 0.5f
+                            if (isNowPastThreshold != wasPastThreshold) {
+                                wasPastThreshold = isNowPastThreshold
+                                triggerToggleHaptic(isNowPastThreshold)
+                            }
                             dampedDragAnimation.updateValue(fraction)
                         }
                     }

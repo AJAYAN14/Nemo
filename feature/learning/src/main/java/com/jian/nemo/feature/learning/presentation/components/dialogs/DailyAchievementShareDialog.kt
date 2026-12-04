@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -37,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.ui.R as CoreUiR
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.core.ui.util.PosterExportHelper
 import com.jian.nemo.feature.learning.R
 import kotlinx.coroutines.CancellationException
@@ -464,21 +465,21 @@ fun DailyAchievementShareDialog(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // 3. 底部操作栏下方居中放置轻量圆形半透明关闭按钮
-            IconButton(
+            // 3. 底部操作栏下方居中放置液态关闭按钮
+            LiquidButton(
                 onClick = onDismissRequest,
-                modifier = Modifier
-                    .size(42.dp)
-                    .background(
-                        color = Color.White.copy(alpha = 0.22f),
-                        shape = CircleShape
-                    )
+                backgroundColor = MaterialTheme.colorScheme.primary,
+                shape = CircleShape,
+                elevation = 0.dp,
+                highlight = true,
+                isInteractive = true,
+                modifier = Modifier.size(44.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    painter = painterResource(id = DesignR.drawable.ic_google_close_rounded_bold),
                     contentDescription = stringResource(R.string.action_close),
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp)
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }

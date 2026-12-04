@@ -351,7 +351,6 @@ class AuthRepositoryImpl @Inject constructor(
     ) {
         var shouldNotifySync = false
         var forceFullReconcile = false
-        var needSeed = false
 
         authStateMutex.withLock {
             val existingUser = userDao.getCurrentUserSnapshot()
@@ -369,14 +368,10 @@ class AuthRepositoryImpl @Inject constructor(
             _isCloudSessionExpired.value = false
             _isSessionResolved.value = true
 
-            needSeed = ensureSeedAndDictCheck && (existingUser == null || isAccountSwitch)
             shouldNotifySync = isAccountSwitch || isSameUserReauth || existingUser == null
             forceFullReconcile = isSameUserReauth
         }
 
-        if (needSeed) {
-            dataSeedService.ensureDataSeeded()
-        }
         if (shouldNotifySync) {
             realtimeSyncController.onAuthenticatedSession(
                 userId = userInfo.id,

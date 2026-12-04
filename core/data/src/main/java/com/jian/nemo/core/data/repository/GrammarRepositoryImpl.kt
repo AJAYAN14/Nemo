@@ -354,6 +354,7 @@ class GrammarRepositoryImpl @Inject constructor(
         try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
             grammarStudyStateDao.resetAllProgress(now)
+            grammarStudyStateDao.deletePureProgressRows()
             println("⚠️ 所有语法进度已重置")
             Result.Success(Unit)
         } catch (e: Exception) {

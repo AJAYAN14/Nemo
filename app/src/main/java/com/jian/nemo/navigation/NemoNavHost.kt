@@ -28,7 +28,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -93,7 +95,9 @@ import com.jian.nemo.feature.test.navigation.navigateToTestSettings
 import com.jian.nemo.feature.user.AccountManagementModalDialog
 import com.jian.nemo.feature.user.AccountManagementScreen
 import com.jian.nemo.feature.user.navigation.userGraph
+import com.jian.nemo.feature.user.navigation.ROUTE_INITIAL_SYNC
 import com.jian.nemo.feature.user.navigation.ROUTE_LOGIN
+import com.jian.nemo.feature.user.navigation.ROUTE_PROFILE_SETUP
 
 // 为底部导航优化的交叉淡入淡出动画
 object BottomNavTransition {
@@ -188,8 +192,10 @@ fun NemoNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
     authViewModel: AuthViewModel = hiltViewModel(),
+    shouldRequireInitialSync: suspend () -> Boolean = { false },
     onCheckUpdate: () -> Unit = {}
 ) {
+    val coroutineScope = rememberCoroutineScope()
     // 主界面路由白名单（使用底部导航栏的页面）
     val mainScreenRoutes = remember {
         setOf(
@@ -284,15 +290,24 @@ fun NemoNavHost(
         ) {
 
             val authUiState by authViewModel.uiState.collectAsState()
+            var hasDispatchedSplash by remember { mutableStateOf(false) }
 
             SplashScreen(
                 isAuthReady = authUiState.isAuthChecked,
                 onTimeout = {
-                    // 根据登录状态分配起始页面
+                    if (hasDispatchedSplash) return@SplashScreen
+                    hasDispatchedSplash = true
                     val isLoggedIn = authUiState.isLoggedIn
                     if (isLoggedIn) {
-                        navController.navigate(NavDestination.LEARNING) {
-                            popUpTo("splash") { inclusive = true }
+                        coroutineScope.launch {
+                            val targetRoute = if (shouldRequireInitialSync()) {
+                                ROUTE_INITIAL_SYNC
+                            } else {
+                                NavDestination.LEARNING
+                            }
+                            navController.navigate(targetRoute) {
+                                popUpTo("splash") { inclusive = true }
+                            }
                         }
                     } else {
                         navController.navigate(ROUTE_LOGIN) {
@@ -1163,19 +1178,35 @@ fun NemoNavHost(
             onLoginSuccess = { isNewUser ->
                 if (isNewUser) {
                     // 新用户登录成功后跳转到引导页完善资料
-                    navController.navigate(com.jian.nemo.feature.user.navigation.ROUTE_PROFILE_SETUP) {
+                    navController.navigate(ROUTE_PROFILE_SETUP) {
                         popUpTo(0)
                     }
                 } else {
-                    navController.navigate(NavDestination.LEARNING) {
+                    navController.navigate(ROUTE_INITIAL_SYNC) {
                         popUpTo(0)
                     }
                 }
             },
             onSetupComplete = {
-                // 引导完成，跳转主页
+                coroutineScope.launch {
+                    val targetRoute = if (shouldRequireInitialSync()) {
+                        ROUTE_INITIAL_SYNC
+                    } else {
+                        NavDestination.LEARNING
+                    }
+                    navController.navigate(targetRoute) {
+                        popUpTo(ROUTE_PROFILE_SETUP) { inclusive = true }
+                    }
+                }
+            },
+            onInitialSyncComplete = {
                 navController.navigate(NavDestination.LEARNING) {
-                    popUpTo(com.jian.nemo.feature.user.navigation.ROUTE_PROFILE_SETUP) { inclusive = true }
+                    popUpTo(0)
+                }
+            },
+            onInitialSyncLogout = {
+                navController.navigate(ROUTE_LOGIN) {
+                    popUpTo(0)
                 }
             },
             onNavigateToReLogin = {

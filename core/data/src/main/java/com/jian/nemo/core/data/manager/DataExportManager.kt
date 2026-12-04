@@ -3,6 +3,7 @@ package com.jian.nemo.core.data.manager
 import android.content.Context
 import android.util.Log
 
+import com.jian.nemo.core.common.util.DateTimeUtils
 import com.jian.nemo.core.data.local.NemoDatabase
 import com.jian.nemo.core.data.local.entity.GrammarWrongAnswerEntity
 import com.jian.nemo.core.data.local.entity.WrongAnswerEntity
@@ -16,7 +17,10 @@ import com.jian.nemo.core.data.local.entity.FavoriteQuestionEntity
 import com.jian.nemo.core.domain.model.*
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.DataExportRepository
+import com.jian.nemo.core.domain.repository.DataImportProgress
+import com.jian.nemo.core.domain.repository.DataImportStage
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.sync.FullReconcilePhase
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import androidx.room.withTransaction
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -459,14 +463,31 @@ class DataExportManager @Inject constructor(
      * 导入数据
      * @param dataString 可能是压缩的 Base64 字符串，也可能是原始 JSON
      */
-    suspend fun importData(dataString: String, strategy: ImportStrategy = ImportStrategy.MERGE): ImportResult = withContext(Dispatchers.IO) {
-        if (!dictionarySyncManager.get().isDictionaryReady()) {
-            return@withContext ImportResult(false, "基础词库尚未准备就绪，请等待词库下载完成后再进行导入")
+    suspend fun importData(dataString: String, strategy: ImportStrategy = ImportStrategy.MERGE): ImportResult {
+        val progress = importDataWithProgress(dataString, strategy)
+        return when (progress.stage) {
+            DataImportStage.SUCCESS,
+            DataImportStage.CLOUD_SYNC_FAILED -> ImportResult(true, progress.summaryMessage ?: "导入成功！")
+            else -> ImportResult(false, progress.errorReason ?: "导入失败")
         }
-        // 设置回滚用：缓存旧值（完整快照，确保所有字段可回滚）
+    }
+
+    suspend fun importDataWithProgress(
+        dataString: String,
+        strategy: ImportStrategy = ImportStrategy.MERGE,
+        onProgress: (DataImportProgress) -> Unit = {}
+    ): DataImportProgress = withContext(Dispatchers.IO) {
+        if (!dictionarySyncManager.get().isDictionaryReady()) {
+            val err = "基础词库尚未准备就绪，请等待词库下载完成后再进行导入"
+            return@withContext DataImportProgress(
+                stage = DataImportStage.LOCAL_FAILED,
+                errorReason = err
+            ).also(onProgress)
+        }
         var oldSettingsSnapshot: ExportAppSettings? = null
         try {
             Log.d(TAG, "开始导入数据 (策略: $strategy)...")
+            onProgress(DataImportProgress(stage = DataImportStage.PARSING))
 
             val jsonString = if (BackupCompression.isCompressed(dataString)) {
                 BackupCompression.decompress(dataString)
@@ -476,21 +497,30 @@ class DataExportManager @Inject constructor(
 
             val exportData = json.decodeFromString<NemoExportData>(jsonString)
 
-            // 第一道防线：版本校验 + 数据清洗
             val validationResult = BackupValidator.validate(exportData)
             val cleanedData = validationResult.data
             val userData = cleanedData.userData
 
-            // 先执行数据库事务（不改动设置）
-            val stats = when (strategy) {
-                ImportStrategy.MERGE -> importMerge(userData)
-                ImportStrategy.REPLACE -> importReplace(userData)
+            val totalLocalItems = userData.wordProgress.size + userData.grammarProgress.size + userData.studyRecords.size
+            onProgress(DataImportProgress(stage = DataImportStage.WRITING_LOCAL, completedItems = 0, totalItems = totalLocalItems))
+
+            val onLocalWriteProgress: (Int, Int) -> Unit = { completed, total ->
+                onProgress(
+                    DataImportProgress(
+                        stage = DataImportStage.WRITING_LOCAL,
+                        completedItems = completed,
+                        totalItems = total
+                    )
+                )
             }
 
-            // 导入成功后执行数据去重修复
+            val stats = when (strategy) {
+                ImportStrategy.MERGE -> importMerge(userData, onLocalWriteProgress)
+                ImportStrategy.REPLACE -> importReplace(userData, onLocalWriteProgress)
+            }
+
             repairDataDuplicates()
 
-            // 数据库事务成功后才应用设置，避免事务失败导致设置不一致
             userData.settings?.let { settings ->
                 oldSettingsSnapshot = captureSettingsSnapshot()
                 applySettings(settings)
@@ -498,13 +528,63 @@ class DataExportManager @Inject constructor(
 
             val validationSummary = validationResult.toSummary()
             val suffix = if (validationSummary.isNotEmpty()) "\n校验提示: $validationSummary" else ""
+            val summaryMessage = "导入成功！\n单词: 更新${stats.wordUpdateCount} / 新增${stats.wordInsertCount} / 跳过${stats.wordSkipCount}\n语法: 更新${stats.grammarUpdateCount} / 新增${stats.grammarInsertCount} / 跳过${stats.grammarSkipCount}$suffix"
             Log.d(TAG, "导入完成: 单词更新${stats.wordUpdateCount}/新增${stats.wordInsertCount}/跳过${stats.wordSkipCount}, 语法更新${stats.grammarUpdateCount}/新增${stats.grammarInsertCount}/跳过${stats.grammarSkipCount}")
-            runCatching { realtimeSyncController.enqueueFullReconcile(forceOverwriteShards = true) }
-            ImportResult(true, "导入成功！\n单词: 更新${stats.wordUpdateCount} / 新增${stats.wordInsertCount} / 跳过${stats.wordSkipCount}\n语法: 更新${stats.grammarUpdateCount} / 新增${stats.grammarInsertCount} / 跳过${stats.grammarSkipCount}$suffix")
 
+            onProgress(
+                DataImportProgress(
+                    stage = DataImportStage.SYNCING_CLOUD,
+                    completedItems = 0,
+                    totalItems = 0,
+                    summaryMessage = summaryMessage
+                )
+            )
+
+            val syncOutcome = try {
+                realtimeSyncController.enqueueFullReconcileWithProgress(forceOverwriteShards = true) { syncProgress ->
+                    if (syncProgress.phase == FullReconcilePhase.UPLOADING || syncProgress.phase == FullReconcilePhase.RECONCILING) {
+                        onProgress(
+                            DataImportProgress(
+                                stage = DataImportStage.SYNCING_CLOUD,
+                                completedItems = syncProgress.completedItems,
+                                totalItems = syncProgress.totalItems,
+                                summaryMessage = summaryMessage
+                            )
+                        )
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "导入后触发云端全量对账失败，已交由后台队列重试: ${e.message}", e)
+                com.jian.nemo.core.domain.sync.FullReconcileOutcome(
+                    success = false,
+                    errorMessage = e.message ?: "触发云端同步失败"
+                )
+            }
+
+            val finalProgress = if (syncOutcome.success) {
+                DataImportProgress(
+                    stage = DataImportStage.SUCCESS,
+                    completedItems = syncOutcome.uploadedItems,
+                    totalItems = syncOutcome.totalItems,
+                    summaryMessage = summaryMessage
+                )
+            } else {
+                DataImportProgress(
+                    stage = DataImportStage.CLOUD_SYNC_FAILED,
+                    completedItems = syncOutcome.uploadedItems,
+                    totalItems = syncOutcome.totalItems,
+                    summaryMessage = summaryMessage,
+                    errorReason = syncOutcome.errorMessage ?: "上传云端失败，请检查网络后重试"
+                )
+            }
+            onProgress(finalProgress)
+            finalProgress
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "导入失败", e)
-            // 回滚设置（仅在设置已被修改的情况下）
             oldSettingsSnapshot?.let {
                 try {
                     restoreSettingsSnapshot(it)
@@ -516,9 +596,12 @@ class DataExportManager @Inject constructor(
             val errorMsg = when (e) {
                 is kotlinx.serialization.SerializationException -> "文件格式异常，无法解析"
                 is IllegalArgumentException -> e.message ?: "数据校验失败"
-                else -> "导入失败: ${e.message}"
+                else -> "导入失败: ${e.message ?: e::class.java.simpleName}"
             }
-            ImportResult(false, errorMsg)
+            DataImportProgress(
+                stage = DataImportStage.LOCAL_FAILED,
+                errorReason = errorMsg
+            ).also(onProgress)
         }
     }
 
@@ -629,9 +712,13 @@ class DataExportManager @Inject constructor(
             val targetLocalId = localWordRawIdMap[remote.rawId]?.id
             if (targetLocalId == null) { wordSkip++; return@forEach }
             val local = localWordStates[targetLocalId]
-            if (local == null) { wordInsert++ }
-            else if (remote.lastModifiedTime > local.lastModifiedTime) { wordUpdate++ }
-            else { wordSkip++ }
+            if (local == null) {
+                wordInsert++
+            } else if (remote.lastModifiedTime > local.lastModifiedTime || (local.isResetEmptyProgress() && remote.hasActiveState())) {
+                wordUpdate++
+            } else {
+                wordSkip++
+            }
         }
 
         val grammarDao = database.grammarDao()
@@ -645,9 +732,13 @@ class DataExportManager @Inject constructor(
             val targetLocalId = localGrammarRawIdMap[remote.rawId]?.id
             if (targetLocalId == null) { grammarSkip++; return@forEach }
             val local = localGrammarStates[targetLocalId]
-            if (local == null) { grammarInsert++ }
-            else if (remote.lastModifiedTime > local.lastModifiedTime) { grammarUpdate++ }
-            else { grammarSkip++ }
+            if (local == null) {
+                grammarInsert++
+            } else if (remote.lastModifiedTime > local.lastModifiedTime || (local.isResetEmptyProgress() && remote.hasActiveState())) {
+                grammarUpdate++
+            } else {
+                grammarSkip++
+            }
         }
 
         val wrongAnswerDao = database.wrongAnswerDao()
@@ -716,13 +807,19 @@ class DataExportManager @Inject constructor(
     /**
      * MERGE 模式：智能合并
      */
-    private suspend fun importMerge(userData: UserData): ImportStats {
+    private suspend fun importMerge(
+        userData: UserData,
+        onLocalProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): ImportStats {
         var wordUpdateCount = 0
         var wordInsertCount = 0
         var wordSkipCount = 0
         var grammarUpdateCount = 0
         var grammarInsertCount = 0
         var grammarSkipCount = 0
+        val importNow = DateTimeUtils.getCurrentCompensatedMillis()
+        val totalItems = userData.wordProgress.size + userData.grammarProgress.size + userData.studyRecords.size
+        var processedItems = 0
 
         database.withTransaction {
                 val wordDao = database.wordDao()
@@ -734,6 +831,10 @@ class DataExportManager @Inject constructor(
 
                 val wordIdRedirectMap = mutableMapOf<Int, Int>()
                 userData.wordProgress.forEach { remoteWord ->
+                    processedItems++
+                    if (processedItems % 50 == 0 || processedItems == totalItems) {
+                        onLocalProgress(processedItems, totalItems)
+                    }
                     val targetLocalId = localWordRawIdMap[remoteWord.rawId]?.id
                     if (targetLocalId == null) {
                         wordSkipCount++
@@ -743,8 +844,11 @@ class DataExportManager @Inject constructor(
                     wordIdRedirectMap[remoteWord.wordId] = targetLocalId
 
                     val localState = localWordStates[targetLocalId]
+                    val effectiveModifiedTime = maxOf(remoteWord.lastModifiedTime, importNow)
                     if (localState != null) {
-                        if (remoteWord.lastModifiedTime > localState.lastModifiedTime) {
+                        val isResetEmptyOverride = localState.isResetEmptyProgress() && remoteWord.hasActiveState()
+                        val shouldOverwrite = remoteWord.lastModifiedTime > localState.lastModifiedTime || isResetEmptyOverride
+                        if (shouldOverwrite) {
                             wordUpdateCount++
                             wordStudyStateDao.insert(WordStudyStateEntity(
                                 wordId = targetLocalId,
@@ -753,9 +857,9 @@ class DataExportManager @Inject constructor(
                                 difficulty = remoteWord.difficulty,
                                 interval = remoteWord.interval,
                                 nextReviewDate = remoteWord.nextReviewDate,
-                                isFavorite = remoteWord.isFavorite,
-                                isSkipped = remoteWord.isSkipped,
-                                lastModifiedTime = remoteWord.lastModifiedTime,
+                                isFavorite = if (isResetEmptyOverride) (localState.isFavorite || remoteWord.isFavorite) else remoteWord.isFavorite,
+                                isSkipped = if (isResetEmptyOverride) (localState.isSkipped || remoteWord.isSkipped) else remoteWord.isSkipped,
+                                lastModifiedTime = effectiveModifiedTime,
                                 lastReviewedDate = remoteWord.lastReviewedDate,
                                 firstLearnedDate = remoteWord.firstLearnedDate,
                                 type = remoteWord.type,
@@ -776,7 +880,7 @@ class DataExportManager @Inject constructor(
                             nextReviewDate = remoteWord.nextReviewDate,
                             isFavorite = remoteWord.isFavorite,
                             isSkipped = remoteWord.isSkipped,
-                            lastModifiedTime = remoteWord.lastModifiedTime,
+                            lastModifiedTime = effectiveModifiedTime,
                             lastReviewedDate = remoteWord.lastReviewedDate,
                             firstLearnedDate = remoteWord.firstLearnedDate,
                             type = remoteWord.type,
@@ -795,6 +899,10 @@ class DataExportManager @Inject constructor(
 
                 val grammarIdRedirectMap = mutableMapOf<Int, Int>()
                 userData.grammarProgress.forEach { remoteGrammar ->
+                    processedItems++
+                    if (processedItems % 50 == 0 || processedItems == totalItems) {
+                        onLocalProgress(processedItems, totalItems)
+                    }
                     val targetLocalId = localGrammarRawIdMap[remoteGrammar.rawId]?.id
                     if (targetLocalId == null) {
                         grammarSkipCount++
@@ -804,8 +912,11 @@ class DataExportManager @Inject constructor(
                     grammarIdRedirectMap[remoteGrammar.grammarId] = targetLocalId
 
                     val localState = localGrammarStates[targetLocalId]
+                    val effectiveModifiedTime = maxOf(remoteGrammar.lastModifiedTime, importNow)
                     if (localState != null) {
-                         if (remoteGrammar.lastModifiedTime > localState.lastModifiedTime) {
+                         val isResetEmptyOverride = localState.isResetEmptyProgress() && remoteGrammar.hasActiveState()
+                         val shouldOverwrite = remoteGrammar.lastModifiedTime > localState.lastModifiedTime || isResetEmptyOverride
+                         if (shouldOverwrite) {
                             grammarUpdateCount++
                             grammarStudyStateDao.insert(GrammarStudyStateEntity(
                                 grammarId = targetLocalId,
@@ -814,9 +925,9 @@ class DataExportManager @Inject constructor(
                                 difficulty = remoteGrammar.difficulty,
                                 interval = remoteGrammar.interval,
                                 nextReviewDate = remoteGrammar.nextReviewDate,
-                                isFavorite = remoteGrammar.isFavorite,
-                                isSkipped = remoteGrammar.isSkipped,
-                                lastModifiedTime = remoteGrammar.lastModifiedTime,
+                                isFavorite = if (isResetEmptyOverride) (localState.isFavorite || remoteGrammar.isFavorite) else remoteGrammar.isFavorite,
+                                isSkipped = if (isResetEmptyOverride) (localState.isSkipped || remoteGrammar.isSkipped) else remoteGrammar.isSkipped,
+                                lastModifiedTime = effectiveModifiedTime,
                                 lastReviewedDate = remoteGrammar.lastReviewedDate,
                                 firstLearnedDate = remoteGrammar.firstLearnedDate,
                                 type = remoteGrammar.type,
@@ -836,7 +947,7 @@ class DataExportManager @Inject constructor(
                              interval = remoteGrammar.interval,
                              nextReviewDate = remoteGrammar.nextReviewDate,
                              isFavorite = remoteGrammar.isFavorite,
-                             lastModifiedTime = remoteGrammar.lastModifiedTime,
+                             lastModifiedTime = effectiveModifiedTime,
                              lastReviewedDate = remoteGrammar.lastReviewedDate,
                              firstLearnedDate = remoteGrammar.firstLearnedDate,
                              type = remoteGrammar.type,
@@ -954,7 +1065,12 @@ class DataExportManager @Inject constructor(
                 val studyRecordDao = database.studyRecordDao()
                 val localStudyRecords = studyRecordDao.getAllStudyRecordsSync().associateBy { it.date }
                 userData.studyRecords.forEach { remote ->
+                    processedItems++
+                    if (processedItems % 50 == 0 || processedItems == totalItems) {
+                        onLocalProgress(processedItems, totalItems)
+                    }
                     val local = localStudyRecords[remote.date]
+                    val effectiveRecordTime = maxOf(remote.timestamp, importNow)
                     if (local == null) {
                         studyRecordDao.insert(StudyRecordEntity(
                             date = remote.date,
@@ -965,18 +1081,30 @@ class DataExportManager @Inject constructor(
                             skippedWords = remote.skippedWords,
                             skippedGrammars = remote.skippedGrammars,
                             testCount = remote.testCount,
-                            timestamp = remote.timestamp
+                            isDeleted = false,
+                            deletedTime = 0L,
+                            timestamp = effectiveRecordTime
                         ))
-                    } else if (remote.timestamp > local.timestamp) {
+                    } else if (remote.timestamp > local.timestamp ||
+                        remote.learnedWords > local.learnedWords ||
+                        remote.learnedGrammars > local.learnedGrammars ||
+                        remote.reviewedWords > local.reviewedWords ||
+                        remote.reviewedGrammars > local.reviewedGrammars ||
+                        remote.skippedWords > local.skippedWords ||
+                        remote.skippedGrammars > local.skippedGrammars ||
+                        remote.testCount > local.testCount
+                    ) {
                         studyRecordDao.insert(local.copy(
-                            learnedWords = maxOf(local.learnedWords, remote.learnedWords), // 倾向于保留更大数据或 LWW
+                            learnedWords = maxOf(local.learnedWords, remote.learnedWords),
                             learnedGrammars = maxOf(local.learnedGrammars, remote.learnedGrammars),
                             reviewedWords = maxOf(local.reviewedWords, remote.reviewedWords),
                             reviewedGrammars = maxOf(local.reviewedGrammars, remote.reviewedGrammars),
                             skippedWords = maxOf(local.skippedWords, remote.skippedWords),
                             skippedGrammars = maxOf(local.skippedGrammars, remote.skippedGrammars),
                             testCount = maxOf(local.testCount, remote.testCount),
-                            timestamp = remote.timestamp
+                            isDeleted = false,
+                            deletedTime = 0L,
+                            timestamp = effectiveRecordTime
                         ))
                     }
                 }
@@ -999,11 +1127,17 @@ class DataExportManager @Inject constructor(
      * REPLACE 模式：清空进度表后全量写入
      * 注意：只清空进度相关表，不清空词库基础表（words/grammars）
      */
-    private suspend fun importReplace(userData: UserData): ImportStats {
+    private suspend fun importReplace(
+        userData: UserData,
+        onLocalProgress: (Int, Int) -> Unit = { _, _ -> }
+    ): ImportStats {
         var wordInsertCount = 0
         var wordSkipCount = 0
         var grammarInsertCount = 0
         var grammarSkipCount = 0
+        val importNow = DateTimeUtils.getCurrentCompensatedMillis()
+        val totalItems = userData.wordProgress.size + userData.grammarProgress.size + userData.studyRecords.size
+        var processedItems = 0
 
         database.withTransaction {
             // 清空进度相关表
@@ -1024,6 +1158,10 @@ class DataExportManager @Inject constructor(
 
             // 全量写入单词进度（不做时间戳对比）
             userData.wordProgress.forEach { remoteWord ->
+                processedItems++
+                if (processedItems % 50 == 0 || processedItems == totalItems) {
+                    onLocalProgress(processedItems, totalItems)
+                }
                 val targetLocalId = localWordRawIdMap[remoteWord.rawId]?.id
                 if (targetLocalId == null) {
                     wordSkipCount++
@@ -1040,7 +1178,7 @@ class DataExportManager @Inject constructor(
                     nextReviewDate = remoteWord.nextReviewDate,
                     isFavorite = remoteWord.isFavorite,
                     isSkipped = remoteWord.isSkipped,
-                    lastModifiedTime = remoteWord.lastModifiedTime,
+                    lastModifiedTime = maxOf(remoteWord.lastModifiedTime, importNow),
                     lastReviewedDate = remoteWord.lastReviewedDate,
                     firstLearnedDate = remoteWord.firstLearnedDate,
                     type = remoteWord.type,
@@ -1056,6 +1194,10 @@ class DataExportManager @Inject constructor(
             val localGrammarRawIdMap = allLocalGrammars.associateBy { it.rawId }
 
             userData.grammarProgress.forEach { remoteGrammar ->
+                processedItems++
+                if (processedItems % 50 == 0 || processedItems == totalItems) {
+                    onLocalProgress(processedItems, totalItems)
+                }
                 val targetLocalId = localGrammarRawIdMap[remoteGrammar.rawId]?.id
                 if (targetLocalId == null) {
                     grammarSkipCount++
@@ -1072,7 +1214,7 @@ class DataExportManager @Inject constructor(
                     nextReviewDate = remoteGrammar.nextReviewDate,
                     isFavorite = remoteGrammar.isFavorite,
                     isSkipped = remoteGrammar.isSkipped,
-                    lastModifiedTime = remoteGrammar.lastModifiedTime,
+                    lastModifiedTime = maxOf(remoteGrammar.lastModifiedTime, importNow),
                     lastReviewedDate = remoteGrammar.lastReviewedDate,
                     firstLearnedDate = remoteGrammar.firstLearnedDate,
                     type = remoteGrammar.type,
@@ -1131,6 +1273,10 @@ class DataExportManager @Inject constructor(
 
             val studyRecordDao = database.studyRecordDao()
             userData.studyRecords.forEach { remote ->
+                processedItems++
+                if (processedItems % 50 == 0 || processedItems == totalItems) {
+                    onLocalProgress(processedItems, totalItems)
+                }
                 studyRecordDao.insert(StudyRecordEntity(
                     date = remote.date,
                     learnedWords = remote.learnedWords,
@@ -1140,7 +1286,9 @@ class DataExportManager @Inject constructor(
                     skippedWords = remote.skippedWords,
                     skippedGrammars = remote.skippedGrammars,
                     testCount = remote.testCount,
-                    timestamp = remote.timestamp
+                    isDeleted = false,
+                    deletedTime = 0L,
+                    timestamp = maxOf(remote.timestamp, importNow)
                 ))
             }
 
@@ -1199,8 +1347,17 @@ class DataExportManager @Inject constructor(
         }
     }
 
-    override suspend fun importDataFromUri(uriString: String): String = withContext(Dispatchers.IO) {
+    override suspend fun importDataFromUri(uriString: String): String {
+        val progress = importDataFromUriWithProgress(uriString) {}
+        return progress.summaryMessage ?: progress.errorReason ?: "导入失败"
+    }
+
+    override suspend fun importDataFromUriWithProgress(
+        uriString: String,
+        onProgress: (DataImportProgress) -> Unit
+    ): DataImportProgress = withContext(Dispatchers.IO) {
         try {
+            onProgress(DataImportProgress(stage = DataImportStage.PARSING))
             val uri = Uri.parse(uriString)
             val content = StringBuilder()
             context.contentResolver.openInputStream(uri)?.use { inputStream ->
@@ -1212,10 +1369,15 @@ class DataExportManager @Inject constructor(
                     }
                 }
             }
-            importData(content.toString()).message
+            importDataWithProgress(content.toString(), ImportStrategy.MERGE, onProgress)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.e(TAG, "从文件读取失败", e)
-            "读取文件失败: ${e.message}"
+            DataImportProgress(
+                stage = DataImportStage.LOCAL_FAILED,
+                errorReason = "读取文件失败: ${e.message ?: e::class.java.simpleName}"
+            ).also(onProgress)
         }
     }
 
@@ -1308,3 +1470,37 @@ class DataExportManager @Inject constructor(
         private const val TAG = "DataExportManager"
     }
 }
+
+private fun WordStudyStateEntity.isResetEmptyProgress(): Boolean =
+    repetitionCount == 0 &&
+        interval == 0 &&
+        firstLearnedDate == null &&
+        lastReviewedDate == null &&
+        !isDeleted
+
+private fun GrammarStudyStateEntity.isResetEmptyProgress(): Boolean =
+    repetitionCount == 0 &&
+        interval == 0 &&
+        firstLearnedDate == null &&
+        lastReviewedDate == null &&
+        !isDeleted
+
+private fun WordProgress.hasActiveState(): Boolean =
+    !isDeleted && (
+        srsLevel > 0 ||
+            interval > 0 ||
+            firstLearnedDate != null ||
+            lastReviewedDate != null ||
+            isFavorite ||
+            isSkipped
+        )
+
+private fun GrammarProgress.hasActiveState(): Boolean =
+    !isDeleted && (
+        srsLevel > 0 ||
+            interval > 0 ||
+            firstLearnedDate != null ||
+            lastReviewedDate != null ||
+            isFavorite ||
+            isSkipped
+        )

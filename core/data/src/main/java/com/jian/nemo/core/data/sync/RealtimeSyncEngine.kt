@@ -29,6 +29,9 @@ import com.jian.nemo.core.data.mapper.WordMapper
 import com.jian.nemo.core.domain.model.LearningMode
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.DictionarySyncStatus
+import com.jian.nemo.core.domain.sync.FullReconcileOutcome
+import com.jian.nemo.core.domain.sync.FullReconcilePhase
+import com.jian.nemo.core.domain.sync.FullReconcileProgress
 import com.jian.nemo.core.domain.sync.InitialSyncStatus
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import com.jian.nemo.core.domain.sync.RemoteStudyStateChange
@@ -49,6 +52,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -127,6 +132,7 @@ class RealtimeSyncEngine @Inject constructor(
 
     private var channelCollectorJobs: MutableList<Job> = mutableListOf()
     private var debouncePushJob: Job? = null
+    private var realtimeCatchUpJob: Job? = null
     private var disconnectJob: Job? = null
     private var sessionJob: Job? = null
     private var syncJob: Job? = null
@@ -144,8 +150,9 @@ class RealtimeSyncEngine @Inject constructor(
     override val initialSyncStatusFlow: StateFlow<InitialSyncStatus> = _initialSyncStatus.asStateFlow()
 
     override suspend fun isInitialSyncCompletedForCurrentUser(): Boolean {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return true
-        return (phaseBCompletedUserId == userId && forceFullReconcileUserId != userId) ||
+        val userId = resolveBoundUserId()?.takeIf { it.isNotBlank() } ?: return true
+        if (forceFullReconcileUserId == userId) return false
+        return phaseBCompletedUserId == userId ||
             metadataStore.getInitialMigratedUserId() == userId
     }
 
@@ -206,6 +213,8 @@ class RealtimeSyncEngine @Inject constructor(
                     }
 
                     is SessionStatus.NotAuthenticated -> {
+                        realtimeCatchUpJob?.cancel()
+                        realtimeCatchUpJob = null
                         synchronized(pipelineLock) {
                             syncJob?.cancel()
                             syncJob = null
@@ -252,28 +261,97 @@ class RealtimeSyncEngine @Inject constructor(
     }
 
     override suspend fun enqueueFullReconcile(forceOverwriteShards: Boolean) {
-        val userId = supabase.auth.currentUserOrNull()?.id ?: return
-        withContext(Dispatchers.IO) {
-            if (!waitUntilDictionaryReady()) return@withContext
-            syncMutex.withLock {
-                reconcileAllLocalAndRemote(userId, forceOverwriteShards)
-                phaseACompletedUserId = userId
-                phaseBCompletedUserId = userId
+        enqueueFullReconcileWithProgress(forceOverwriteShards = forceOverwriteShards)
+    }
+
+    override suspend fun enqueueFullReconcileWithProgress(
+        forceOverwriteShards: Boolean,
+        onProgress: (FullReconcileProgress) -> Unit
+    ): FullReconcileOutcome {
+        val userId = resolveBoundUserId()?.takeIf { it.isNotBlank() }
+            ?: return FullReconcileOutcome(success = false, errorMessage = "当前未登录云端账号")
+        val deferred = externalScope.async(Dispatchers.IO) {
+            onProgress(FullReconcileProgress(FullReconcilePhase.PREPARING))
+            if (!waitUntilDictionaryReady()) {
+                val msg = "基础词库尚未准备就绪，请先等待词库同步完成"
+                onProgress(FullReconcileProgress(FullReconcilePhase.FAILED, errorMessage = msg))
+                return@async FullReconcileOutcome(success = false, errorMessage = msg)
             }
-            val flushed = flushOutbox(userId)
-            if (flushed) {
+            onProgress(FullReconcileProgress(FullReconcilePhase.RECONCILING))
+            try {
+                withContext(NonCancellable) {
+                    syncMutex.withLock {
+                        reconcileAllLocalAndRemote(
+                            userId = userId,
+                            forceOverwriteShards = forceOverwriteShards,
+                            preserveLocalOnRemoteReset = forceOverwriteShards
+                        )
+                        phaseACompletedUserId = userId
+                        phaseBCompletedUserId = userId
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                val msg = formatSyncErrorMessage("同步对账失败", e)
+                Log.e(TAG, "enqueueFullReconcile 对账失败: $msg", e)
+                scheduleRetryWorkerNow()
+                if (metadataStore.getInitialMigratedUserId() != userId) {
+                    _initialSyncStatus.value = InitialSyncStatus.Failed
+                }
+                onProgress(FullReconcileProgress(FullReconcilePhase.FAILED, errorMessage = msg))
+                return@async FullReconcileOutcome(success = false, errorMessage = msg)
+            }
+
+            val totalPending = syncOutboxDao.getCount()
+            onProgress(FullReconcileProgress(FullReconcilePhase.UPLOADING, 0, totalPending))
+            val result = flushOutboxWithDiagnostics(
+                userId = userId,
+                ignoreBackoff = forceOverwriteShards
+            ) { completed, total ->
+                onProgress(FullReconcileProgress(FullReconcilePhase.UPLOADING, completed, total))
+            }
+            if (result.allSucceeded) {
                 if (forceFullReconcileUserId == userId) {
                     forceFullReconcileUserId = null
                 }
                 metadataStore.setInitialMigratedUserId(userId)
                 _initialSyncStatus.value = InitialSyncStatus.Ready
+                onProgress(
+                    FullReconcileProgress(
+                        phase = FullReconcilePhase.COMPLETED,
+                        completedItems = totalPending,
+                        totalItems = totalPending
+                    )
+                )
+                FullReconcileOutcome(
+                    success = true,
+                    uploadedItems = totalPending,
+                    totalItems = totalPending
+                )
             } else {
                 scheduleRetryWorkerNow()
                 if (metadataStore.getInitialMigratedUserId() != userId) {
                     _initialSyncStatus.value = InitialSyncStatus.Failed
                 }
+                val err = result.errorMessage ?: "部分云端数据上传失败，请检查网络后重试"
+                onProgress(
+                    FullReconcileProgress(
+                        phase = FullReconcilePhase.FAILED,
+                        completedItems = result.uploadedCount,
+                        totalItems = totalPending,
+                        errorMessage = err
+                    )
+                )
+                FullReconcileOutcome(
+                    success = false,
+                    uploadedItems = result.uploadedCount,
+                    totalItems = totalPending,
+                    errorMessage = err
+                )
             }
         }
+        return deferred.await()
     }
 
     suspend fun performScheduledRetry(): Boolean = withContext(Dispatchers.IO) {
@@ -323,6 +401,8 @@ class RealtimeSyncEngine @Inject constructor(
     override suspend fun stopAndClearOnLogout() {
         withContext(Dispatchers.IO) {
             debouncePushJob?.cancel()
+            realtimeCatchUpJob?.cancel()
+            realtimeCatchUpJob = null
             disconnectJob?.cancel()
             synchronized(pipelineLock) {
                 syncJob?.cancel()
@@ -607,6 +687,9 @@ class RealtimeSyncEngine @Inject constructor(
                 forceFullReconcileUserId = userId
                 phaseACompletedUserId = null
                 phaseBCompletedUserId = null
+                _initialSyncStatus.value = InitialSyncStatus.Syncing
+            } else if (forceFullReconcileUserId == userId) {
+                _initialSyncStatus.value = InitialSyncStatus.Syncing
             } else if (syncingUserId != null && syncingUserId != userId) {
                 phaseACompletedUserId = null
                 phaseBCompletedUserId = null
@@ -821,7 +904,7 @@ class RealtimeSyncEngine @Inject constructor(
         }
     }
 
-    private suspend fun handleWordRealtimeAction(action: PostgresAction) {
+    internal suspend fun handleWordRealtimeAction(action: PostgresAction) {
         val dto = when (action) {
             is PostgresAction.Insert -> runCatching { action.decodeRecord<RemoteWordStudyStateDto>() }.getOrNull()
             is PostgresAction.Update -> runCatching { action.decodeRecord<RemoteWordStudyStateDto>() }.getOrNull()
@@ -833,14 +916,12 @@ class RealtimeSyncEngine @Inject constructor(
 
         syncMutex.withLock {
             val result = applyRemoteWordStates(listOf(dto))
-            if (result.unmatchedCount == 0) {
-                dto.updatedAt?.let { advanceWordCursor(it) }
-            }
             result.events.forEach { syncEventBus.emit(it) }
         }
+        scheduleRealtimeCatchUpPull()
     }
 
-    private suspend fun handleGrammarRealtimeAction(action: PostgresAction) {
+    internal suspend fun handleGrammarRealtimeAction(action: PostgresAction) {
         val dto = when (action) {
             is PostgresAction.Insert -> runCatching { action.decodeRecord<RemoteGrammarStudyStateDto>() }.getOrNull()
             is PostgresAction.Update -> runCatching { action.decodeRecord<RemoteGrammarStudyStateDto>() }.getOrNull()
@@ -852,14 +933,12 @@ class RealtimeSyncEngine @Inject constructor(
 
         syncMutex.withLock {
             val result = applyRemoteGrammarStates(listOf(dto))
-            if (result.unmatchedCount == 0) {
-                dto.updatedAt?.let { advanceGrammarCursor(it) }
-            }
             result.events.forEach { syncEventBus.emit(it) }
         }
+        scheduleRealtimeCatchUpPull()
     }
 
-    private suspend fun handleShardRealtimeAction(action: PostgresAction) {
+    internal suspend fun handleShardRealtimeAction(action: PostgresAction) {
         val dto = when (action) {
             is PostgresAction.Insert -> runCatching { action.decodeRecord<RemoteStudyRecordShardDto>() }.getOrNull()
             is PostgresAction.Update -> runCatching { action.decodeRecord<RemoteStudyRecordShardDto>() }.getOrNull()
@@ -871,8 +950,8 @@ class RealtimeSyncEngine @Inject constructor(
 
         syncMutex.withLock {
             applyRemoteStudyShards(listOf(dto))
-            dto.updatedAt?.let { advanceShardCursor(it) }
         }
+        scheduleRealtimeCatchUpPull()
     }
 
     private suspend fun handleMetaRealtimeAction(action: PostgresAction) {
@@ -890,7 +969,7 @@ class RealtimeSyncEngine @Inject constructor(
         }
     }
 
-    private suspend fun handleSessionRealtimeAction(action: PostgresAction) {
+    internal suspend fun handleSessionRealtimeAction(action: PostgresAction) {
         val dto = when (action) {
             is PostgresAction.Insert -> runCatching { action.decodeRecord<RemoteLearningSessionDto>() }.getOrNull()
             is PostgresAction.Update -> runCatching { action.decodeRecord<RemoteLearningSessionDto>() }.getOrNull()
@@ -902,9 +981,9 @@ class RealtimeSyncEngine @Inject constructor(
 
         syncMutex.withLock {
             val events = applyRemoteLearningSessions(listOf(dto))
-            dto.updatedAt?.let { advanceSessionCursor(it) }
             events.forEach { syncEventBus.emit(it) }
         }
+        scheduleRealtimeCatchUpPull()
     }
 
     private suspend fun handleLearningPreferencesRealtimeAction(action: PostgresAction) {
@@ -920,23 +999,54 @@ class RealtimeSyncEngine @Inject constructor(
         syncMutex.withLock {
             applyRemoteLearningPreferences(dto)
         }
+        scheduleRealtimeCatchUpPull()
+    }
+
+    private fun scheduleRealtimeCatchUpPull() {
+        val userId = activeUserId ?: supabase.auth.currentUserOrNull()?.id ?: return
+        realtimeCatchUpJob?.cancel()
+        realtimeCatchUpJob = externalScope.launch(Dispatchers.IO) {
+            delay(REALTIME_CATCHUP_DEBOUNCE_MS)
+            if (activeUserId != userId) return@launch
+            runCatching {
+                syncMutex.withLock {
+                    pullDeltaInternal(userId)
+                }
+            }.onFailure { e ->
+                if (e is CancellationException) throw e
+                Log.w(TAG, "Realtime 防抖补拉失败: ${e.message}")
+            }
+        }
     }
 
     private suspend fun reconcileAllLocalAndRemote(
         userId: String,
-        forceOverwriteShards: Boolean = false
+        forceOverwriteShards: Boolean = false,
+        preserveLocalOnRemoteReset: Boolean = false
     ) {
-        reconcileNonDictionaryData(userId, forceOverwriteShards)
+        reconcileNonDictionaryData(
+            userId = userId,
+            forceOverwriteShards = forceOverwriteShards,
+            preserveLocalOnRemoteReset = preserveLocalOnRemoteReset
+        )
         reconcileDictionaryDependentData(userId)
     }
 
     private suspend fun reconcileNonDictionaryData(
         userId: String,
-        forceOverwriteShards: Boolean = false
+        forceOverwriteShards: Boolean = false,
+        preserveLocalOnRemoteReset: Boolean = false
     ) {
         val remoteMeta = fetchRemoteSyncMeta(userId)
         if (remoteMeta != null) {
-            applyRemoteSyncMeta(remoteMeta)
+            if (preserveLocalOnRemoteReset) {
+                val localEpoch = metadataStore.getResetEpoch()
+                if (remoteMeta.resetEpoch > localEpoch) {
+                    metadataStore.setResetEpoch(remoteMeta.resetEpoch)
+                }
+            } else {
+                applyRemoteSyncMeta(remoteMeta)
+            }
         }
 
         val remotePrefs = fetchRemoteLearningPreferences(userId)
@@ -991,6 +1101,7 @@ class RealtimeSyncEngine @Inject constructor(
         val localWordsToPush = wordStudyStateDao.getAllSync().filter { local ->
             val rawId = wordRawMap[local.wordId] ?: return@filter false
             val remote = remoteWordByRawId[rawId]
+            if (remote == null && local.isEmptyNoOpState()) return@filter false
             remote == null || local.lastModifiedTime > remote.lastModifiedTime
         }
         if (localWordsToPush.isNotEmpty()) {
@@ -1002,6 +1113,7 @@ class RealtimeSyncEngine @Inject constructor(
         val localGrammarsToPush = grammarStudyStateDao.getAllSync().filter { local ->
             val rawId = grammarRawMap[local.grammarId] ?: return@filter false
             val remote = remoteGrammarByRawId[rawId]
+            if (remote == null && local.isEmptyNoOpState()) return@filter false
             remote == null || local.lastModifiedTime > remote.lastModifiedTime
         }
         if (localGrammarsToPush.isNotEmpty()) {
@@ -1276,7 +1388,9 @@ class RealtimeSyncEngine @Inject constructor(
             val now = DateTimeUtils.getCurrentCompensatedMillis()
             database.withTransaction {
                 wordStudyStateDao.resetAllProgress(now)
+                wordStudyStateDao.deletePureProgressRows()
                 grammarStudyStateDao.resetAllProgress(now)
+                grammarStudyStateDao.deletePureProgressRows()
                 studyRecordDao.deleteAll(now)
                 studyRecordShardDao.clearAll()
                 syncOutboxDao.clearAll()
@@ -1539,121 +1653,155 @@ class RealtimeSyncEngine @Inject constructor(
         }
     }
 
-    internal suspend fun flushOutbox(userId: String): Boolean = pushMutex.withLock {
-        val now = System.currentTimeMillis()
+    private data class FlushOutboxResult(
+        val allSucceeded: Boolean,
+        val uploadedCount: Int,
+        val errorMessage: String? = null
+    )
+
+    internal suspend fun flushOutbox(userId: String): Boolean {
+        return flushOutboxWithDiagnostics(userId).allSucceeded
+    }
+
+    private suspend fun flushOutboxWithDiagnostics(
+        userId: String,
+        ignoreBackoff: Boolean = false,
+        onUploadProgress: (completed: Int, total: Int) -> Unit = { _, _ -> }
+    ): FlushOutboxResult = pushMutex.withLock {
+        val queryLimitTime = if (ignoreBackoff) Long.MAX_VALUE else System.currentTimeMillis()
+        val totalItems = syncOutboxDao.getCount()
+        var uploadedCount = 0
         var hasFailure = false
+        var lastErrorMessage: String? = null
         val migratedUser = metadataStore.getInitialMigratedUserId()
         val isPhaseAReady = phaseACompletedUserId == userId || migratedUser == userId
         val isPhaseBReady = phaseBCompletedUserId == userId || migratedUser == userId
 
-        if (!flushEntityType(SyncEntityTypes.SYNC_META, now) { items ->
-                supabase.postgrest[TABLE_WORD_STATES].delete {
-                    filter { eq("user_id", userId) }
-                }
-                supabase.postgrest[TABLE_GRAMMAR_STATES].delete {
-                    filter { eq("user_id", userId) }
-                }
-                supabase.postgrest[TABLE_STUDY_SHARDS].delete {
-                    filter { eq("user_id", userId) }
-                }
-                supabase.postgrest[TABLE_LEARNING_SESSIONS].delete {
-                    filter { eq("user_id", userId) }
-                }
-                val dtos = items.map { json.decodeFromString<RemoteSyncMetaDto>(it.payloadJson).copy(userId = userId) }
-                supabase.postgrest[TABLE_SYNC_META].upsert(dtos) {
-                    onConflict = "user_id"
-                }
+        val recordBatchDone: (Int) -> Unit = { batchSize ->
+            uploadedCount = (uploadedCount + batchSize).coerceAtMost(maxOf(totalItems, uploadedCount + batchSize))
+            onUploadProgress(uploadedCount, maxOf(totalItems, uploadedCount))
+        }
+
+        val metaErr = flushEntityType(SyncEntityTypes.SYNC_META, queryLimitTime, recordBatchDone) { items ->
+            supabase.postgrest[TABLE_WORD_STATES].delete {
+                filter { eq("user_id", userId) }
             }
-        ) {
+            supabase.postgrest[TABLE_GRAMMAR_STATES].delete {
+                filter { eq("user_id", userId) }
+            }
+            supabase.postgrest[TABLE_STUDY_SHARDS].delete {
+                filter { eq("user_id", userId) }
+            }
+            supabase.postgrest[TABLE_LEARNING_SESSIONS].delete {
+                filter { eq("user_id", userId) }
+            }
+            val dtos = items.map { json.decodeFromString<RemoteSyncMetaDto>(it.payloadJson).copy(userId = userId) }
+            supabase.postgrest[TABLE_SYNC_META].upsert(dtos) {
+                onConflict = "user_id"
+            }
+        }
+        if (metaErr != null) {
             hasFailure = true
+            lastErrorMessage = metaErr
         }
 
         if (isPhaseAReady) {
-            if (!flushEntityType(SyncEntityTypes.LEARNING_PREFERENCES, now) { items ->
-                    val latest = items.maxByOrNull { it.clientTimestamp } ?: return@flushEntityType
-                    val dto = json.decodeFromString<RemoteLearningPreferencesDto>(latest.payloadJson).copy(userId = userId)
-                    supabase.postgrest[TABLE_LEARNING_PREFERENCES].upsert(dto) {
-                        onConflict = "user_id"
-                    }
+            val prefsErr = flushEntityType(SyncEntityTypes.LEARNING_PREFERENCES, queryLimitTime, recordBatchDone) { items ->
+                val latest = items.maxByOrNull { it.clientTimestamp } ?: return@flushEntityType
+                val dto = json.decodeFromString<RemoteLearningPreferencesDto>(latest.payloadJson).copy(userId = userId)
+                supabase.postgrest[TABLE_LEARNING_PREFERENCES].upsert(dto) {
+                    onConflict = "user_id"
                 }
-            ) {
+            }
+            if (prefsErr != null) {
                 hasFailure = true
+                lastErrorMessage = prefsErr
             }
         }
 
-        if (!flushEntityType(SyncEntityTypes.STUDY_SHARD, now) { items ->
-                val dtos = items.map { json.decodeFromString<RemoteStudyRecordShardDto>(it.payloadJson).copy(userId = userId) }
-                supabase.postgrest[TABLE_STUDY_SHARDS].upsert(dtos) {
-                    onConflict = "user_id,date,device_id"
-                }
+        val shardErr = flushEntityType(SyncEntityTypes.STUDY_SHARD, queryLimitTime, recordBatchDone) { items ->
+            val dtos = items.map { json.decodeFromString<RemoteStudyRecordShardDto>(it.payloadJson).copy(userId = userId) }
+            supabase.postgrest[TABLE_STUDY_SHARDS].upsert(dtos) {
+                onConflict = "user_id,date,device_id"
             }
-        ) {
+        }
+        if (shardErr != null) {
             hasFailure = true
+            lastErrorMessage = shardErr
         }
 
         if (isPhaseBReady) {
-            if (!flushEntityType(SyncEntityTypes.LEARNING_SESSION, now) { items ->
-                    val dtos = items.map { json.decodeFromString<RemoteLearningSessionDto>(it.payloadJson).copy(userId = userId) }
-                    supabase.postgrest[TABLE_LEARNING_SESSIONS].upsert(dtos) {
-                        onConflict = "user_id,mode"
-                    }
+            val sessionErr = flushEntityType(SyncEntityTypes.LEARNING_SESSION, queryLimitTime, recordBatchDone) { items ->
+                val dtos = items.map { json.decodeFromString<RemoteLearningSessionDto>(it.payloadJson).copy(userId = userId) }
+                supabase.postgrest[TABLE_LEARNING_SESSIONS].upsert(dtos) {
+                    onConflict = "user_id,mode"
                 }
-            ) {
+            }
+            if (sessionErr != null) {
                 hasFailure = true
+                lastErrorMessage = sessionErr
             }
 
-            if (!flushEntityType(SyncEntityTypes.GRAMMAR_STATE, now) { items ->
-                    val dtos = items.map { json.decodeFromString<RemoteGrammarStudyStateDto>(it.payloadJson).copy(userId = userId) }
-                    supabase.postgrest[TABLE_GRAMMAR_STATES].upsert(dtos) {
-                        onConflict = "user_id,grammar_raw_id"
-                    }
+            val grammarErr = flushEntityType(SyncEntityTypes.GRAMMAR_STATE, queryLimitTime, recordBatchDone) { items ->
+                val dtos = items.map { json.decodeFromString<RemoteGrammarStudyStateDto>(it.payloadJson).copy(userId = userId) }
+                supabase.postgrest[TABLE_GRAMMAR_STATES].upsert(dtos) {
+                    onConflict = "user_id,grammar_raw_id"
                 }
-            ) {
+            }
+            if (grammarErr != null) {
                 hasFailure = true
+                lastErrorMessage = grammarErr
             }
 
-            if (!flushEntityType(SyncEntityTypes.WORD_STATE, now) { items ->
-                    val dtos = items.map { json.decodeFromString<RemoteWordStudyStateDto>(it.payloadJson).copy(userId = userId) }
-                    supabase.postgrest[TABLE_WORD_STATES].upsert(dtos) {
-                        onConflict = "user_id,word_raw_id"
-                    }
+            val wordErr = flushEntityType(SyncEntityTypes.WORD_STATE, queryLimitTime, recordBatchDone) { items ->
+                val dtos = items.map { json.decodeFromString<RemoteWordStudyStateDto>(it.payloadJson).copy(userId = userId) }
+                supabase.postgrest[TABLE_WORD_STATES].upsert(dtos) {
+                    onConflict = "user_id,word_raw_id"
                 }
-            ) {
+            }
+            if (wordErr != null) {
                 hasFailure = true
+                lastErrorMessage = wordErr
             }
         }
 
-        return !hasFailure && syncOutboxDao.getCount() == 0
+        FlushOutboxResult(
+            allSucceeded = !hasFailure && syncOutboxDao.getCount() == 0,
+            uploadedCount = uploadedCount,
+            errorMessage = lastErrorMessage
+        )
     }
 
     private suspend fun flushEntityType(
         entityType: String,
         now: Long,
+        onBatchSucceeded: (Int) -> Unit = {},
         uploader: suspend (List<SyncOutboxEntity>) -> Unit
-    ): Boolean {
+    ): String? {
         while (true) {
             val batch = syncOutboxDao.getReadyItemsByType(
                 entityType = entityType,
                 nowMillis = now,
                 limit = OUTBOX_PUSH_BATCH
             )
-            if (batch.isEmpty()) return true
-            val ok = pushBatch(batch, uploader)
-            if (!ok) return false
-            if (batch.size < OUTBOX_PUSH_BATCH) return true
+            if (batch.isEmpty()) return null
+            val errorMsg = pushBatch(batch, uploader)
+            if (errorMsg != null) return errorMsg
+            onBatchSucceeded(batch.size)
+            if (batch.size < OUTBOX_PUSH_BATCH) return null
         }
     }
 
     private suspend fun pushBatch(
         items: List<SyncOutboxEntity>,
         uploader: suspend (List<SyncOutboxEntity>) -> Unit
-    ): Boolean {
+    ): String? {
         return try {
             uploader(items)
             items.forEach { item ->
                 syncOutboxDao.deleteIfNotUpdated(item.entityKey, item.clientTimestamp)
             }
-            true
+            null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1667,8 +1815,13 @@ class RealtimeSyncEngine @Inject constructor(
                     nextRetryAt = now + backoffMs
                 )
             }
-            false
+            formatSyncErrorMessage("上传云端失败", e)
         }
+    }
+
+    private fun formatSyncErrorMessage(prefix: String, e: Exception): String {
+        val detail = e.message?.takeIf { it.isNotBlank() } ?: e::class.java.simpleName
+        return "$prefix：$detail"
     }
 
     internal suspend fun fetchRemoteSyncMeta(userId: String): RemoteSyncMetaDto? {
@@ -1919,6 +2072,7 @@ class RealtimeSyncEngine @Inject constructor(
         private const val TABLE_LEARNING_SESSIONS = "user_learning_sessions"
         private const val TABLE_LEARNING_PREFERENCES = "user_learning_preferences"
         private const val PUSH_DEBOUNCE_MS = 200L
+        private const val REALTIME_CATCHUP_DEBOUNCE_MS = 2_000L
         private const val BACKGROUND_DISCONNECT_DELAY_MS = 30_000L
         private const val OUTBOX_PUSH_BATCH = 200
         private const val OUTBOX_WRITE_CHUNK = 500
@@ -1930,3 +2084,23 @@ class RealtimeSyncEngine @Inject constructor(
         private const val RETRY_WORK_NAME = "nemo_realtime_sync_retry"
     }
 }
+
+private fun WordStudyStateEntity.isEmptyNoOpState(): Boolean =
+    repetitionCount == 0 &&
+        interval == 0 &&
+        firstLearnedDate == null &&
+        lastReviewedDate == null &&
+        !isFavorite &&
+        !isSkipped &&
+        buriedUntilDay == 0L &&
+        !isDeleted
+
+private fun GrammarStudyStateEntity.isEmptyNoOpState(): Boolean =
+    repetitionCount == 0 &&
+        interval == 0 &&
+        firstLearnedDate == null &&
+        lastReviewedDate == null &&
+        !isFavorite &&
+        !isSkipped &&
+        buriedUntilDay == 0L &&
+        !isDeleted

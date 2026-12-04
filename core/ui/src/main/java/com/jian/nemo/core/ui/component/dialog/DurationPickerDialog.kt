@@ -21,12 +21,10 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -46,13 +44,16 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.ui.R
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.designsystem.component.NemoFractionalPicker
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
 
 /**
  * 刻度尺时长调节对话框 (DurationPickerDialog)
@@ -135,22 +136,25 @@ fun DurationPickerDialog(
                     .padding(24.dp)
             ) {
                 // 1. 右上角 ✕ 关闭按钮
-                IconButton(
+                LiquidButton(
                     onClick = {
                         performHapticClick()
                         onDismissRequest()
                     },
+                    backgroundColor = MaterialTheme.colorScheme.primary,
+                    shape = CircleShape,
+                    elevation = 0.dp,
+                    highlight = true,
+                    isInteractive = true,
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (isDark) UiPalette.DialogControlBgDark else UiPalette.DialogControlBgLight)
+                        .size(48.dp)
                         .align(Alignment.TopEnd)
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Close,
+                        painter = painterResource(id = DesignR.drawable.ic_google_close_rounded_bold),
                         contentDescription = stringResource(R.string.core_common_btn_close),
-                        tint = if (isDark) Color.White else UiPalette.DialogSlateTextLight,
-                        modifier = Modifier.size(18.dp)
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(34.dp)
                     )
                 }
 

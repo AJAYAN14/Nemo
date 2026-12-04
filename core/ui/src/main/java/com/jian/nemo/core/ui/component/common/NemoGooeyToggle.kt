@@ -13,8 +13,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.NemoNeutrals
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
@@ -41,7 +42,7 @@ fun NemoGooeyToggle(
     activeColor: Color = NemoPrimary,
     inactiveColor: Color = NemoNeutrals.Gray200
 ) {
-    val haptic = LocalHapticFeedback.current
+    val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
     val transition = updateTransition(checked, label = "GooeyToggleTransition")
 
@@ -92,8 +93,14 @@ fun NemoGooeyToggle(
                 indication = null, // 移除系统默认水波纹，使用自定义动效
                 enabled = enabled,
                 onClick = {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onCheckedChange(!checked)
+                    val nextState = !checked
+                    val feedbackConstant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        if (nextState) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF
+                    } else {
+                        HapticFeedbackConstants.CLOCK_TICK
+                    }
+                    view.performHapticFeedback(feedbackConstant)
+                    onCheckedChange(nextState)
                 }
             ),
         contentAlignment = Alignment.CenterStart

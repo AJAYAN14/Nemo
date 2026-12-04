@@ -266,6 +266,7 @@ fun NemoApp(
                 ) {
                     NemoNavHost(
                         navController = appState.navController,
+                        shouldRequireInitialSync = viewModel::shouldRequireInitialSync,
                         onCheckUpdate = {
                             viewModel.checkUpdate(BuildConfig.VERSION_CODE, isManual = true)
                         }

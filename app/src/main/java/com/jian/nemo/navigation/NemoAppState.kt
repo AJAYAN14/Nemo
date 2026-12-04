@@ -9,6 +9,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navOptions
 import com.jian.nemo.core.ui.navigation.NavDestination
+import com.jian.nemo.feature.user.navigation.ROUTE_INITIAL_SYNC
+import com.jian.nemo.feature.user.navigation.ROUTE_LOGIN
 
 /**
  * 创建并记住 [NemoAppState] 实例
@@ -48,10 +50,10 @@ class NemoAppState(
         @Composable get() = currentRoute == "splash"
 
     /**
-     * 是否处于过渡/临时页面（如启动屏、登录页）
+     * 是否处于过渡/临时页面（如启动屏、登录页、首次数据同步页）
      */
     val isTransientScreen: Boolean
-        @Composable get() = isSplashScreen || currentRoute == "login"
+        @Composable get() = isSplashScreen || currentRoute == ROUTE_LOGIN || currentRoute == ROUTE_INITIAL_SYNC
 
     /**
      * 顶级主界面路由白名单（展示底部导航栏）
@@ -68,6 +70,7 @@ class NemoAppState(
      */
     private val edgeToEdgeRoutes: Set<String> = setOf(
         "splash",
+        ROUTE_INITIAL_SYNC,
         NavDestination.LEARNING,
         NavDestination.PROGRESS,
         NavDestination.SETTINGS,

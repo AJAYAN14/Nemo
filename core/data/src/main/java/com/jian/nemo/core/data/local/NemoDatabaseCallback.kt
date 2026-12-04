@@ -34,15 +34,7 @@ class NemoDatabaseCallback @Inject constructor(
 
     override fun onOpen(db: SupportSQLiteDatabase) {
         super.onOpen(db)
-        Log.i(TAG, "🔵 数据库已打开，启动数据填充检查")
-
-        applicationScope.launch {
-            try {
-                dataSeedService.ensureDataSeeded()
-            } catch (e: Exception) {
-                Log.e(TAG, "❌ 数据填充失败: ${e.message}", e)
-            }
-        }
+        Log.i(TAG, "🔵 数据库已打开")
     }
 }
 

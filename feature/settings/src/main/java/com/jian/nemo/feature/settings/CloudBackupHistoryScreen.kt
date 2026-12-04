@@ -269,6 +269,20 @@ fun CloudBackupHistoryScreen(
                     }
                 )
             }
+
+            if (!isEmbedded && uiState.importProgress != null) {
+                com.jian.nemo.feature.settings.components.DataImportProgressDialog(
+                    progress = uiState.importProgress!!,
+                    onRetryCloudSync = { viewModel.onEvent(SettingsEvent.RetryImportCloudSync) },
+                    onDone = {
+                        viewModel.onEvent(SettingsEvent.DismissImportProgress)
+                        if (isFromLogin && onRestoreSuccess != null) {
+                            onRestoreSuccess()
+                        }
+                    },
+                    onDismiss = { viewModel.onEvent(SettingsEvent.DismissImportProgress) }
+                )
+            }
         }
 
         // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
@@ -424,7 +438,7 @@ fun CloudBackupHistoryScreen(
 
         // ===== 悬浮跳过按钮 (Floating Overlay - 1:1 对标 Demo 项目标准规范) =====
         // 恢复进行中(isCloudSyncing)或已弹出成功弹窗(restoreSuccessMessage != null)时隐藏，避免语义冲突与并发误触
-        if (isFromLogin && !uiState.isCloudSyncing && uiState.restoreSuccessMessage == null) {
+        if (isFromLogin && !uiState.isCloudSyncing && uiState.restoreSuccessMessage == null && uiState.importProgress == null) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)

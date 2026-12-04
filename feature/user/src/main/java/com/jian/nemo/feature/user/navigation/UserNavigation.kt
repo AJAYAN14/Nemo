@@ -4,12 +4,14 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import com.jian.nemo.feature.user.InitialSyncScreen
 import com.jian.nemo.feature.user.LoginScreen
 
 
 const val ROUTE_LOGIN = "login"
 const val ROUTE_PROFILE = "profile"
 const val ROUTE_PROFILE_SETUP = "profile_setup"
+const val ROUTE_INITIAL_SYNC = "initial_sync"
 
 fun NavController.navigateToLogin(navOptions: NavOptions? = null) {
     this.navigate(ROUTE_LOGIN, navOptions)
@@ -23,10 +25,16 @@ fun NavController.navigateToProfileSetup(navOptions: NavOptions? = null) {
     this.navigate(ROUTE_PROFILE_SETUP, navOptions)
 }
 
+fun NavController.navigateToInitialSync(navOptions: NavOptions? = null) {
+    this.navigate(ROUTE_INITIAL_SYNC, navOptions)
+}
+
 fun NavGraphBuilder.userGraph(
     navController: NavController,
     onLoginSuccess: (isNewUser: Boolean) -> Unit,
     onSetupComplete: () -> Unit,
+    onInitialSyncComplete: () -> Unit,
+    onInitialSyncLogout: () -> Unit,
     onNavigateToReLogin: () -> Unit = { navController.navigate(ROUTE_LOGIN) }
 ) {
     composable(ROUTE_LOGIN) {
@@ -46,6 +54,12 @@ fun NavGraphBuilder.userGraph(
                 // Clear setup from backstack and navigate to main
                 onSetupComplete()
             }
+        )
+    }
+    composable(ROUTE_INITIAL_SYNC) {
+        InitialSyncScreen(
+            onSyncReady = onInitialSyncComplete,
+            onLogoutSuccess = onInitialSyncLogout
         )
     }
     composable(ROUTE_PROFILE) {

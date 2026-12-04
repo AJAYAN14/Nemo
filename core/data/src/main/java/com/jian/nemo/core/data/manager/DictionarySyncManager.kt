@@ -73,6 +73,8 @@ class DictionarySyncManagerImpl @Inject constructor(
     private val _isSyncing = MutableStateFlow(false)
     override val isSyncingFlow: StateFlow<Boolean> = _isSyncing.asStateFlow()
 
+    private val _isBlockingSyncing = MutableStateFlow(false)
+
     private val _syncStatus = MutableStateFlow(DictionarySyncStatus.Idle)
     override val syncStatusFlow: StateFlow<DictionarySyncStatus> = _syncStatus.asStateFlow()
 
@@ -88,17 +90,17 @@ class DictionarySyncManagerImpl @Inject constructor(
     }
 
     override suspend fun isDictionaryReady(): Boolean = withContext(Dispatchers.IO) {
-        if (_isSyncing.value) return@withContext false
+        if (_isBlockingSyncing.value) return@withContext false
         checkCountsAndAnchorReady()
     }
 
     override val isDictionaryReadyFlow: Flow<Boolean> = combine(
-        _isSyncing,
+        _isBlockingSyncing,
         _readyCheckTrigger,
         settingsRepository.lastContentVersionFlow,
         settingsRepository.isFullDictionarySyncedFlow
-    ) { syncing, _, lastVersion, fullSynced ->
-        if (syncing) {
+    ) { blockingSyncing, _, lastVersion, fullSynced ->
+        if (blockingSyncing) {
             false
         } else {
             val wordCount = wordDao.getWordCount()
@@ -122,6 +124,7 @@ class DictionarySyncManagerImpl @Inject constructor(
             val wasReadyBeforeSync = checkCountsAndAnchorReady()
             _isSyncing.value = true
             if (!wasReadyBeforeSync) {
+                _isBlockingSyncing.value = true
                 _syncStatus.value = DictionarySyncStatus.Syncing
             }
             try {
@@ -271,6 +274,7 @@ class DictionarySyncManagerImpl @Inject constructor(
                 }
                 DictionarySyncResult()
             } finally {
+                _isBlockingSyncing.value = false
                 _isSyncing.value = false
                 _readyCheckTrigger.value = System.currentTimeMillis()
             }

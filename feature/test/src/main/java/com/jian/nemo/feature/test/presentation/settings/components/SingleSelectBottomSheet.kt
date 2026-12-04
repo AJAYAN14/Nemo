@@ -12,14 +12,16 @@ import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import com.jian.nemo.core.designsystem.R as DesignR
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.feature.test.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -105,15 +107,20 @@ fun <T> SingleSelectBottomSheet(
                 modifier = Modifier.weight(1f)
             )
 
-            IconButton(
+            LiquidButton(
                 onClick = onDismiss,
-                modifier = Modifier.size(38.dp)
+                backgroundColor = MaterialTheme.colorScheme.primary,
+                shape = CircleShape,
+                elevation = 0.dp,
+                highlight = true,
+                isInteractive = true,
+                modifier = Modifier.size(42.dp)
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.Close,
+                    painter = painterResource(id = DesignR.drawable.ic_google_close_rounded_bold),
                     contentDescription = stringResource(R.string.test_sheet_cd_close),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp)
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(28.dp)
                 )
             }
         }

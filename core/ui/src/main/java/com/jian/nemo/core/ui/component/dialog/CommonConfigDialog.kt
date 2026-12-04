@@ -53,7 +53,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.designsystem.component.PremiumStepper
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
 
 /**
  * 项目通用参数配置对话框 (CommonConfigDialog)
@@ -136,14 +136,15 @@ fun CommonConfigDialog(
                     .padding(24.dp)
             ) {
                 // 1. 右上角 ✕ 关闭按钮
-                FrostedLiquidGlassButton(
+                LiquidButton(
                     onClick = {
                         performHapticClick()
                         onDismissRequest()
                     },
+                    backgroundColor = MaterialTheme.colorScheme.primary,
                     shape = CircleShape,
-                    hasLens = true,
-                    contentPadding = PaddingValues(0.dp),
+                    elevation = 0.dp,
+                    highlight = true,
                     isInteractive = true,
                     modifier = Modifier
                         .size(48.dp)
@@ -152,7 +153,7 @@ fun CommonConfigDialog(
                     Icon(
                         painter = painterResource(id = DesignR.drawable.ic_google_close_rounded_bold),
                         contentDescription = stringResource(R.string.core_ui_dialog_cd_close),
-                        tint = MaterialTheme.colorScheme.onSurface,
+                        tint = MaterialTheme.colorScheme.onPrimary,
                         modifier = Modifier.size(34.dp)
                     )
                 }

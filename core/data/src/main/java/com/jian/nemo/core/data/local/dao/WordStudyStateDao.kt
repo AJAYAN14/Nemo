@@ -52,6 +52,9 @@ interface WordStudyStateDao {
     @Query("UPDATE word_study_states SET repetition_count = 0, stability = 0, difficulty = 0, interval = 0, next_review_date = 0, last_reviewed_date = NULL, first_learned_date = NULL, last_modified_time = :time")
     suspend fun resetAllProgress(time: Long)
 
+    @Query("DELETE FROM word_study_states WHERE is_favorite = 0 AND is_skipped = 0 AND is_deleted = 0")
+    suspend fun deletePureProgressRows()
+
     @Query("UPDATE word_study_states SET is_favorite = 0, last_modified_time = :time WHERE is_favorite = 1")
     suspend fun clearAllFavorites(time: Long)
 

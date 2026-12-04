@@ -9,6 +9,28 @@ enum class InitialSyncStatus {
     Failed
 }
 
+enum class FullReconcilePhase {
+    PREPARING,
+    RECONCILING,
+    UPLOADING,
+    COMPLETED,
+    FAILED
+}
+
+data class FullReconcileProgress(
+    val phase: FullReconcilePhase,
+    val completedItems: Int = 0,
+    val totalItems: Int = 0,
+    val errorMessage: String? = null
+)
+
+data class FullReconcileOutcome(
+    val success: Boolean,
+    val uploadedItems: Int = 0,
+    val totalItems: Int = 0,
+    val errorMessage: String? = null
+)
+
 interface RealtimeSyncController {
     val initialSyncStatusFlow: StateFlow<InitialSyncStatus>
     suspend fun isInitialSyncCompletedForCurrentUser(): Boolean
@@ -17,6 +39,13 @@ interface RealtimeSyncController {
     suspend fun onForeground()
     fun onBackground()
     suspend fun enqueueFullReconcile(forceOverwriteShards: Boolean = false)
+    suspend fun enqueueFullReconcileWithProgress(
+        forceOverwriteShards: Boolean = false,
+        onProgress: (FullReconcileProgress) -> Unit = {}
+    ): FullReconcileOutcome {
+        enqueueFullReconcile(forceOverwriteShards)
+        return FullReconcileOutcome(success = true)
+    }
     suspend fun enqueueResetProgress()
     suspend fun stopAndClearOnLogout()
 }

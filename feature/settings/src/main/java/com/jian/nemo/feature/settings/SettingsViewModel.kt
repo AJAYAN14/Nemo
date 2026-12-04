@@ -17,6 +17,9 @@ import android.util.Log
 import javax.inject.Inject
 import com.jian.nemo.feature.settings.R
 import com.jian.nemo.core.data.manager.CloudBackupManager
+import com.jian.nemo.core.domain.repository.DataImportProgress
+import com.jian.nemo.core.domain.repository.DataImportStage
+import com.jian.nemo.core.domain.sync.FullReconcilePhase
 import com.jian.nemo.core.domain.sync.InitialSyncStatus
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
@@ -417,6 +420,8 @@ class SettingsViewModel @Inject constructor(
             is SettingsEvent.ConfirmRestore -> confirmRestore()
             is SettingsEvent.CancelRestorePreview -> cancelRestorePreview()
             is SettingsEvent.ClearRestoreSuccess -> _uiState.update { it.copy(restoreSuccessMessage = null) }
+            is SettingsEvent.DismissImportProgress -> dismissImportProgress()
+            is SettingsEvent.RetryImportCloudSync -> retryImportCloudSync()
 
         }
     }
@@ -450,13 +455,29 @@ class SettingsViewModel @Inject constructor(
             return
          }
          viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+            _uiState.update {
+                it.copy(
+                    isLoading = true,
+                    importProgress = DataImportProgress(stage = DataImportStage.PARSING)
+                )
+            }
             try {
-                val message = importDataUseCase(uri.toString())
-                _uiState.update { it.copy(toastMessage = message) }
+                val finalProgress = importDataUseCase.importWithProgress(uri.toString()) { progress ->
+                    _uiState.update { it.copy(importProgress = progress) }
+                }
+                _uiState.update { it.copy(importProgress = finalProgress) }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("SettingsViewModel", "Import failed", e)
-                _uiState.update { it.copy(toastMessage = application.getString(R.string.settings_format_toast_import_exception, e.message ?: "")) }
+                _uiState.update {
+                    it.copy(
+                        importProgress = DataImportProgress(
+                            stage = DataImportStage.LOCAL_FAILED,
+                            errorReason = e.message ?: e::class.java.simpleName
+                        )
+                    )
+                }
             } finally {
                 _uiState.update { it.copy(isLoading = false) }
             }
@@ -554,19 +575,36 @@ class SettingsViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(restorePreview = null, isCloudSyncing = true) }
+            _uiState.update {
+                it.copy(
+                    restorePreview = null,
+                    isCloudSyncing = true,
+                    importProgress = DataImportProgress(stage = DataImportStage.PARSING)
+                )
+            }
             try {
-                val message = cloudBackupManager.executeRestore(content, preview.strategy)
-                val isSuccess = !message.contains(application.getString(R.string.settings_keyword_label_failure)) && !message.contains(application.getString(R.string.settings_keyword_label_exception))
-                _uiState.update { 
-                    it.copy(
-                        toastMessage = message,
-                        restoreSuccessMessage = if (isSuccess && message.contains(application.getString(R.string.settings_keyword_label_import_success))) message else null
-                    ) 
+                val finalProgress = cloudBackupManager.executeRestoreWithProgress(content, preview.strategy) { progress ->
+                    _uiState.update { it.copy(importProgress = progress) }
                 }
+                _uiState.update {
+                    it.copy(
+                        importProgress = finalProgress,
+                        restoreSuccessMessage = null
+                    )
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 Log.e("SettingsViewModel", "Confirm restore failed", e)
-                _uiState.update { it.copy(toastMessage = application.getString(R.string.settings_format_toast_restore_failed, e.message ?: ""), restoreSuccessMessage = null) }
+                _uiState.update {
+                    it.copy(
+                        importProgress = DataImportProgress(
+                            stage = DataImportStage.LOCAL_FAILED,
+                            errorReason = e.message ?: e::class.java.simpleName
+                        ),
+                        restoreSuccessMessage = null
+                    )
+                }
             } finally {
                 _uiState.update { 
                     it.copy(
@@ -576,6 +614,66 @@ class SettingsViewModel @Inject constructor(
                     ) 
                 }
             }
+        }
+    }
+
+    private fun retryImportCloudSync() {
+        val current = _uiState.value.importProgress ?: return
+        if (current.stage != DataImportStage.CLOUD_SYNC_FAILED) return
+        val summary = current.summaryMessage
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    importProgress = DataImportProgress(
+                        stage = DataImportStage.SYNCING_CLOUD,
+                        summaryMessage = summary
+                    )
+                )
+            }
+            val outcome = realtimeSyncController.enqueueFullReconcileWithProgress(forceOverwriteShards = true) { syncProgress ->
+                if (syncProgress.phase == FullReconcilePhase.UPLOADING || syncProgress.phase == FullReconcilePhase.RECONCILING) {
+                    _uiState.update {
+                        it.copy(
+                            importProgress = DataImportProgress(
+                                stage = DataImportStage.SYNCING_CLOUD,
+                                completedItems = syncProgress.completedItems,
+                                totalItems = syncProgress.totalItems,
+                                summaryMessage = summary
+                            )
+                        )
+                    }
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    importProgress = if (outcome.success) {
+                        DataImportProgress(
+                            stage = DataImportStage.SUCCESS,
+                            completedItems = outcome.uploadedItems,
+                            totalItems = outcome.totalItems,
+                            summaryMessage = summary
+                        )
+                    } else {
+                        DataImportProgress(
+                            stage = DataImportStage.CLOUD_SYNC_FAILED,
+                            completedItems = outcome.uploadedItems,
+                            totalItems = outcome.totalItems,
+                            summaryMessage = summary,
+                            errorReason = outcome.errorMessage
+                        )
+                    }
+                )
+            }
+        }
+    }
+
+    private fun dismissImportProgress() {
+        val stage = _uiState.value.importProgress?.stage ?: return
+        val isInProgress = stage == DataImportStage.PARSING ||
+            stage == DataImportStage.WRITING_LOCAL ||
+            stage == DataImportStage.SYNCING_CLOUD
+        if (!isInProgress) {
+            _uiState.update { it.copy(importProgress = null) }
         }
     }
 

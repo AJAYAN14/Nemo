@@ -573,4 +573,24 @@
     <string name="settings_learning_display_tab_weight">字重与字距</string>
     <string name="settings_learning_display_cd_decrease">减小</string>
     <string name="settings_learning_display_cd_increase">增大</string>
+
+    <!-- 导入与云同步进度弹窗 (DataImportProgressDialog) -->
+    <string name="settings_import_dialog_title_parsing">正在解析备份文件…</string>
+    <string name="settings_import_dialog_desc_parsing">正在解压并校验数据格式，请勿关闭页面</string>
+    <string name="settings_import_dialog_title_writing">正在写入本地数据…</string>
+    <string name="settings_import_dialog_desc_writing">正在导入学习进度与历史记录，请稍候</string>
+    <string name="settings_import_dialog_title_syncing">正在同步至云端…</string>
+    <string name="settings_import_dialog_desc_syncing">正在将数据分批上传至云端，以便其他设备同步</string>
+    <string name="settings_import_dialog_title_success">导入与同步完成</string>
+    <string name="settings_import_dialog_desc_success">全部数据已写入本机并同步至云端，其他设备即将自动更新</string>
+    <string name="settings_import_dialog_title_local_failed">数据导入失败</string>
+    <string name="settings_import_dialog_title_cloud_failed">本地已导入，云端同步失败</string>
+    <string name="settings_import_dialog_desc_cloud_failed">数据已安全保存到本机，但上传云端时出现异常，你可以立即重试同步</string>
+    <string name="settings_import_dialog_label_reason">失败原因</string>
+    <string name="settings_import_dialog_format_progress">已处理 %1$d / %2$d 条</string>
+    <string name="settings_import_dialog_format_upload_progress">已上传 %1$d / %2$d 条</string>
+    <string name="settings_import_dialog_hint_do_not_close">导入与同步期间请保持应用在前台，暂不可关闭</string>
+    <string name="settings_import_dialog_btn_done">完成</string>
+    <string name="settings_import_dialog_btn_retry_sync">重试云端同步</string>
+    <string name="settings_import_dialog_btn_close">关闭</string>
 </resources>

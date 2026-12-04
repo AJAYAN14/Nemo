@@ -188,4 +188,18 @@
 
     <!-- 完善名片 (ProfileSetupContent) -->
     <string name="user_profile_setup_format_nickname_count">%1$d/16</string>
+
+    <!-- 首次数据准备与同步过渡页 (InitialSyncScreen) -->
+    <string name="user_initial_sync_preparing_dict_title">正在准备词库资料…</string>
+    <string name="user_initial_sync_preparing_dict_desc">首次加载完整词库与语法需要几秒钟，请保持网络畅通</string>
+    <string name="user_initial_sync_syncing_user_title">正在同步你的学习进度…</string>
+    <string name="user_initial_sync_syncing_user_desc">正在从云端恢复你的学习记录、偏好设置与复习计划</string>
+    <string name="user_initial_sync_failed_dict_title">词库资料准备失败</string>
+    <string name="user_initial_sync_failed_dict_desc">请检查网络连接后重试，词库准备完成后即可继续学习</string>
+    <string name="user_initial_sync_failed_user_title">学习数据同步失败</string>
+    <string name="user_initial_sync_failed_user_desc">暂时无法连接云端同步你的进度，请稍后重试</string>
+    <string name="user_initial_sync_btn_retry">重新尝试</string>
+    <string name="user_initial_sync_btn_logout">退出登录</string>
+    <string name="user_initial_sync_step_dict">词库资料</string>
+    <string name="user_initial_sync_step_user">学习进度</string>
 </resources>

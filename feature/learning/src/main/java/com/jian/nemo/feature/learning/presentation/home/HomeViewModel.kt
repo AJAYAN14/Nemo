@@ -62,12 +62,17 @@ class HomeViewModel @Inject constructor(
                 realtimeSyncController.initialSyncStatusFlow,
                 getUserFlowUseCase()
             ) { isDictReady, dictStatus, initialStatus, user ->
+                val isInitialCompleted = if (user == null) {
+                    true
+                } else {
+                    initialStatus == InitialSyncStatus.Ready ||
+                        (initialStatus == InitialSyncStatus.Idle && realtimeSyncController.isInitialSyncCompletedForCurrentUser())
+                }
                 when {
                     !isDictReady && dictStatus == DictionarySyncStatus.Failed -> HomeReadinessState.SyncFailed
                     !isDictReady -> HomeReadinessState.PreparingDictionary
                     user != null && initialStatus == InitialSyncStatus.Failed -> HomeReadinessState.SyncFailed
-                    user != null && initialStatus == InitialSyncStatus.Syncing ->
-                        HomeReadinessState.SyncingUserData
+                    user != null && !isInitialCompleted -> HomeReadinessState.SyncingUserData
                     else -> HomeReadinessState.Ready
                 }
             }.collect { readiness ->

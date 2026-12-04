@@ -15,10 +15,12 @@ import com.jian.nemo.core.domain.model.AppVersionInfo
 import com.jian.nemo.core.domain.repository.ConfigRepository
 import com.jian.nemo.core.domain.repository.AudioRepository
 import com.jian.nemo.core.domain.repository.AuthRepository
+import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.model.User
 import com.jian.nemo.core.domain.repository.TtsEvent
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.SettingIconStyle
+import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +40,8 @@ import javax.inject.Inject
 class MainViewModel @Inject constructor(
     private val configRepository: ConfigRepository,
     private val authRepository: AuthRepository,
+    private val dictionarySyncManager: DictionarySyncManager,
+    private val realtimeSyncController: RealtimeSyncController,
     private val downloader: Downloader,
     private val audioRepository: AudioRepository,
     private val settingsRepository: SettingsRepository,
@@ -307,6 +311,11 @@ class MainViewModel @Inject constructor(
 
     fun dismissGoogleTtsDialog() {
         _uiState.update { it.copy(showGoogleTtsDialog = false) }
+    }
+
+    suspend fun shouldRequireInitialSync(): Boolean {
+        if (!dictionarySyncManager.isDictionaryReady()) return true
+        return !realtimeSyncController.isInitialSyncCompletedForCurrentUser()
     }
 }
 

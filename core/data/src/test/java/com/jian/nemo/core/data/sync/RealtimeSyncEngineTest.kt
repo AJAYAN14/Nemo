@@ -20,6 +20,8 @@ import com.jian.nemo.core.data.local.entity.SyncOutboxEntity
 import com.jian.nemo.core.data.local.entity.WordEntity
 import com.jian.nemo.core.data.local.entity.WordStudyStateEntity
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.sync.FullReconcilePhase
+import com.jian.nemo.core.domain.sync.FullReconcileProgress
 import com.jian.nemo.core.domain.sync.InitialSyncStatus
 import com.jian.nemo.core.domain.sync.SyncEventBus
 import io.github.jan.supabase.SupabaseClient
@@ -32,6 +34,7 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.exceptions.HttpRequestException
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.serializer.KotlinXSerializer
 import io.ktor.client.engine.HttpClientEngineBase
 import io.ktor.client.engine.HttpClientEngineCapability
@@ -557,6 +560,9 @@ class RealtimeSyncEngineTest {
 
         engine.startObservingSession()
         sessionStatusFlow.value = SessionStatus.NotAuthenticated(isSignOut = false)
+        withContext(Dispatchers.Default) {
+            kotlinx.coroutines.delay(50L)
+        }
         // 触发同账号强制重登对账，并卡在阶段 A 拉取点
         val reauthJob = launch {
             engine.onAuthenticatedSession("user-1", forceFullReconcile = true)
@@ -578,6 +584,208 @@ class RealtimeSyncEngineTest {
         assertTrue("并发 Authenticated 事件不得破坏正在运行的阶段 B 标记导致漏推 word_state", wordUploadCalled)
         assertEquals(0, syncOutboxDao.getCount())
         assertEquals(InitialSyncStatus.Ready, engine.initialSyncStatusFlow.value)
+    }
+
+    @Test
+    fun `enqueueFullReconcile skips zero corpse states when remote has no row`() = runTest {
+        coEvery { wordDao.getAllWordsSync() } returns listOf(
+            WordEntity(id = 1, rawId = "W_ZERO", japanese = "空", hiragana = "から", chinese = "空", level = "N5"),
+            WordEntity(id = 2, rawId = "W_ACTIVE", japanese = "学", hiragana = "がく", chinese = "学", level = "N5")
+        )
+        coEvery { grammarDao.getAllGrammarsSync() } returns listOf(
+            GrammarEntity(id = 10, rawId = "G_ZERO", grammar = "空语法", grammarLevel = "N5")
+        )
+        coEvery { wordStudyStateDao.getAllSync() } returns listOf(
+            WordStudyStateEntity(wordId = 1, repetitionCount = 0, interval = 0, lastModifiedTime = 9000L),
+            WordStudyStateEntity(wordId = 2, repetitionCount = 2, interval = 3, firstLearnedDate = 20000L, lastModifiedTime = 9000L)
+        )
+        coEvery { grammarStudyStateDao.getAllSync() } returns listOf(
+            GrammarStudyStateEntity(grammarId = 10, repetitionCount = 0, interval = 0, lastModifiedTime = 9000L)
+        )
+        coEvery { studyRecordDao.getAllStudyRecordsSync() } returns emptyList()
+        coEvery { studyRecordShardDao.getAllSync() } returns emptyList()
+
+        val uploadedWordKeys = mutableListOf<String>()
+        var grammarPostCount = 0
+        fakeHttpEngine.handler = { req ->
+            if (req.method != HttpMethod.Get && req.url.encodedPath.endsWith("/user_word_study_states")) {
+                val arr = json.parseToJsonElement(readRequestBodyText(req)).jsonArray
+                arr.forEach { uploadedWordKeys += it.toString() }
+            }
+            if (req.method != HttpMethod.Get && req.url.encodedPath.endsWith("/user_grammar_study_states")) {
+                grammarPostCount++
+            }
+            "[]"
+        }
+
+        engine.enqueueFullReconcile(forceOverwriteShards = true)
+
+        assertEquals(1, uploadedWordKeys.size)
+        assertTrue(uploadedWordKeys.first().contains("W_ACTIVE"))
+        assertFalse(uploadedWordKeys.first().contains("W_ZERO"))
+        assertEquals(0, grammarPostCount)
+    }
+
+    @Test
+    fun `enqueueFullReconcile with forceOverwriteShards aligns remote resetEpoch without wiping imported local data`() = runTest {
+        coEvery { metadataStore.getResetEpoch() } returns 1L
+        coEvery { wordDao.getAllWordsSync() } returns listOf(
+            WordEntity(id = 1, rawId = "W_IMPORTED", japanese = "復", hiragana = "ふく", chinese = "恢复", level = "N5")
+        )
+        coEvery { grammarDao.getAllGrammarsSync() } returns emptyList()
+        coEvery { wordStudyStateDao.getAllSync() } returns listOf(
+            WordStudyStateEntity(wordId = 1, repetitionCount = 3, interval = 5, firstLearnedDate = 20000L, lastModifiedTime = 9999L)
+        )
+        coEvery { grammarStudyStateDao.getAllSync() } returns emptyList()
+        coEvery { studyRecordDao.getAllStudyRecordsSync() } returns emptyList()
+        coEvery { studyRecordShardDao.getAllSync() } returns emptyList()
+
+        var uploadedWordCount = 0
+        fakeHttpEngine.handler = { req ->
+            when {
+                req.method == HttpMethod.Get && req.url.encodedPath.endsWith("/user_sync_meta") ->
+                    """[{"user_id":"user-1","reset_epoch":5,"source_device_id":"other-dev"}]"""
+                req.method != HttpMethod.Get && req.url.encodedPath.endsWith("/user_word_study_states") -> {
+                    uploadedWordCount += json.parseToJsonElement(readRequestBodyText(req)).jsonArray.size
+                    "[]"
+                }
+                else -> "[]"
+            }
+        }
+
+        engine.enqueueFullReconcile(forceOverwriteShards = true)
+
+        coVerify(exactly = 0) { wordStudyStateDao.resetAllProgress(any()) }
+        coVerify(exactly = 0) { grammarStudyStateDao.resetAllProgress(any()) }
+        coVerify(exactly = 1) { metadataStore.setResetEpoch(5L) }
+        assertEquals(1, uploadedWordCount)
+    }
+
+    @Test
+    fun `enqueueFullReconcile continues uploading on externalScope when caller job is cancelled`() = runTest {
+        coEvery { wordDao.getAllWordsSync() } returns listOf(
+            WordEntity(id = 1, rawId = "W_SAFE", japanese = "保", hiragana = "ほ", chinese = "保护", level = "N5")
+        )
+        coEvery { grammarDao.getAllGrammarsSync() } returns emptyList()
+        coEvery { wordStudyStateDao.getAllSync() } returns listOf(
+            WordStudyStateEntity(wordId = 1, repetitionCount = 1, interval = 1, firstLearnedDate = 20000L, lastModifiedTime = 8888L)
+        )
+        coEvery { grammarStudyStateDao.getAllSync() } returns emptyList()
+        coEvery { studyRecordDao.getAllStudyRecordsSync() } returns emptyList()
+        coEvery { studyRecordShardDao.getAllSync() } returns emptyList()
+
+        val metaFetchStarted = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val metaFetchGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val uploadDone = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+        fakeHttpEngine.handler = { req ->
+            when {
+                req.method == HttpMethod.Get && req.url.encodedPath.endsWith("/user_sync_meta") -> {
+                    metaFetchStarted.complete(Unit)
+                    metaFetchGate.await()
+                    "[]"
+                }
+                req.method != HttpMethod.Get && req.url.encodedPath.endsWith("/user_word_study_states") -> {
+                    uploadDone.complete(Unit)
+                    "[]"
+                }
+                else -> "[]"
+            }
+        }
+
+        val callerJob = launch {
+            engine.enqueueFullReconcile(forceOverwriteShards = true)
+        }
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000L) { metaFetchStarted.await() }
+            callerJob.cancel()
+            metaFetchGate.complete(Unit)
+            withTimeout(5_000L) { uploadDone.await() }
+            withTimeout(5_000L) {
+                engine.initialSyncStatusFlow.first { it == InitialSyncStatus.Ready }
+            }
+        }
+
+        assertEquals(0, syncOutboxDao.getCount())
+    }
+
+    @Test
+    fun `realtime word and grammar actions do not advance pull cursors`() = runTest {
+        coEvery { wordDao.getAllWordsSync() } returns listOf(
+            WordEntity(id = 1, rawId = "W_LATE", japanese = "遅", hiragana = "おそ", chinese = "迟", level = "N5")
+        )
+        coEvery { grammarDao.getAllGrammarsSync() } returns listOf(
+            GrammarEntity(id = 10, rawId = "G_LATE", grammar = "遅れる", grammarLevel = "N5")
+        )
+        coEvery { wordStudyStateDao.getStatesByIds(any()) } returns emptyList()
+        coEvery { grammarStudyStateDao.getStatesByIds(any()) } returns emptyList()
+
+        val wordRecord = kotlinx.serialization.json.buildJsonObject {
+            put("user_id", kotlinx.serialization.json.JsonPrimitive("user-1"))
+            put("word_raw_id", kotlinx.serialization.json.JsonPrimitive("W_LATE"))
+            put("repetition_count", kotlinx.serialization.json.JsonPrimitive(2))
+            put("last_modified_time", kotlinx.serialization.json.JsonPrimitive(5000L))
+            put("source_device_id", kotlinx.serialization.json.JsonPrimitive("other-device"))
+            put("updated_at", kotlinx.serialization.json.JsonPrimitive("2026-12-04T05:56:15.918152+00:00"))
+        }
+        val grammarRecord = kotlinx.serialization.json.buildJsonObject {
+            put("user_id", kotlinx.serialization.json.JsonPrimitive("user-1"))
+            put("grammar_raw_id", kotlinx.serialization.json.JsonPrimitive("G_LATE"))
+            put("repetition_count", kotlinx.serialization.json.JsonPrimitive(1))
+            put("last_modified_time", kotlinx.serialization.json.JsonPrimitive(5000L))
+            put("source_device_id", kotlinx.serialization.json.JsonPrimitive("other-device"))
+            put("updated_at", kotlinx.serialization.json.JsonPrimitive("2026-12-04T05:56:08.852379+00:00"))
+        }
+
+        val wordAction = mockk<PostgresAction.Insert>(relaxed = true)
+        every { wordAction.record } returns wordRecord
+        val grammarAction = mockk<PostgresAction.Insert>(relaxed = true)
+        every { grammarAction.record } returns grammarRecord
+
+        engine.handleWordRealtimeAction(wordAction)
+        engine.handleGrammarRealtimeAction(grammarAction)
+
+        coVerify(exactly = 0) { metadataStore.setWordCursor(any()) }
+        coVerify(exactly = 0) { metadataStore.setGrammarCursor(any()) }
+    }
+
+    @Test
+    fun `enqueueFullReconcileWithProgress reports batch upload progress and returns error detail on failure`() = runTest {
+        val words = (1..250).map { id ->
+            WordEntity(id = id, rawId = "W_$id", japanese = "語$id", hiragana = "ご$id", chinese = "意$id", level = "N5")
+        }
+        val states = (1..250).map { id ->
+            WordStudyStateEntity(wordId = id, repetitionCount = 2, interval = 3, firstLearnedDate = 20000L, lastModifiedTime = 9000L)
+        }
+        coEvery { wordDao.getAllWordsSync() } returns words
+        coEvery { grammarDao.getAllGrammarsSync() } returns emptyList()
+        coEvery { wordStudyStateDao.getAllSync() } returns states
+        coEvery { grammarStudyStateDao.getAllSync() } returns emptyList()
+        coEvery { studyRecordDao.getAllStudyRecordsSync() } returns emptyList()
+        coEvery { studyRecordShardDao.getAllSync() } returns emptyList()
+
+        var postBatchCall = 0
+        fakeHttpEngine.handler = { req ->
+            if (req.method != HttpMethod.Get && req.url.encodedPath.endsWith("/user_word_study_states")) {
+                postBatchCall++
+                if (postBatchCall == 2) {
+                    throw IllegalStateException("timeout simulated")
+                }
+            }
+            "[]"
+        }
+
+        val progressEvents = mutableListOf<FullReconcileProgress>()
+        val outcome = engine.enqueueFullReconcileWithProgress(forceOverwriteShards = true) {
+            progressEvents += it
+        }
+
+        assertFalse(outcome.success)
+        assertEquals(202, outcome.uploadedItems)
+        assertEquals(252, outcome.totalItems)
+        assertTrue(outcome.errorMessage?.contains("timeout simulated") == true)
+        assertTrue(progressEvents.any { it.phase == FullReconcilePhase.UPLOADING && it.completedItems == 202 && it.totalItems == 252 })
+        assertTrue(progressEvents.any { it.phase == FullReconcilePhase.FAILED })
     }
 
     private class InMemorySyncOutboxDao : SyncOutboxDao {

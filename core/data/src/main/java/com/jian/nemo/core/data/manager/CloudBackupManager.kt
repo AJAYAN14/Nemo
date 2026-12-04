@@ -13,6 +13,8 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
+import com.jian.nemo.core.domain.repository.DataImportProgress
+import com.jian.nemo.core.domain.repository.DataImportStage
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
@@ -210,6 +212,20 @@ class CloudBackupManager @Inject constructor(
         }
         val result = dataExportManager.importData(content, strategy)
         result.message
+    }
+
+    suspend fun executeRestoreWithProgress(
+        content: String,
+        strategy: ImportStrategy,
+        onProgress: (DataImportProgress) -> Unit
+    ): DataImportProgress = withContext(Dispatchers.IO) {
+        if (!dictionarySyncManager.isDictionaryReady()) {
+            return@withContext DataImportProgress(
+                stage = DataImportStage.LOCAL_FAILED,
+                errorReason = "基础词库尚未准备就绪，请等待词库下载完成后再进行恢复"
+            ).also(onProgress)
+        }
+        dataExportManager.importDataWithProgress(content, strategy, onProgress)
     }
 
     /**

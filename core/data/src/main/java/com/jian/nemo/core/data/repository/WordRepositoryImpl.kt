@@ -475,6 +475,7 @@ class WordRepositoryImpl @Inject constructor(
         try {
             val now = com.jian.nemo.core.common.util.DateTimeUtils.getCurrentCompensatedMillis()
             wordStudyStateDao.resetAllProgress(now)
+            wordStudyStateDao.deletePureProgressRows()
 
             Result.Success(Unit)
         } catch (e: Exception) {

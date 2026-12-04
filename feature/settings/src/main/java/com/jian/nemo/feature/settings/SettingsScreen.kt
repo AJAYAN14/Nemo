@@ -777,6 +777,15 @@ fun SettingsScreen(
         )
     }
 
+    uiState.importProgress?.let { progress ->
+        DataImportProgressDialog(
+            progress = progress,
+            onRetryCloudSync = { viewModel.onEvent(SettingsEvent.RetryImportCloudSync) },
+            onDone = { viewModel.onEvent(SettingsEvent.DismissImportProgress) },
+            onDismiss = { viewModel.onEvent(SettingsEvent.DismissImportProgress) }
+        )
+    }
+
     if (showRandomNewContentConfirmDialog) {
         val willEnable = !uiState.isRandomNewContentEnabled
         NemoDialog(
