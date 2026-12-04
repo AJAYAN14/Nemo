@@ -490,18 +490,26 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun logout() {
+    fun logout(onComplete: () -> Unit = {}) {
+        if (isAuthActionInProgress) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
-            logoutUseCase()
-            _uiState.update {
-                it.copy(
-                    isLoading = false,
-                    isLoggedIn = false,
-                    isCloudSessionExpired = false,
-                    user = null,
-                    avatarPath = ""
-                )
+            isAuthActionInProgress = true
+            try {
+                _uiState.update { it.copy(isLoading = true) }
+                logoutUseCase()
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        isLoggedIn = false,
+                        isCloudSessionExpired = false,
+                        user = null,
+                        avatarPath = "",
+                        activeDialog = UserDialogType.NONE
+                    )
+                }
+                onComplete()
+            } finally {
+                isAuthActionInProgress = false
             }
         }
     }
@@ -663,29 +671,36 @@ class AuthViewModel @Inject constructor(
     }
 
     fun deleteAccount(password: String? = null, onSuccess: () -> Unit = {}, onError: (String) -> Unit = {}) {
+        if (isAuthActionInProgress) return
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, error = null, successMessage = null) }
-            when (val result = deleteAccountUseCase(password)) {
-                is Result.Success -> {
-                    logoutUseCase()
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            isLoggedIn = false,
-                            isCloudSessionExpired = false,
-                            user = null,
-                            successMessage = context.getString(R.string.user_auth_msg_account_deleted),
-                            avatarPath = ""
-                        )
+            isAuthActionInProgress = true
+            try {
+                _uiState.update { it.copy(isLoading = true, error = null, successMessage = null) }
+                when (val result = deleteAccountUseCase(password)) {
+                    is Result.Success -> {
+                        logoutUseCase()
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isLoggedIn = false,
+                                isCloudSessionExpired = false,
+                                user = null,
+                                successMessage = context.getString(R.string.user_auth_msg_account_deleted),
+                                avatarPath = "",
+                                activeDialog = UserDialogType.NONE
+                            )
+                        }
+                        onSuccess()
                     }
-                    onSuccess()
+                    is Result.Error -> {
+                        val msg = result.exception.message ?: context.getString(R.string.user_auth_err_action_failed)
+                        _uiState.update { it.copy(isLoading = false, error = msg) }
+                        onError(msg)
+                    }
+                    else -> {}
                 }
-                is Result.Error -> {
-                    val msg = result.exception.message ?: context.getString(R.string.user_auth_err_action_failed)
-                    _uiState.update { it.copy(isLoading = false, error = msg) }
-                    onError(msg)
-                }
-                else -> {}
+            } finally {
+                isAuthActionInProgress = false
             }
         }
     }

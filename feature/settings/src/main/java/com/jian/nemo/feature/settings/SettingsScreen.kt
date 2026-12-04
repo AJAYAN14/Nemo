@@ -630,13 +630,11 @@ fun SettingsScreen(
                                     bottomPadding = navigationBarHeight + 104.dp
                                 )
                                 SettingsDetailDestination.ACCOUNT -> {
-                                    if (isLoggedIn && accountDetailContent != null) {
+                                    if (accountDetailContent != null) {
                                         accountDetailContent()
                                     } else {
-                                        ThemeSettingsScreen(
-                                            onBack = {},
-                                            viewModel = viewModel,
-                                            isEmbedded = true
+                                        SettingsSplitEmptyState(
+                                            bottomPadding = navigationBarHeight + 104.dp
                                         )
                                     }
                                 }

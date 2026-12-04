@@ -569,10 +569,12 @@ class AuthViewModelAccountManagementTest {
         coEvery { logoutUseCase() } returns Result.Success(Unit)
 
         val viewModel = createViewModel()
+        viewModel.showDialog(UserDialogType.LOGOUT_CONFIRM)
         advanceUntilIdle()
         assertTrue(viewModel.uiState.value.isLoggedIn)
 
-        viewModel.logout()
+        var completeCalled = false
+        viewModel.logout(onComplete = { completeCalled = true })
         advanceUntilIdle()
 
         val state = viewModel.uiState.value
@@ -580,6 +582,8 @@ class AuthViewModelAccountManagementTest {
         assertFalse(state.isLoggedIn)
         assertNull(state.user)
         assertEquals("", state.avatarPath)
+        assertEquals(UserDialogType.NONE, state.activeDialog)
+        assertTrue(completeCalled)
         coVerify(exactly = 1) { logoutUseCase() }
     }
 

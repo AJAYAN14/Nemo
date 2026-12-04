@@ -24,6 +24,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.ui.res.stringResource
 import com.jian.nemo.R
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -196,6 +197,31 @@ fun NemoNavHost(
     onCheckUpdate: () -> Unit = {}
 ) {
     val coroutineScope = rememberCoroutineScope()
+    val authUiState by authViewModel.uiState.collectAsState()
+    val navigateToLoginClearingBackStack: () -> Unit = {
+        if (navController.currentBackStackEntry?.destination?.route != ROUTE_LOGIN) {
+            navController.navigate(ROUTE_LOGIN) {
+                popUpTo(0)
+                launchSingleTop = true
+            }
+        }
+    }
+    var hasBeenLoggedIn by remember { mutableStateOf(false) }
+    LaunchedEffect(authUiState.isLoggedIn) {
+        if (authUiState.isLoggedIn) {
+            hasBeenLoggedIn = true
+        }
+    }
+    LaunchedEffect(authUiState.isAuthChecked, authUiState.isLoggedIn, authUiState.isLoading) {
+        if (hasBeenLoggedIn && authUiState.isAuthChecked && !authUiState.isLoggedIn && !authUiState.isLoading) {
+            val currentRoute = navController.currentBackStackEntry?.destination?.route
+            val authFlowRoutes = setOf("splash", ROUTE_LOGIN, ROUTE_PROFILE_SETUP, ROUTE_INITIAL_SYNC)
+            if (currentRoute !in authFlowRoutes) {
+                hasBeenLoggedIn = false
+                navigateToLoginClearingBackStack()
+            }
+        }
+    }
     // 主界面路由白名单（使用底部导航栏的页面）
     val mainScreenRoutes = remember {
         setOf(
@@ -289,7 +315,6 @@ fun NemoNavHost(
             }
         ) {
 
-            val authUiState by authViewModel.uiState.collectAsState()
             var hasDispatchedSplash by remember { mutableStateOf(false) }
 
             SplashScreen(
@@ -328,7 +353,6 @@ fun NemoNavHost(
         ) {
             val configuration = LocalConfiguration.current
             val isTablet = configuration.screenWidthDp.dp >= 600.dp
-            val authUiState by authViewModel.uiState.collectAsState()
             var showAccountDialog by remember { mutableStateOf(false) }
 
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
@@ -356,7 +380,9 @@ fun NemoNavHost(
                     navController.navigate(NavDestination.AI_READING)
                 },
                 onNavigateToProfile = {
-                    if (isTablet && authUiState.isLoggedIn) {
+                    if (!authUiState.isLoggedIn) {
+                        navController.navigate(ROUTE_LOGIN)
+                    } else if (isTablet) {
                         showAccountDialog = true
                     } else {
                         navController.navigate(NavDestination.PROFILE)
@@ -375,11 +401,7 @@ fun NemoNavHost(
             if (showAccountDialog) {
                 AccountManagementModalDialog(
                     onDismiss = { showAccountDialog = false },
-                    onLogoutSuccess = {
-                        navController.navigate(ROUTE_LOGIN) {
-                            popUpTo(0)
-                        }
-                    },
+                    onLogoutSuccess = navigateToLoginClearingBackStack,
                     onNavigateToReLogin = {
                         showAccountDialog = false
                         navController.navigate(ROUTE_LOGIN)
@@ -793,7 +815,11 @@ fun NemoNavHost(
         ) {
             SettingsScreen(
                 onNavigateToLogin = {
-                    navController.navigate(NavDestination.PROFILE) // userGraph 处理登录/资料切换
+                    if (authUiState.isLoggedIn) {
+                        navController.navigate(NavDestination.PROFILE)
+                    } else {
+                        navController.navigate(ROUTE_LOGIN)
+                    }
                 },
                 onNavigateToTtsSettings = {
                     navController.navigate(NavDestination.TTS_SETTINGS)
@@ -829,11 +855,7 @@ fun NemoNavHost(
                 accountDetailContent = {
                     AccountManagementScreen(
                         onNavigateBack = {},
-                        onLogoutSuccess = {
-                            navController.navigate(ROUTE_LOGIN) {
-                                popUpTo(0)
-                            }
-                        },
+                        onLogoutSuccess = navigateToLoginClearingBackStack,
                         onNavigateToReLogin = {
                             navController.navigate(ROUTE_LOGIN)
                         },
@@ -1204,11 +1226,7 @@ fun NemoNavHost(
                     popUpTo(0)
                 }
             },
-            onInitialSyncLogout = {
-                navController.navigate(ROUTE_LOGIN) {
-                    popUpTo(0)
-                }
-            },
+            onInitialSyncLogout = navigateToLoginClearingBackStack,
             onNavigateToReLogin = {
                 navController.navigate(ROUTE_LOGIN)
             }

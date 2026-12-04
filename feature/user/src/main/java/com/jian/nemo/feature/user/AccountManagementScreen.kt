@@ -171,6 +171,7 @@ fun AccountManagementScreen(
             avatarPath = avatarPath,
             useDarkTheme = useDarkTheme,
             viewModel = viewModel,
+            onLogoutSuccess = onLogoutSuccess,
             onNavigateToReLogin = onNavigateToReLogin
         )
     }
@@ -364,6 +365,10 @@ fun AccountManagementModalDialog(
             avatarPath = avatarPath,
             useDarkTheme = useDarkTheme,
             viewModel = viewModel,
+            onLogoutSuccess = {
+                onDismiss()
+                onLogoutSuccess()
+            },
             onNavigateToReLogin = {
                 onDismiss()
                 onNavigateToReLogin()
@@ -509,6 +514,7 @@ private fun AccountManagementDialogs(
     avatarPath: String,
     useDarkTheme: Boolean,
     viewModel: AuthViewModel,
+    onLogoutSuccess: () -> Unit = {},
     onNavigateToReLogin: () -> Unit = {}
 ) {
     when (uiState.activeDialog) {
@@ -582,7 +588,10 @@ private fun AccountManagementDialogs(
                 onConfirmDelete = { password ->
                     viewModel.deleteAccount(
                         password = password,
-                        onSuccess = { viewModel.dismissDialog() },
+                        onSuccess = {
+                            viewModel.dismissDialog()
+                            onLogoutSuccess()
+                        },
                         onError = { }
                     )
                 },
@@ -592,10 +601,9 @@ private fun AccountManagementDialogs(
         UserDialogType.LOGOUT_CONFIRM -> {
             LogoutWarningDialog(
                 isLoading = uiState.isLoading,
-                onDismiss = { viewModel.dismissDialog() },
+                onDismiss = { if (!uiState.isLoading) viewModel.dismissDialog() },
                 onConfirmLogout = {
-                    viewModel.logout()
-                    viewModel.dismissDialog()
+                    viewModel.logout(onComplete = onLogoutSuccess)
                 },
                 isCloudSessionExpired = uiState.isCloudSessionExpired,
                 onReLoginInstead = {
