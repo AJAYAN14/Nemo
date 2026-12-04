@@ -1670,14 +1670,16 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.remove(PreferencesKeys.PREFERRED_WORD_LEVEL)
             preferences.remove(PreferencesKeys.PREFERRED_GRAMMAR_LEVEL)
 
-            // 词库同步锚点（退登已执行 database.clearAllTables()，需一并清理锚点避免误判就绪）
-            preferences.remove(PreferencesKeys.IS_FULL_DICTIONARY_SYNCED)
-            preferences.remove(PreferencesKeys.LAST_CONTENT_VERSION)
-            preferences.remove(PreferencesKeys.LAST_DICTIONARY_SYNC_TIMESTAMP)
-            preferences.remove(PreferencesKeys.LAST_WORD_SYNC_TIMESTAMP)
-            preferences.remove(PreferencesKeys.LAST_GRAMMAR_SYNC_TIMESTAMP)
-            preferences.remove(PreferencesKeys.LAST_WORD_RELATION_SYNC_TIMESTAMP)
-            preferences.remove(PreferencesKeys.HAS_APPLIED_V23_FIX)
+            // 个人目标与等级达成记录
+            preferences.remove(PreferencesKeys.PENDING_DAILY_GOAL)
+            preferences.remove(PreferencesKeys.PENDING_GRAMMAR_DAILY_GOAL)
+            preferences.remove(PreferencesKeys.PENDING_GOAL_SET_DATE)
+            preferences.remove(PreferencesKeys.WORD_LEVEL_COMPLETION_DATES)
+            preferences.remove(PreferencesKeys.GRAMMAR_LEVEL_COMPLETION_DATES)
+
+            // 账号归属与同步时间戳
+            preferences.remove(PreferencesKeys.LAST_LOCAL_DATA_OWNER_USER_ID)
+            preferences.remove(PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME)
 
             // 测试配置
             preferences.remove(PreferencesKeys.TEST_QUESTION_COUNT)
@@ -1693,12 +1695,30 @@ class SettingsRepositoryImpl @Inject constructor(
             preferences.remove(PreferencesKeys.TEST_SELECTED_WORD_LEVELS)
             preferences.remove(PreferencesKeys.TEST_SELECTED_GRAMMAR_LEVELS)
 
-
-            // 同步状态配置 (已移除)
+            // AI 临时练习上下文（保留用户填写的 API Key / Base URL / 模型配置）
+            preferences.remove(PreferencesKeys.AI_CURRENT_EXERCISE)
+            preferences.remove(PreferencesKeys.AI_CURRENT_ANSWER)
+            preferences.remove(PreferencesKeys.AI_CURRENT_GRADE_RESULT)
+            preferences.remove(PreferencesKeys.AI_CURRENT_GRAMMAR_STATE)
             preferences.remove(PreferencesKeys.AI_READING_THEME)
             preferences.remove(PreferencesKeys.AI_RECENT_GRAMMAR_IDS)
 
-            Log.w(TAG, "已清除所有用户相关数据 (保留设备配置)")
+            Log.w(TAG, "已清除用户个人数据 (保留设备配置、词库锚点与 AI 接口配置)")
+        }
+    }
+
+    override suspend fun getLastLocalDataOwnerUserId(): String? {
+        return dataStore.data.first()[PreferencesKeys.LAST_LOCAL_DATA_OWNER_USER_ID]
+            ?.takeIf { it.isNotBlank() }
+    }
+
+    override suspend fun setLastLocalDataOwnerUserId(userId: String?) {
+        dataStore.edit { preferences ->
+            if (userId.isNullOrBlank()) {
+                preferences.remove(PreferencesKeys.LAST_LOCAL_DATA_OWNER_USER_ID)
+            } else {
+                preferences[PreferencesKeys.LAST_LOCAL_DATA_OWNER_USER_ID] = userId
+            }
         }
     }
 

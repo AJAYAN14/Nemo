@@ -273,6 +273,7 @@ fun AISettingsScreen(
                     isNew = uiState.configs.none { it.id == editingConfig.id },
                     isTesting = uiState.isTesting,
                     testResult = uiState.testResult,
+                    remotePlatformConfigs = uiState.remotePlatformConfigs,
                     onConfigChange = { viewModel.onEvent(AISettingsEvent.UpdateEditingConfig(it)) },
                     onTestConnection = { viewModel.onEvent(AISettingsEvent.TestConnection) },
                     onSave = { viewModel.onEvent(AISettingsEvent.SaveConfig) },

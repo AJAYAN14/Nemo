@@ -16,6 +16,7 @@ import javax.inject.Singleton
 import com.jian.nemo.core.domain.repository.DataImportProgress
 import com.jian.nemo.core.domain.repository.DataImportStage
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.repository.UserScopedCacheCleaner
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
 /**
@@ -39,7 +40,11 @@ class CloudBackupManager @Inject constructor(
     private val dictionarySyncManager: DictionarySyncManager,
     private val realtimeSyncController: RealtimeSyncController,
     @ApplicationContext private val context: Context
-) {
+) : UserScopedCacheCleaner {
+
+    override suspend fun clearUserScopedCache() {
+        sharedPreferences.edit().clear().apply()
+    }
 
     companion object {
         private const val TAG = "CloudBackupManager"

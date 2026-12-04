@@ -67,6 +67,9 @@ interface WrongAnswerDao {
     @Query("UPDATE wrong_answers SET is_deleted = 1, deleted_time = :time, timestamp = :time")
     suspend fun deleteAll(time: Long = System.currentTimeMillis())
 
+    @Query("DELETE FROM wrong_answers")
+    suspend fun hardDeleteAll()
+
     @Query("SELECT COUNT(*) FROM wrong_answers WHERE timestamp > :timestamp")
     suspend fun countModifiedSince(timestamp: Long): Int
 

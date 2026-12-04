@@ -652,10 +652,13 @@ interface SettingsRepository {
     suspend fun setShowAnswerDelayMs(ms: Long, isGrammar: Boolean = false)
 
     /**
-     * 清除用户相关数据 (保留设备配置)
-     * 用于单用户模式登出清理
+     * 清除用户相关数据 (保留设备配置与词库同步锚点)
+     * 用于账号切换或注销清理
      */
     suspend fun clearUserData()
+
+    suspend fun getLastLocalDataOwnerUserId(): String? = null
+    suspend fun setLastLocalDataOwnerUserId(userId: String?) {}
 
     /**
      * 重置学习统计数据 (用于重置学习进度)

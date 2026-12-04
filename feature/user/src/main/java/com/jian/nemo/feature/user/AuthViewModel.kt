@@ -23,6 +23,7 @@ import javax.inject.Inject
 
 import com.jian.nemo.core.domain.usecase.auth.*
 import com.jian.nemo.core.domain.usecase.settings.GetUserAvatarPathUseCase
+import com.jian.nemo.core.domain.sync.PreLogoutSyncResult
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
@@ -133,15 +134,21 @@ class AuthViewModel @Inject constructor(
     }
 
     fun showDialog(dialogType: UserDialogType) {
-        _uiState.update { it.copy(activeDialog = dialogType) }
+        _uiState.update {
+            it.copy(
+                activeDialog = dialogType,
+                pendingLogoutUnsyncedCount = null
+            )
+        }
     }
 
     fun dismissDialog() {
-        if (_uiState.value.isAvatarProcessing) return
+        if (_uiState.value.isAvatarProcessing || _uiState.value.isLoading) return
         _uiState.update {
             it.copy(
                 activeDialog = UserDialogType.NONE,
-                pendingCameraLaunchUri = null
+                pendingCameraLaunchUri = null,
+                pendingLogoutUnsyncedCount = null
             )
         }
     }
@@ -490,12 +497,50 @@ class AuthViewModel @Inject constructor(
         }
     }
 
+    fun requestLogout(onComplete: () -> Unit = {}) {
+        if (isAuthActionInProgress) return
+        viewModelScope.launch {
+            isAuthActionInProgress = true
+            try {
+                _uiState.update { it.copy(isLoading = true, pendingLogoutUnsyncedCount = null) }
+                when (val syncResult = logoutUseCase.syncBeforeLogout()) {
+                    is PreLogoutSyncResult.Ready -> {
+                        logoutUseCase()
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                isLoggedIn = false,
+                                isCloudSessionExpired = false,
+                                user = null,
+                                avatarPath = "",
+                                activeDialog = UserDialogType.NONE,
+                                pendingLogoutUnsyncedCount = null
+                            )
+                        }
+                        onComplete()
+                    }
+                    is PreLogoutSyncResult.PendingFailed -> {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                activeDialog = UserDialogType.LOGOUT_CONFIRM,
+                                pendingLogoutUnsyncedCount = syncResult.pendingCount
+                            )
+                        }
+                    }
+                }
+            } finally {
+                isAuthActionInProgress = false
+            }
+        }
+    }
+
     fun logout(onComplete: () -> Unit = {}) {
         if (isAuthActionInProgress) return
         viewModelScope.launch {
             isAuthActionInProgress = true
             try {
-                _uiState.update { it.copy(isLoading = true) }
+                _uiState.update { it.copy(isLoading = true, pendingLogoutUnsyncedCount = null) }
                 logoutUseCase()
                 _uiState.update {
                     it.copy(
@@ -504,7 +549,8 @@ class AuthViewModel @Inject constructor(
                         isCloudSessionExpired = false,
                         user = null,
                         avatarPath = "",
-                        activeDialog = UserDialogType.NONE
+                        activeDialog = UserDialogType.NONE,
+                        pendingLogoutUnsyncedCount = null
                     )
                 }
                 onComplete()
@@ -678,7 +724,6 @@ class AuthViewModel @Inject constructor(
                 _uiState.update { it.copy(isLoading = true, error = null, successMessage = null) }
                 when (val result = deleteAccountUseCase(password)) {
                     is Result.Success -> {
-                        logoutUseCase()
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
@@ -687,7 +732,8 @@ class AuthViewModel @Inject constructor(
                                 user = null,
                                 successMessage = context.getString(R.string.user_auth_msg_account_deleted),
                                 avatarPath = "",
-                                activeDialog = UserDialogType.NONE
+                                activeDialog = UserDialogType.NONE,
+                                pendingLogoutUnsyncedCount = null
                             )
                         }
                         onSuccess()
@@ -758,6 +804,7 @@ data class AuthUiState(
 
     // Dialog State
     val activeDialog: UserDialogType = UserDialogType.NONE,
+    val pendingLogoutUnsyncedCount: Int? = null,
 
     // Avatar Processing State
     val isAvatarProcessing: Boolean = false,

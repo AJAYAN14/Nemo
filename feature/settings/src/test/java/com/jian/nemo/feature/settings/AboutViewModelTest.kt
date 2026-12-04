@@ -1,5 +1,6 @@
 package com.jian.nemo.feature.settings
 
+import com.jian.nemo.core.domain.model.AIPlatformConfig
 import com.jian.nemo.core.domain.model.AppUpdateConfig
 import com.jian.nemo.core.domain.repository.ConfigRepository
 import com.jian.nemo.core.domain.repository.SettingIconStyle
@@ -392,6 +393,10 @@ class AboutViewModelTest {
         }
 
         override suspend fun getCachedUpdateConfig(): AppUpdateConfig? = cachedConfig
+
+        override suspend fun getAIPlatformConfigs(forceRefresh: Boolean): List<AIPlatformConfig> = emptyList()
+
+        override suspend fun getCachedAIPlatformConfigs(): List<AIPlatformConfig> = emptyList()
 
         override fun getCurrentVersionCode(): Int = 1
     }

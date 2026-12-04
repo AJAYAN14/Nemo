@@ -2,6 +2,7 @@ package com.jian.nemo.core.data.local
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
+import androidx.room.withTransaction
 import com.jian.nemo.core.data.local.dao.*
 import com.jian.nemo.core.data.local.entity.*
 
@@ -55,6 +56,25 @@ abstract class NemoDatabase : RoomDatabase() {
     abstract fun wordRelationDao(): WordRelationDao
     abstract fun syncOutboxDao(): SyncOutboxDao
     abstract fun studyRecordShardDao(): StudyRecordShardDao
+
+    open suspend fun clearUserDataTables() {
+        withTransaction {
+            userDao().deleteAll()
+            wordStudyStateDao().deleteAll()
+            grammarStudyStateDao().deleteAll()
+            studyRecordDao().hardDeleteAll()
+            studyRecordShardDao().clearAll()
+            syncOutboxDao().clearAll()
+            testRecordDao().hardDeleteAll()
+            wrongAnswerDao().hardDeleteAll()
+            grammarWrongAnswerDao().hardDeleteAll()
+            favoriteQuestionDao().deleteAll()
+            reviewLogDao().hardDeleteAll()
+            aiExerciseDao().clearAll()
+            aiReadingHistoryDao().clearAll()
+            settingsDao().deleteAllSettings()
+        }
+    }
 
     companion object {
         const val DATABASE_NAME = "nemo_database"

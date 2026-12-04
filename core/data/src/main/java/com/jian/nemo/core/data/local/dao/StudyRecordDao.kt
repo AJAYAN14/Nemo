@@ -85,6 +85,9 @@ interface StudyRecordDao {
     @Query("UPDATE study_records SET is_deleted = 1, deleted_time = :time, timestamp = :time")
     suspend fun deleteAll(time: Long = System.currentTimeMillis())
 
+    @Query("DELETE FROM study_records")
+    suspend fun hardDeleteAll()
+
     /**
      * 获取自指定时间以来修改过的所有记录 (包含已删除)
      */

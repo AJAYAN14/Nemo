@@ -25,6 +25,7 @@ interface CategoryLearningPreferences {
     suspend fun getLastIndex(categoryId: String): Int
     fun saveLastIndex(categoryId: String, index: Int)
     fun flushPending()
+    suspend fun clearAll() {}
 }
 
 @Singleton
@@ -83,6 +84,18 @@ class CategoryLearningPreferencesImpl @Inject constructor(
         }
         snapshot.forEach { (catId, idx) ->
             pendingWrites.remove(catId, idx)
+        }
+    }
+
+    override suspend fun clearAll() {
+        synchronized(debounceLock) {
+            debounceJob?.cancel()
+            debounceJob = null
+        }
+        indexCache.clear()
+        pendingWrites.clear()
+        withContext(ioDispatcher) {
+            dataStore.edit { it.clear() }
         }
     }
 

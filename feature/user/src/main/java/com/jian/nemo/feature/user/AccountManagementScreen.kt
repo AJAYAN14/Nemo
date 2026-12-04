@@ -603,6 +603,10 @@ private fun AccountManagementDialogs(
                 isLoading = uiState.isLoading,
                 onDismiss = { if (!uiState.isLoading) viewModel.dismissDialog() },
                 onConfirmLogout = {
+                    viewModel.requestLogout(onComplete = onLogoutSuccess)
+                },
+                pendingUnsyncedCount = uiState.pendingLogoutUnsyncedCount,
+                onForceLogout = {
                     viewModel.logout(onComplete = onLogoutSuccess)
                 },
                 isCloudSessionExpired = uiState.isCloudSessionExpired,

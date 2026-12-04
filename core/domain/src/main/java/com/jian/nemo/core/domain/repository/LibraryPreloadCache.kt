@@ -50,4 +50,6 @@ interface LibraryPreloadCache {
      * 当页面已进入词库列表时立即激活后台订阅（若尚未启动）
      */
     fun ensureStartedNow()
+
+    fun refreshStudyStates() {}
 }

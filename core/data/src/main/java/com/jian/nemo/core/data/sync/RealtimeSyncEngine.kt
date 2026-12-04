@@ -33,6 +33,7 @@ import com.jian.nemo.core.domain.sync.FullReconcileOutcome
 import com.jian.nemo.core.domain.sync.FullReconcilePhase
 import com.jian.nemo.core.domain.sync.FullReconcileProgress
 import com.jian.nemo.core.domain.sync.InitialSyncStatus
+import com.jian.nemo.core.domain.sync.PreLogoutSyncResult
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import com.jian.nemo.core.domain.sync.RemoteStudyStateChange
 import com.jian.nemo.core.domain.sync.SyncEventBus
@@ -65,6 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
@@ -398,34 +400,65 @@ class RealtimeSyncEngine @Inject constructor(
         flushed
     }
 
+    private suspend fun stopRuntimeTasksOnly() {
+        debouncePushJob?.cancel()
+        realtimeCatchUpJob?.cancel()
+        realtimeCatchUpJob = null
+        disconnectJob?.cancel()
+        synchronized(pipelineLock) {
+            syncJob?.cancel()
+            syncJob = null
+            syncingUserId = null
+            isCurrentSyncForceReconcile = false
+        }
+        activeUserId = null
+        forceFullReconcileUserId = null
+        sawNotAuthenticated = false
+        phaseACompletedUserId = null
+        phaseBCompletedUserId = null
+        _initialSyncStatus.value = InitialSyncStatus.Idle
+        closeChannelInternal()
+        runCatching {
+            WorkManager.getInstance(context).cancelUniqueWork(RETRY_WORK_NAME)
+        }
+    }
+
+    override suspend fun stopForLogoutPreservingLocalData() {
+        withContext(Dispatchers.IO) {
+            stopRuntimeTasksOnly()
+        }
+    }
+
+    override suspend fun flushPendingBeforeLogout(timeoutMs: Long): PreLogoutSyncResult =
+        withContext(Dispatchers.IO) {
+            val pendingBefore = syncOutboxDao.getCount()
+            if (pendingBefore <= 0) {
+                return@withContext PreLogoutSyncResult.Ready
+            }
+            val userId = supabase.auth.currentUserOrNull()?.id
+                ?: return@withContext PreLogoutSyncResult.PendingFailed(pendingBefore)
+            debouncePushJob?.cancel()
+            withTimeoutOrNull(timeoutMs) {
+                runCatching { flushOutbox(userId) }
+                    .onFailure { if (it is CancellationException) throw it }
+            }
+            val remaining = syncOutboxDao.getCount()
+            if (remaining <= 0) {
+                PreLogoutSyncResult.Ready
+            } else {
+                PreLogoutSyncResult.PendingFailed(remaining)
+            }
+        }
+
     override suspend fun stopAndClearOnLogout() {
         withContext(Dispatchers.IO) {
-            debouncePushJob?.cancel()
-            realtimeCatchUpJob?.cancel()
-            realtimeCatchUpJob = null
-            disconnectJob?.cancel()
-            synchronized(pipelineLock) {
-                syncJob?.cancel()
-                syncJob = null
-                syncingUserId = null
-                isCurrentSyncForceReconcile = false
-            }
-            activeUserId = null
-            forceFullReconcileUserId = null
-            sawNotAuthenticated = false
-            phaseACompletedUserId = null
-            phaseBCompletedUserId = null
-            _initialSyncStatus.value = InitialSyncStatus.Idle
-            closeChannelInternal()
+            stopRuntimeTasksOnly()
             syncMutex.withLock {
                 pushMutex.withLock {
                     syncOutboxDao.clearAll()
                     studyRecordShardDao.clearAll()
                     metadataStore.clearSyncCursors()
                 }
-            }
-            runCatching {
-                WorkManager.getInstance(context).cancelUniqueWork(RETRY_WORK_NAME)
             }
         }
     }

@@ -153,11 +153,14 @@
     <string name="user_dialog_msg_delete_final_confirm">您确定要永久注销您的账户吗？\n\n此操作无法撤销！</string>
     <string name="user_dialog_msg_delete_account_final">您确定要永久删除您的账户吗？\n此操作无法撤销！</string>
 
-    <string name="user_dialog_title_logout_clear_data">即将清除数据</string>
-    <string name="user_dialog_msg_logout_clear_data">退出登录将永久删除本机的学习进度和统计数据。此操作不可恢复。</string>
-    <string name="user_dialog_msg_logout_relogin_hint">若只是云端会话过期，无需退出登录，直接重新登录即可保留全部本机数据并恢复同步。</string>
-    <string name="user_dialog_btn_relogin_instead">去重新登录（保留数据）</string>
-    <string name="user_dialog_btn_direct_logout">直接退出</string>
+    <string name="user_dialog_title_logout_confirm">退出登录</string>
+    <string name="user_dialog_msg_logout_preserve_data">退出后将保留本机词库与当前账号的学习数据，重新登录同一账号无需重新下载词库。若切换为其他账号登录，本机个人数据将会被清理。</string>
+    <string name="user_dialog_btn_confirm_logout">退出登录</string>
+    <string name="user_dialog_title_logout_unsynced">仍有未同步数据</string>
+    <string name="user_dialog_msg_logout_unsynced_format">当前仍有 %1$d 条学习记录未能上传至云端，请检查网络或登录状态。\n\n继续退出将暂留本机，重新登录同一账号后会自动继续上传；若改用其他账号登录，这些未同步记录将被清除。</string>
+    <string name="user_dialog_btn_force_logout">仍要退出</string>
+    <string name="user_dialog_msg_logout_relogin_hint">当前云端会话已过期，重新登录同一账号即可恢复同步。</string>
+    <string name="user_dialog_btn_relogin_instead">去重新登录</string>
 
     <!-- ViewModel 操作反馈提示 -->
     <string name="user_auth_err_login_failed">登录失败</string>

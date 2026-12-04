@@ -234,4 +234,55 @@ class DefaultLibraryPreloadCacheTest {
             appScope.cancel()
         }
     }
+
+    @Test
+    fun `refreshStudyStates rebuilds word snapshot without requiring word table emission`() = runTest {
+        val dispatcher = StandardTestDispatcher(testScheduler)
+        val appScope = CoroutineScope(SupervisorJob() + dispatcher)
+        try {
+            val wordDao = mockk<WordDao>()
+            val wordStudyStateDao = mockk<WordStudyStateDao>()
+            val grammarDao = mockk<GrammarDao>()
+            val settingsRepository = mockk<SettingsRepository>()
+            val syncManager = mockk<DictionarySyncManager>()
+
+            val wordsFlow = MutableSharedFlow<List<WordEntity>>(replay = 1)
+            val grammarsFlow = MutableSharedFlow<List<GrammarWithUsages>>(replay = 1)
+
+            coEvery { syncManager.isDictionaryReady() } returns true
+            every { syncManager.isDictionaryReadyFlow } returns MutableStateFlow(true)
+            every { wordDao.observeAllActiveWords() } returns wordsFlow
+            coEvery { wordStudyStateDao.getAllSync() } returns listOf(
+                WordStudyStateEntity(wordId = 1, repetitionCount = 2)
+            ) andThen emptyList()
+            every { grammarDao.observeAllActiveGrammarsWithUsages() } returns grammarsFlow
+            every { settingsRepository.settingIconStyleFlow } returns MutableStateFlow(SettingIconStyle.SOFT_TRANSLUCENT)
+
+            wordsFlow.tryEmit(listOf(WordEntity(id = 1, rawId = "w1", japanese = "雪", hiragana = "ゆき", chinese = "雪", level = "N5")))
+            grammarsFlow.tryEmit(emptyList())
+
+            val cache = DefaultLibraryPreloadCache(
+                wordDao = wordDao,
+                wordStudyStateDao = wordStudyStateDao,
+                grammarDao = grammarDao,
+                settingsRepository = settingsRepository,
+                dictionarySyncManager = syncManager,
+                applicationScope = appScope,
+                ioDispatcher = dispatcher,
+                defaultDispatcher = dispatcher,
+                debounceMillis = 200L
+            )
+
+            cache.ensureStartedNow()
+            advanceUntilIdle()
+            assertTrue(cache.wordListSnapshot.value.allWords.single().isLearned)
+
+            cache.refreshStudyStates()
+            advanceTimeBy(201L)
+            advanceUntilIdle()
+            assertFalse(cache.wordListSnapshot.value.allWords.single().isLearned)
+        } finally {
+            appScope.cancel()
+        }
+    }
 }

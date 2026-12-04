@@ -132,6 +132,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.feature.settings.R
+import com.jian.nemo.core.domain.model.AIPlatformConfig
 import com.jian.nemo.core.domain.repository.AIConfig
 import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
@@ -292,6 +293,19 @@ object AIPlatformRegistry {
 
     fun find(id: String): PlatformItem {
         return platforms.find { it.id == id } ?: platforms.first()
+    }
+
+    /**
+     * 将客户端内置平台元数据与云端下发的模型列表及默认接口地址合并，
+     * 云端缺失或为空时无缝回退至客户端内置兜底值。
+     */
+    fun resolve(id: String, remoteConfigs: Map<String, AIPlatformConfig>): PlatformItem {
+        val base = find(id)
+        val remote = remoteConfigs[base.id] ?: return base
+        return base.copy(
+            defaultUrl = remote.defaultUrl.ifBlank { base.defaultUrl },
+            flagshipModels = remote.models.ifEmpty { base.flagshipModels }
+        )
     }
 }
 

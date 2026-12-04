@@ -58,6 +58,9 @@ interface TestRecordDao {
     @Query("UPDATE test_records SET is_deleted = 1, deleted_time = :time, timestamp = :time")
     suspend fun deleteAll(time: Long = System.currentTimeMillis())
 
+    @Query("DELETE FROM test_records")
+    suspend fun hardDeleteAll()
+
     /**
      * 获取测试总数
      */

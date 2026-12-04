@@ -9,11 +9,15 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
 import com.jian.nemo.core.common.di.ApplicationScope
+import com.jian.nemo.core.domain.repository.UserScopedCacheCleaner
+import com.jian.nemo.feature.learning.data.preferences.CategoryLearningPreferences
+import com.jian.nemo.feature.learning.data.preferences.LearningSessionStatsStorage
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
 import javax.inject.Qualifier
 import javax.inject.Singleton
@@ -68,5 +72,19 @@ object LearningDataStoreModule {
             scope = appScope,
             produceFile = { context.preferencesDataStoreFile("category_learning_prefs") }
         )
+    }
+
+    @Provides
+    @IntoSet
+    fun provideLearningUserScopedCacheCleaner(
+        categoryLearningPreferences: CategoryLearningPreferences,
+        learningSessionStatsStorage: LearningSessionStatsStorage
+    ): UserScopedCacheCleaner {
+        return object : UserScopedCacheCleaner {
+            override suspend fun clearUserScopedCache() {
+                categoryLearningPreferences.clearAll()
+                learningSessionStatsStorage.clearAll()
+            }
+        }
     }
 }

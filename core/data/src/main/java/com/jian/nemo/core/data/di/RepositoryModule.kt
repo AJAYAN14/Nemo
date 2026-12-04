@@ -30,14 +30,17 @@ import com.jian.nemo.core.domain.repository.ContentRepository
 import com.jian.nemo.core.domain.repository.ContentUpdateApplier
 import com.jian.nemo.core.domain.repository.AIWorkshopRepository
 import com.jian.nemo.core.data.repository.AIWorkshopRepositoryImpl
+import com.jian.nemo.core.data.manager.CloudBackupManager
 import com.jian.nemo.core.data.manager.DataExportManager
 import com.jian.nemo.core.data.cache.DefaultLibraryPreloadCache
 import com.jian.nemo.core.domain.repository.DataExportRepository
 import com.jian.nemo.core.domain.repository.LibraryPreloadCache
+import com.jian.nemo.core.domain.repository.UserScopedCacheCleaner
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dagger.multibindings.IntoSet
 import javax.inject.Singleton
 import com.jian.nemo.core.domain.repository.WordRelationRepository
 import com.jian.nemo.core.data.repository.WordRelationRepositoryImpl
@@ -230,4 +233,10 @@ abstract class RepositoryModule {
     abstract fun bindRealtimeSyncController(
         impl: RealtimeSyncEngine
     ): RealtimeSyncController
+
+    @Binds
+    @IntoSet
+    abstract fun bindCloudBackupCacheCleaner(
+        impl: CloudBackupManager
+    ): UserScopedCacheCleaner
 }

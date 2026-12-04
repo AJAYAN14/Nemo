@@ -43,6 +43,9 @@ import java.io.File
 import javax.inject.Inject
 import com.jian.nemo.core.common.di.ApplicationScope
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.repository.LibraryPreloadCache
+import com.jian.nemo.core.domain.repository.UserScopedCacheCleaner
+import com.jian.nemo.core.domain.sync.PreLogoutSyncResult
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
 
 /**
@@ -57,6 +60,8 @@ class AuthRepositoryImpl @Inject constructor(
     private val dataSeedService: com.jian.nemo.core.data.util.DataSeedService,
     private val realtimeSyncController: RealtimeSyncController,
     private val dictionarySyncManager: dagger.Lazy<DictionarySyncManager>,
+    private val libraryPreloadCache: LibraryPreloadCache,
+    private val userScopedCacheCleaners: Set<@JvmSuppressWildcards UserScopedCacheCleaner>,
     @ApplicationScope private val externalScope: CoroutineScope
 ) : AuthRepository {
 
@@ -151,11 +156,21 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun syncPendingChangesBeforeLogout(timeoutMs: Long): PreLogoutSyncResult =
+        withContext(Dispatchers.IO) {
+            realtimeSyncController.flushPendingBeforeLogout(timeoutMs)
+        }
+
     override suspend fun logout(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
             authStateMutex.withLock {
+                val ownerId = userDao.getCurrentUserSnapshot()?.id
+                    ?: supabase.auth.currentUserOrNull()?.id
+                if (!ownerId.isNullOrBlank()) {
+                    settingsRepository.setLastLocalDataOwnerUserId(ownerId)
+                }
                 _isCloudSessionExpired.value = false
-                realtimeSyncController.stopAndClearOnLogout()
+                realtimeSyncController.stopForLogoutPreservingLocalData()
 
                 try {
                     supabase.auth.signOut()
@@ -163,8 +178,8 @@ class AuthRepositoryImpl @Inject constructor(
                     e.printStackTrace()
                 }
 
-                database.clearAllTables()
-                settingsRepository.clearUserData()
+                userDao.deleteAll()
+                settingsRepository.clearUserAvatar()
             }
 
             Result.Success(Unit)
@@ -336,13 +351,23 @@ class AuthRepositoryImpl @Inject constructor(
             // clean up local state.
             authStateMutex.withLock {
                 _isCloudSessionExpired.value = false
-                supabase.auth.signOut()
-                userDao.deleteAll()
+                runCatching { supabase.auth.signOut() }
+                clearLocalUserDataPreservingDictionary()
             }
             Result.Success(Unit)
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
         }
+    }
+
+    private suspend fun clearLocalUserDataPreservingDictionary() {
+        realtimeSyncController.stopAndClearOnLogout()
+        database.clearUserDataTables()
+        settingsRepository.clearUserData()
+        userScopedCacheCleaners.forEach { cleaner ->
+            runCatching { cleaner.clearUserScopedCache() }
+        }
+        libraryPreloadCache.refreshStudyStates()
     }
 
     private suspend fun handleAuthenticatedUser(
@@ -354,22 +379,24 @@ class AuthRepositoryImpl @Inject constructor(
 
         authStateMutex.withLock {
             val existingUser = userDao.getCurrentUserSnapshot()
-            val isAccountSwitch = existingUser != null && existingUser.id != userInfo.id
+            val persistedOwnerId = settingsRepository.getLastLocalDataOwnerUserId()
+            val effectiveOwnerId = existingUser?.id ?: persistedOwnerId
+            val isAccountSwitch = effectiveOwnerId != null && effectiveOwnerId != userInfo.id
             val wasExpired = _isCloudSessionExpired.value
             val isSameUserReauth = existingUser != null && existingUser.id == userInfo.id && wasExpired
+            val isSameUserReloginAfterLogout = existingUser == null && persistedOwnerId == userInfo.id
 
             if (isAccountSwitch) {
-                realtimeSyncController.stopAndClearOnLogout()
-                database.clearAllTables()
-                settingsRepository.clearUserData()
+                clearLocalUserDataPreservingDictionary()
             }
 
             saveUserToLocal(userInfo)
+            settingsRepository.setLastLocalDataOwnerUserId(userInfo.id)
             _isCloudSessionExpired.value = false
             _isSessionResolved.value = true
 
-            shouldNotifySync = isAccountSwitch || isSameUserReauth || existingUser == null
-            forceFullReconcile = isSameUserReauth
+            shouldNotifySync = isAccountSwitch || isSameUserReauth || isSameUserReloginAfterLogout || existingUser == null
+            forceFullReconcile = isSameUserReauth || isSameUserReloginAfterLogout
         }
 
         if (shouldNotifySync) {
@@ -381,7 +408,7 @@ class AuthRepositoryImpl @Inject constructor(
         if (ensureSeedAndDictCheck) {
             externalScope.launch(Dispatchers.IO) {
                 val syncManager = dictionarySyncManager.get()
-                if (!syncManager.isDictionaryReady()) {
+                if (!syncManager.isDictionaryReady() || shouldNotifySync) {
                     syncManager.performDictionarySync(forceIncremental = true)
                 }
             }

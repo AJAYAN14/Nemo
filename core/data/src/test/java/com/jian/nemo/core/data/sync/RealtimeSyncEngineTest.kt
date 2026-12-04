@@ -23,6 +23,7 @@ import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.sync.FullReconcilePhase
 import com.jian.nemo.core.domain.sync.FullReconcileProgress
 import com.jian.nemo.core.domain.sync.InitialSyncStatus
+import com.jian.nemo.core.domain.sync.PreLogoutSyncResult
 import com.jian.nemo.core.domain.sync.SyncEventBus
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
@@ -786,6 +787,83 @@ class RealtimeSyncEngineTest {
         assertTrue(outcome.errorMessage?.contains("timeout simulated") == true)
         assertTrue(progressEvents.any { it.phase == FullReconcilePhase.UPLOADING && it.completedItems == 202 && it.totalItems == 252 })
         assertTrue(progressEvents.any { it.phase == FullReconcilePhase.FAILED })
+    }
+
+    @Test
+    fun `stopForLogoutPreservingLocalData preserves outbox shards and sync cursors`() = runTest {
+        syncOutboxDao.upsert(
+            SyncOutboxEntity(
+                entityKey = "word:W_1",
+                entityType = SyncEntityTypes.WORD_STATE,
+                payloadJson = "{}",
+                clientTimestamp = 1000L
+            )
+        )
+
+        engine.stopForLogoutPreservingLocalData()
+
+        assertEquals(1, syncOutboxDao.getCount())
+        coVerify(exactly = 0) { studyRecordShardDao.clearAll() }
+        coVerify(exactly = 0) { metadataStore.clearSyncCursors() }
+    }
+
+    @Test
+    fun `flushPendingBeforeLogout returns Ready when outbox is empty`() = runTest {
+        val result = engine.flushPendingBeforeLogout()
+        assertEquals(PreLogoutSyncResult.Ready, result)
+    }
+
+    @Test
+    fun `flushPendingBeforeLogout returns PendingFailed when user session is null`() = runTest {
+        every { authPlugin.currentUserOrNull() } returns null
+        syncOutboxDao.upsert(
+            SyncOutboxEntity(
+                entityKey = "word:W_1",
+                entityType = SyncEntityTypes.WORD_STATE,
+                payloadJson = "{}",
+                clientTimestamp = 1000L
+            )
+        )
+
+        val result = engine.flushPendingBeforeLogout()
+
+        assertEquals(PreLogoutSyncResult.PendingFailed(pendingCount = 1), result)
+    }
+
+    @Test
+    fun `flushPendingBeforeLogout returns Ready when outbox flushes successfully`() = runTest {
+        val dto = RemoteLearningPreferencesDto(
+            userId = "user-1",
+            dailyGoal = 25,
+            grammarDailyGoal = 10,
+            learningDayResetHour = 4,
+            isRandomNewContentEnabled = true,
+            targetRetention = 0.9f,
+            learningSteps = "1 10",
+            relearningSteps = "1 10",
+            sessionBatchSize = 20,
+            maxDailyReviews = 0,
+            backlogNewItemStrategy = "taste",
+            leechThreshold = 5,
+            leechAction = "skip",
+            learnAheadLimit = 20,
+            lastModifiedTime = 2000L,
+            sourceDeviceId = "dev-local"
+        )
+        syncOutboxDao.upsert(
+            SyncOutboxEntity(
+                entityKey = "prefs:learning",
+                entityType = SyncEntityTypes.LEARNING_PREFERENCES,
+                payloadJson = json.encodeToString(dto),
+                clientTimestamp = 2000L
+            )
+        )
+        fakeHttpEngine.handler = { "[]" }
+
+        val result = engine.flushPendingBeforeLogout()
+
+        assertEquals(PreLogoutSyncResult.Ready, result)
+        assertEquals(0, syncOutboxDao.getCount())
     }
 
     private class InMemorySyncOutboxDao : SyncOutboxDao {

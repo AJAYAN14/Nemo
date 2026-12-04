@@ -232,6 +232,9 @@ object PreferencesKeys {
     /** 配置最后修改时间 (用于同步) */
     val LAST_SETTINGS_MODIFIED_TIME = longPreferencesKey("last_settings_modified_time")
 
+    /** 本机当前个人数据的归属用户 ID */
+    val LAST_LOCAL_DATA_OWNER_USER_ID = stringPreferencesKey("last_local_data_owner_user_id")
+
     // ========== 实时同步元数据 ==========
     val SYNC_DEVICE_ID = stringPreferencesKey("sync_device_id")
     val SYNC_LAST_WORD_CURSOR = stringPreferencesKey("sync_last_word_cursor")

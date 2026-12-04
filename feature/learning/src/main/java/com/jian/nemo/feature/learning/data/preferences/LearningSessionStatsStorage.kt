@@ -57,6 +57,7 @@ interface LearningSessionStatsStorage {
         relearnCount: Int,
         relearnIds: String
     )
+    suspend fun clearAll() {}
 }
 
 @Singleton
@@ -198,6 +199,10 @@ class DataStoreLearningSessionStatsStorage @Inject constructor(
             }
         }
     }
+
+    override suspend fun clearAll() {
+        dataStore.edit { it.clear() }
+    }
 }
 
 class SharedPreferencesLearningSessionStatsStorage(
@@ -300,6 +305,10 @@ class SharedPreferencesLearningSessionStatsStorage(
             .putInt("${prefix}session_relearn_count", relearnCount)
             .putString("${prefix}relearn_ids", relearnIds)
             .apply()
+    }
+
+    override suspend fun clearAll() {
+        sharedPrefs.edit().clear().apply()
     }
 
     private fun sessionNewCountCompat(count: Int): Int = count

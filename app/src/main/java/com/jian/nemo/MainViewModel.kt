@@ -102,6 +102,14 @@ class MainViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
+                configRepository.getAIPlatformConfigs(forceRefresh = false)
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to preload AI platform configs", e)
+            }
+        }
+
+        viewModelScope.launch {
+            try {
                 val checkOnStartup = settingsRepository.checkUpdateOnStartupFlow.first()
                 if (checkOnStartup) {
                     checkUpdate(appVersionInfo.versionCode, isManual = false)

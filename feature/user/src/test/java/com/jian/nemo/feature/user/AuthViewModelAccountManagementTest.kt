@@ -3,6 +3,7 @@ package com.jian.nemo.feature.user
 import android.content.Context
 import com.jian.nemo.core.common.Result
 import com.jian.nemo.core.domain.model.User
+import com.jian.nemo.core.domain.sync.PreLogoutSyncResult
 import com.jian.nemo.core.domain.repository.AuthRepository
 import com.jian.nemo.core.domain.repository.AvatarStorageRepository
 import com.jian.nemo.core.domain.repository.SettingIconStyle
@@ -512,7 +513,7 @@ class AuthViewModelAccountManagementTest {
         assertEquals(UserDialogType.NONE, state.activeDialog)
         assertTrue(successCalled)
         coVerify(exactly = 1) { deleteAccountUseCase("mySecurePass123") }
-        coVerify(exactly = 1) { logoutUseCase() }
+        coVerify(exactly = 0) { logoutUseCase() }
     }
 
     @Test
@@ -537,7 +538,7 @@ class AuthViewModelAccountManagementTest {
         assertNull(state.user)
         assertTrue(successCalled)
         coVerify(exactly = 1) { deleteAccountUseCase(null) }
-        coVerify(exactly = 1) { logoutUseCase() }
+        coVerify(exactly = 0) { logoutUseCase() }
     }
 
     @Test
@@ -582,6 +583,75 @@ class AuthViewModelAccountManagementTest {
         assertFalse(state.isLoggedIn)
         assertNull(state.user)
         assertEquals("", state.avatarPath)
+        assertEquals(UserDialogType.NONE, state.activeDialog)
+        assertTrue(completeCalled)
+        coVerify(exactly = 1) { logoutUseCase() }
+    }
+
+    @Test
+    fun `test_requestLogout_whenSyncReady_completesLogoutImmediately`() = runTest(testDispatcher) {
+        coEvery { logoutUseCase.syncBeforeLogout(any()) } returns PreLogoutSyncResult.Ready
+        coEvery { logoutUseCase() } returns Result.Success(Unit)
+
+        val viewModel = createViewModel()
+        viewModel.showDialog(UserDialogType.LOGOUT_CONFIRM)
+        advanceUntilIdle()
+
+        var completeCalled = false
+        viewModel.requestLogout(onComplete = { completeCalled = true })
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertFalse(state.isLoggedIn)
+        assertNull(state.pendingLogoutUnsyncedCount)
+        assertEquals(UserDialogType.NONE, state.activeDialog)
+        assertTrue(completeCalled)
+        coVerify(exactly = 1) { logoutUseCase.syncBeforeLogout(any()) }
+        coVerify(exactly = 1) { logoutUseCase() }
+    }
+
+    @Test
+    fun `test_requestLogout_whenPendingSyncFails_exposesUnsyncedCountAndKeepsDialogOpen`() = runTest(testDispatcher) {
+        coEvery { logoutUseCase.syncBeforeLogout(any()) } returns PreLogoutSyncResult.PendingFailed(pendingCount = 3)
+
+        val viewModel = createViewModel()
+        viewModel.showDialog(UserDialogType.LOGOUT_CONFIRM)
+        advanceUntilIdle()
+
+        var completeCalled = false
+        viewModel.requestLogout(onComplete = { completeCalled = true })
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoading)
+        assertTrue(state.isLoggedIn)
+        assertEquals(3, state.pendingLogoutUnsyncedCount)
+        assertEquals(UserDialogType.LOGOUT_CONFIRM, state.activeDialog)
+        assertFalse(completeCalled)
+        coVerify(exactly = 0) { logoutUseCase() }
+    }
+
+    @Test
+    fun `test_forceLogout_afterPendingSyncFailure_completesLogout`() = runTest(testDispatcher) {
+        coEvery { logoutUseCase.syncBeforeLogout(any()) } returns PreLogoutSyncResult.PendingFailed(pendingCount = 2)
+        coEvery { logoutUseCase() } returns Result.Success(Unit)
+
+        val viewModel = createViewModel()
+        viewModel.showDialog(UserDialogType.LOGOUT_CONFIRM)
+        advanceUntilIdle()
+
+        viewModel.requestLogout()
+        advanceUntilIdle()
+        assertEquals(2, viewModel.uiState.value.pendingLogoutUnsyncedCount)
+
+        var completeCalled = false
+        viewModel.logout(onComplete = { completeCalled = true })
+        advanceUntilIdle()
+
+        val state = viewModel.uiState.value
+        assertFalse(state.isLoggedIn)
+        assertNull(state.pendingLogoutUnsyncedCount)
         assertEquals(UserDialogType.NONE, state.activeDialog)
         assertTrue(completeCalled)
         coVerify(exactly = 1) { logoutUseCase() }
@@ -643,7 +713,8 @@ class AuthViewModelAccountManagementTest {
         assertTrue(content.contains("""<string name="user_dialog_title_change_username">修改用户名</string>"""))
         assertTrue(content.contains("""<string name="user_dialog_title_change_email">修改邮箱</string>"""))
         assertTrue(content.contains("""<string name="user_dialog_title_delete_account">注销账户</string>"""))
-        assertTrue(content.contains("""<string name="user_dialog_title_logout_clear_data">即将清除数据</string>"""))
+        assertTrue(content.contains("""<string name="user_dialog_title_logout_confirm">退出登录</string>"""))
+        assertTrue(content.contains("""<string name="user_dialog_title_logout_unsynced">仍有未同步数据</string>"""))
         assertTrue(content.contains("""<string name="user_account_session_expired_title">云端会话已过期</string>"""))
         assertTrue(content.contains("""<string name="user_account_btn_relogin">重新登录恢复同步</string>"""))
         assertTrue(content.contains("""<string name="user_login_reauth_banner_title">登录状态已失效，请重新登录</string>"""))

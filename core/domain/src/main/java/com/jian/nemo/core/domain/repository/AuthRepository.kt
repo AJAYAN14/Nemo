@@ -2,6 +2,7 @@ package com.jian.nemo.core.domain.repository
 
 import com.jian.nemo.core.common.Result
 import com.jian.nemo.core.domain.model.User
+import com.jian.nemo.core.domain.sync.PreLogoutSyncResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -24,6 +25,10 @@ interface AuthRepository {
 
     /** 注册 */
     suspend fun register(username: String, email: String, password: String): Result<User>
+
+    /** 登出前冲刷未同步变更 */
+    suspend fun syncPendingChangesBeforeLogout(timeoutMs: Long = 5_000L): PreLogoutSyncResult =
+        PreLogoutSyncResult.Ready
 
     /** 登出 */
     suspend fun logout(): Result<Unit>

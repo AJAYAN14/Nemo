@@ -19,4 +19,7 @@ interface ReviewLogDao {
         FROM (SELECT rating FROM review_logs ORDER BY review_date DESC LIMIT :limit)
     """)
     suspend fun getRecentSuccessRate(limit: Int = 200): Float?
+
+    @Query("DELETE FROM review_logs")
+    suspend fun hardDeleteAll()
 }

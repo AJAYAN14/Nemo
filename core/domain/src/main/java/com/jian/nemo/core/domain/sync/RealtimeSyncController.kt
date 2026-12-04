@@ -31,6 +31,11 @@ data class FullReconcileOutcome(
     val errorMessage: String? = null
 )
 
+sealed interface PreLogoutSyncResult {
+    data object Ready : PreLogoutSyncResult
+    data class PendingFailed(val pendingCount: Int) : PreLogoutSyncResult
+}
+
 interface RealtimeSyncController {
     val initialSyncStatusFlow: StateFlow<InitialSyncStatus>
     suspend fun isInitialSyncCompletedForCurrentUser(): Boolean
@@ -48,4 +53,6 @@ interface RealtimeSyncController {
     }
     suspend fun enqueueResetProgress()
     suspend fun stopAndClearOnLogout()
+    suspend fun stopForLogoutPreservingLocalData() {}
+    suspend fun flushPendingBeforeLogout(timeoutMs: Long = 5_000L): PreLogoutSyncResult = PreLogoutSyncResult.Ready
 }

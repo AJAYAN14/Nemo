@@ -31,10 +31,12 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
@@ -90,6 +92,7 @@ class DefaultLibraryPreloadCache internal constructor(
 
     private val isCollectingStarted = AtomicBoolean(false)
     private val isWarmUpScheduled = AtomicBoolean(false)
+    private val studyStateRefreshTrigger = MutableStateFlow(0L)
 
     override fun warmUp() {
         if (isCollectingStarted.get()) return
@@ -113,6 +116,10 @@ class DefaultLibraryPreloadCache internal constructor(
         startCollection()
     }
 
+    override fun refreshStudyStates() {
+        studyStateRefreshTrigger.update { it + 1L }
+    }
+
     private fun startCollection() {
         if (!isCollectingStarted.compareAndSet(false, true)) return
 
@@ -123,7 +130,9 @@ class DefaultLibraryPreloadCache internal constructor(
 
     private fun launchWordCollection() {
         applicationScope.launch(defaultDispatcher) {
-            wordDao.observeAllActiveWords()
+            combine(wordDao.observeAllActiveWords(), studyStateRefreshTrigger) { entities, _ ->
+                entities
+            }
                 .debounceAfterFirst(debounceMillis)
                 .map { entities ->
                     val statesById = if (entities.isEmpty()) {

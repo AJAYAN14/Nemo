@@ -425,25 +425,44 @@ fun LogoutWarningDialog(
     isLoading: Boolean,
     onDismiss: () -> Unit,
     onConfirmLogout: () -> Unit,
+    pendingUnsyncedCount: Int? = null,
+    onForceLogout: () -> Unit = onConfirmLogout,
     isCloudSessionExpired: Boolean = false,
     onReLoginInstead: (() -> Unit)? = null,
     useDarkTheme: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 ) {
     val bodyColor = if (useDarkTheme) UserPalette.DialogBodyDark else UserPalette.DialogBodyLight
     val actionColor = if (useDarkTheme) SystemColors.BlueDark else SystemColors.Blue
+    val isUnsyncedConfirm = pendingUnsyncedCount != null
 
     com.jian.nemo.core.ui.component.NemoDialog(
         onDismissRequest = onDismiss,
-        title = stringResource(R.string.user_dialog_title_logout_clear_data),
-        isDangerous = true,
-        confirmText = stringResource(R.string.user_dialog_btn_direct_logout),
+        title = if (isUnsyncedConfirm) {
+            stringResource(R.string.user_dialog_title_logout_unsynced)
+        } else {
+            stringResource(R.string.user_dialog_title_logout_confirm)
+        },
+        isDangerous = isUnsyncedConfirm,
+        confirmText = if (isUnsyncedConfirm) {
+            stringResource(R.string.user_dialog_btn_force_logout)
+        } else {
+            stringResource(R.string.user_dialog_btn_confirm_logout)
+        },
         dismissText = stringResource(R.string.user_dialog_btn_cancel),
+        confirmButtonColor = if (isUnsyncedConfirm) null else actionColor,
         isLoading = isLoading,
-        onConfirm = onConfirmLogout,
+        onConfirm = if (isUnsyncedConfirm) onForceLogout else onConfirmLogout,
         content = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = stringResource(R.string.user_dialog_msg_logout_clear_data),
+                    text = if (isUnsyncedConfirm) {
+                        stringResource(
+                            R.string.user_dialog_msg_logout_unsynced_format,
+                            pendingUnsyncedCount ?: 0
+                        )
+                    } else {
+                        stringResource(R.string.user_dialog_msg_logout_preserve_data)
+                    },
                     fontSize = 15.sp,
                     color = bodyColor,
                     lineHeight = 22.sp

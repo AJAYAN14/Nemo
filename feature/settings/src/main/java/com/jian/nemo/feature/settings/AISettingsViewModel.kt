@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jian.nemo.core.domain.model.AIPlatformConfig
+import com.jian.nemo.core.domain.repository.ConfigRepository
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.AIConfig
 import com.jian.nemo.core.data.util.AIClient
@@ -26,6 +28,7 @@ data class AISettingsUiState(
     val configs: List<AIConfig> = emptyList(),
     val activeConfigId: String = "",
     val editingConfig: AIConfig? = null, // null 表示弹窗关闭，非 null 表示弹窗开启
+    val remotePlatformConfigs: Map<String, AIPlatformConfig> = emptyMap(),
     val difficulty: String = "N5",
     val isLoading: Boolean = true,
     val isTesting: Boolean = false,
@@ -50,6 +53,7 @@ sealed interface AISettingsEvent {
 class AISettingsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val settingsRepository: SettingsRepository,
+    private val configRepository: ConfigRepository,
     private val aiClient: AIClient
 ) : ViewModel() {
 
@@ -58,6 +62,20 @@ class AISettingsViewModel @Inject constructor(
 
     init {
         loadSettings()
+        loadRemotePlatformConfigs()
+    }
+
+    private fun loadRemotePlatformConfigs() {
+        viewModelScope.launch {
+            val cached = configRepository.getCachedAIPlatformConfigs()
+            if (cached.isNotEmpty()) {
+                _uiState.update { it.copy(remotePlatformConfigs = cached.associateBy { cfg -> cfg.platformId }) }
+            }
+            val latest = configRepository.getAIPlatformConfigs(forceRefresh = true)
+            if (latest.isNotEmpty()) {
+                _uiState.update { it.copy(remotePlatformConfigs = latest.associateBy { cfg -> cfg.platformId }) }
+            }
+        }
     }
 
     private fun loadSettings() {

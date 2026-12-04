@@ -51,6 +51,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.feature.settings.R
+import com.jian.nemo.core.domain.model.AIPlatformConfig
 import com.jian.nemo.core.domain.repository.AIConfig
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
@@ -85,7 +86,8 @@ fun AIModelStudioScreen(
     onTestConnection: () -> Unit,
     onSave: () -> Unit,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    remotePlatformConfigs: Map<String, AIPlatformConfig> = emptyMap()
 ) {
     val backdrop = rememberLayerBackdrop()
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -113,9 +115,9 @@ fun AIModelStudioScreen(
         showExitConfirmation = true
     }
 
-    // 当前选中的平台元数据
-    val currentPlatform = remember(config.platform) {
-        AIPlatformRegistry.find(config.platform)
+    // 当前选中的平台元数据（优先合并云端下发的模型列表与默认接口地址）
+    val currentPlatform = remember(config.platform, remotePlatformConfigs) {
+        AIPlatformRegistry.resolve(config.platform, remotePlatformConfigs)
     }
 
     // 检查核心配置是否齐备（API Key 与 Model ID 必填）
@@ -144,7 +146,8 @@ fun AIModelStudioScreen(
             // 模块 ①：服务商能量晶片坞 (Matrix Chip Dock)
             MatrixChipDock(
                 selectedPlatform = config.platform,
-                onPlatformSelected = { platform ->
+                onPlatformSelected = { rawPlatform ->
+                    val platform = AIPlatformRegistry.resolve(rawPlatform.id, remotePlatformConfigs)
                     val nextModel = platform.flagshipModels.firstOrNull() ?: ""
                     val nextUrl = platform.defaultUrl
                     val nextName = if (config.name.isBlank() || config.name.endsWith(suffixConfig) || config.name.endsWith(suffixModel)) {
