@@ -247,22 +247,36 @@ fun LearningFinishedContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = effectiveTopPadding, bottom = 24.dp, start = 32.dp, end = 32.dp),
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = effectiveTopPadding, bottom = 24.dp, start = 36.dp, end = 36.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
                     modifier = Modifier
-                        .widthIn(max = 860.dp)
+                        .widthIn(max = 1060.dp)
                         .fillMaxWidth()
                         .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                    verticalAlignment = Alignment.Top
+                    horizontalArrangement = Arrangement.spacedBy(28.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(5f)
+                            .fillMaxHeight()
+                            .heightIn(min = 420.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        SquishySettlementBotView(
+                            themePrimary = themePrimary,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
+
                     Column(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(6f)
                             .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         FinishedTopBentoRow(
                             title = title,
@@ -275,26 +289,9 @@ fun LearningFinishedContent(
                             textPrimary = textPrimary,
                             textSecondary = textSecondary,
                             textMuted = textMuted,
-                            digitFontFamily = digitFontFamily
-                        )
-                        FinishedForecastRow(
-                            todayDueReviewCount = todayDueReviewCount,
-                            tomorrowReviewForecastCount = tomorrowReviewForecastCount,
-                            cardBg = cardBg,
-                            textPrimary = textPrimary,
-                            textMuted = textMuted,
                             digitFontFamily = digitFontFamily,
-                            modifier = Modifier.weight(1f),
-                            fillHeight = true
+                            heroMinHeight = 156.dp
                         )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
                         FinishedBreakdownCard(
                             smoothReviewCount = smoothReviewCount,
                             sessionNewCount = sessionNewCount,
@@ -307,6 +304,14 @@ fun LearningFinishedContent(
                             accentGreen = accentGreen,
                             accentBlue = accentBlue,
                             accentOrange = accentOrange
+                        )
+                        FinishedForecastRow(
+                            todayDueReviewCount = todayDueReviewCount,
+                            tomorrowReviewForecastCount = tomorrowReviewForecastCount,
+                            cardBg = cardBg,
+                            textPrimary = textPrimary,
+                            textMuted = textMuted,
+                            digitFontFamily = digitFontFamily
                         )
                         if (showBonusCard) {
                             FinishedBonusBar(
@@ -323,7 +328,8 @@ fun LearningFinishedContent(
                             onNextGroupClick = onNextGroupClick,
                             themePrimary = themePrimary,
                             restBtnBg = restBtnBg,
-                            restBtnText = restBtnText
+                            restBtnText = restBtnText,
+                            verticalStack = !showBonusCard
                         )
                     }
                 }
@@ -480,7 +486,8 @@ private fun FinishedTopBentoRow(
     textPrimary: Color,
     textSecondary: Color,
     textMuted: Color,
-    digitFontFamily: FontFamily
+    digitFontFamily: FontFamily,
+    heroMinHeight: androidx.compose.ui.unit.Dp = 186.dp
 ) {
     Row(
         modifier = Modifier
@@ -493,7 +500,7 @@ private fun FinishedTopBentoRow(
             modifier = Modifier
                 .weight(7f)
                 .fillMaxHeight()
-                .heightIn(min = 186.dp)
+                .heightIn(min = heroMinHeight)
                 .clip(RoundedRectangle(24.dp))
                 .background(themePrimary)
                 .padding(20.dp)
@@ -638,7 +645,9 @@ private fun FinishedBreakdownCard(
     textSecondary: Color,
     accentGreen: Color,
     accentBlue: Color,
-    accentOrange: Color
+    accentOrange: Color,
+    modifier: Modifier = Modifier,
+    fillHeight: Boolean = false
 ) {
     val totalBars = 24
     val barColors = remember(
@@ -681,14 +690,16 @@ private fun FinishedBreakdownCard(
     val litCount = (progress * totalBars).roundToInt().coerceIn(0, totalBars)
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
+            .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
             .clip(RoundedRectangle(20.dp))
             .background(cardBg)
             .padding(16.dp)
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = if (fillHeight) Modifier.fillMaxHeight() else Modifier,
+            verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -709,7 +720,7 @@ private fun FinishedBreakdownCard(
                 )
             }
 
-            // 24 格离散竖向圆角矩形分段进度条
+            // 24 格离散竖向胶囊分段进度条
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(3.5.dp),
@@ -724,8 +735,8 @@ private fun FinishedBreakdownCard(
                     Box(
                         modifier = Modifier
                             .weight(1f)
-                            .height(24.dp)
-                            .clip(RoundedRectangle(4.dp))
+                            .height(if (fillHeight) 32.dp else 24.dp)
+                            .clip(CircleShape)
                             .background(segColor)
                     )
                 }
@@ -948,76 +959,149 @@ private fun FinishedActionButtons(
     onNextGroupClick: () -> Unit,
     themePrimary: Color,
     restBtnBg: Color,
-    restBtnText: Color
+    restBtnText: Color,
+    verticalStack: Boolean = false
 ) {
     if (showNextGroupButton) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LiquidButton(
-                onClick = onBackClick,
-                backgroundColor = restBtnBg,
-                shape = RoundedRectangle(16.dp),
-                elevation = 0.dp,
-                useSoftShadow = false,
-                highlight = false,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
+        if (verticalStack) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                LiquidButton(
+                    onClick = onNextGroupClick,
+                    backgroundColor = themePrimary,
+                    shape = RoundedRectangle(16.dp),
+                    elevation = 0.dp,
+                    useSoftShadow = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Check,
-                        contentDescription = null,
-                        tint = restBtnText,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.learn_finish_btn_complete_today),
-                        fontSize = 14.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = restBtnText,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.learn_finish_btn_learn_next_group),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
+                }
+
+                LiquidButton(
+                    onClick = onBackClick,
+                    backgroundColor = restBtnBg,
+                    shape = RoundedRectangle(16.dp),
+                    elevation = 0.dp,
+                    useSoftShadow = false,
+                    highlight = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = restBtnText,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.learn_finish_btn_complete_today),
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = restBtnText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
-
-            LiquidButton(
-                onClick = onNextGroupClick,
-                backgroundColor = themePrimary,
-                shape = RoundedRectangle(16.dp),
-                elevation = 0.dp,
-                useSoftShadow = false,
-                modifier = Modifier
-                    .weight(1f)
-                    .height(50.dp)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                LiquidButton(
+                    onClick = onBackClick,
+                    backgroundColor = restBtnBg,
+                    shape = RoundedRectangle(16.dp),
+                    elevation = 0.dp,
+                    useSoftShadow = false,
+                    highlight = false,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
                 ) {
-                    Text(
-                        text = stringResource(R.string.learn_finish_btn_learn_next_group),
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(17.dp)
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Check,
+                            contentDescription = null,
+                            tint = restBtnText,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.learn_finish_btn_complete_today),
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = restBtnText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                LiquidButton(
+                    onClick = onNextGroupClick,
+                    backgroundColor = themePrimary,
+                    shape = RoundedRectangle(16.dp),
+                    elevation = 0.dp,
+                    useSoftShadow = false,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.learn_finish_btn_learn_next_group),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
         }
@@ -1055,7 +1139,11 @@ private fun FinishedActionButtons(
 }
 
 @Composable
-private fun FinishedPreviewScaffold(isDark: Boolean) {
+private fun FinishedPreviewScaffold(
+    isDark: Boolean,
+    showBonusCard: Boolean = true,
+    showNextGroupButton: Boolean = !showBonusCard
+) {
     NemoTheme(darkTheme = isDark) {
         val backdrop = rememberLayerBackdrop()
         val bgColor = if (isDark) LearningPalette.WaitingBgDark else LearningPalette.WaitingBgLight
@@ -1083,7 +1171,8 @@ private fun FinishedPreviewScaffold(isDark: Boolean) {
                     tomorrowReviewForecastCount = 24,
                     todayDueReviewCount = 8,
                     dailyStreak = 12,
-                    showNextGroupButton = true,
+                    showNextGroupButton = showNextGroupButton,
+                    showBonusCard = showBonusCard,
                     topContentPadding = 68.dp
                 )
             }
@@ -1159,8 +1248,24 @@ private fun FinishedContentPhoneDarkPreview() {
     FinishedPreviewScaffold(isDark = true)
 }
 
-@Preview(name = "Finished Tablet Landscape", widthDp = 960, heightDp = 600)
+@Preview(
+    name = "Finished Tablet Landscape",
+    widthDp = 1100,
+    heightDp = 680,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
 @Composable
 private fun FinishedContentTabletLandscapePreview() {
-    FinishedPreviewScaffold(isDark = false)
+    FinishedPreviewScaffold(isDark = true, showBonusCard = false)
+}
+
+@Preview(
+    name = "Finished Tablet Landscape Bonus",
+    widthDp = 1100,
+    heightDp = 680,
+    uiMode = Configuration.UI_MODE_NIGHT_YES
+)
+@Composable
+private fun FinishedContentTabletLandscapeBonusPreview() {
+    FinishedPreviewScaffold(isDark = true, showBonusCard = true)
 }

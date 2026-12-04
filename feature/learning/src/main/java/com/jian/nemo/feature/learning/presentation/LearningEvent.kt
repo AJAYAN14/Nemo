@@ -237,6 +237,11 @@ sealed interface LearningEvent {
     data class ToggleWhiteboard(val enabled: Boolean) : LearningEvent
 
     /**
+     * 选择白板笔色槽位索引
+     */
+    data class SelectWhiteboardPenColor(val index: Int) : LearningEvent
+
+    /**
      * 暂停学习计时器
      */
     data object PauseTimer : LearningEvent

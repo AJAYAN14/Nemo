@@ -50,6 +50,8 @@ fun NemoWhiteboard(
     wordId: Int,
     modifier: Modifier = Modifier,
     strokeWidth: Float = 8f,
+    selectedColorIndex: Int = 0,
+    onSelectColorIndex: (Int) -> Unit = {},
     onClose: (() -> Unit)? = null
 ) {
     // 每次切换单词（wordId 变化）时，自动清空画板
@@ -76,7 +78,8 @@ fun NemoWhiteboard(
             )
         }
     }
-    var currentColor by remember(wordId, isDarkTheme) { mutableStateOf(penColors[0]) }
+    val safeColorIndex = selectedColorIndex.coerceIn(0, penColors.lastIndex)
+    val currentColor = penColors[safeColorIndex]
 
     // 当前正在绘制的路径
     var currentPath by remember(wordId) { mutableStateOf<Path?>(null) }
@@ -244,14 +247,14 @@ fun NemoWhiteboard(
                     )
                 }
             } else {
-                penColors.forEach { color ->
-                    val isSelected = currentColor == color
+                penColors.forEachIndexed { index, color ->
+                    val isSelected = index == safeColorIndex
                     Box(
                         modifier = Modifier
                             .size(34.dp)
                             .clip(CircleShape)
-                            .whiteboardTap(key = color) {
-                                currentColor = color
+                            .whiteboardTap(key = index) {
+                                onSelectColorIndex(index)
                                 isColorPaletteExpanded = false
                             },
                         contentAlignment = Alignment.Center

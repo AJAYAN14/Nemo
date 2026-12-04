@@ -101,7 +101,10 @@ data class LearningUiState(
     val isDarkMode: Boolean? = null,
     
     /** 是否启用原生画板 */
-    val isWhiteboardEnabled: Boolean = false,
+    val isWhiteboardEnabled: Boolean = true,
+
+    /** 原生画板选中的笔色槽位索引 */
+    val whiteboardPenColorIndex: Int = 0,
 
     // 结算统计数据
     val sessionDurationSeconds: Long = 0L,

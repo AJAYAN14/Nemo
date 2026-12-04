@@ -791,6 +791,22 @@ interface SettingsRepository {
     suspend fun updateLearningDisplaySettings(settings: LearningDisplaySettings) {}
 
     suspend fun resetLearningDisplaySettings() {}
+
+    // ========== 学习手写白板 ==========
+
+    /** 平板横屏手写板开关 Flow (默认 true) */
+    val isWhiteboardEnabledFlow: Flow<Boolean>
+        get() = flowOf(true)
+
+    /** 设置平板横屏手写板开关 */
+    suspend fun setWhiteboardEnabled(enabled: Boolean) {}
+
+    /** 平板横屏手写板笔色索引 Flow (默认 0) */
+    val whiteboardPenColorIndexFlow: Flow<Int>
+        get() = flowOf(0)
+
+    /** 设置平板横屏手写板笔色索引 */
+    suspend fun setWhiteboardPenColorIndex(index: Int) {}
 }
 
 /**

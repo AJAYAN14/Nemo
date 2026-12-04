@@ -308,7 +308,10 @@ class LearningViewModel @Inject constructor(
             is LearningEvent.SetDarkMode -> settingsDelegate.setDarkMode(event.enabled)
             is LearningEvent.CycleDarkMode -> settingsDelegate.cycleDarkMode()
             is LearningEvent.ToggleWhiteboard -> {
-                _uiState.update { it.copy(isWhiteboardEnabled = event.enabled) }
+                settingsDelegate.toggleWhiteboard(event.enabled)
+            }
+            is LearningEvent.SelectWhiteboardPenColor -> {
+                settingsDelegate.selectWhiteboardPenColor(event.index)
             }
         }
     }

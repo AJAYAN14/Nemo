@@ -199,12 +199,6 @@ fun LearningScreen(
     val isTabletLandscape = configuration.screenWidthDp >= 600 &&
         configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
-    LaunchedEffect(isTabletLandscape) {
-        if (!isTabletLandscape && uiState.isWhiteboardEnabled) {
-            viewModel.onEvent(LearningEvent.ToggleWhiteboard(false))
-        }
-    }
-
     val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
     val statusBarTopPx = with(density) { statusBarTop.toPx() }
     val defaultAnchor = remember(screenWidthPx, statusBarTopPx) {
@@ -774,6 +768,8 @@ fun WordLearningContent(
             TabletLandscapeWhiteboardLayout(
                 showWhiteboard = isTabletLandscape && uiState.isWhiteboardEnabled,
                 whiteboardKeyId = currentWord.id,
+                selectedPenColorIndex = uiState.whiteboardPenColorIndex,
+                onSelectPenColorIndex = { onEvent(LearningEvent.SelectWhiteboardPenColor(it)) },
                 topContentPadding = topContentPadding,
                 onCloseWhiteboard = { onEvent(LearningEvent.ToggleWhiteboard(false)) }
             ) {
@@ -1026,6 +1022,8 @@ fun GrammarLearningContent(
             TabletLandscapeWhiteboardLayout(
                 showWhiteboard = isTabletLandscape && uiState.isWhiteboardEnabled,
                 whiteboardKeyId = currentGrammar.id + 1_000_000,
+                selectedPenColorIndex = uiState.whiteboardPenColorIndex,
+                onSelectPenColorIndex = { onEvent(LearningEvent.SelectWhiteboardPenColor(it)) },
                 topContentPadding = topContentPadding,
                 onCloseWhiteboard = { onEvent(LearningEvent.ToggleWhiteboard(false)) }
             ) {
@@ -1236,6 +1234,8 @@ fun GrammarLearningContent(
 private fun TabletLandscapeWhiteboardLayout(
     showWhiteboard: Boolean,
     whiteboardKeyId: Int,
+    selectedPenColorIndex: Int,
+    onSelectPenColorIndex: (Int) -> Unit,
     topContentPadding: androidx.compose.ui.unit.Dp,
     onCloseWhiteboard: () -> Unit,
     learningCardContent: @Composable () -> Unit
@@ -1275,6 +1275,8 @@ private fun TabletLandscapeWhiteboardLayout(
                 ) {
                     NemoWhiteboard(
                         wordId = whiteboardKeyId,
+                        selectedColorIndex = selectedPenColorIndex,
+                        onSelectColorIndex = onSelectPenColorIndex,
                         onClose = onCloseWhiteboard,
                         modifier = Modifier.fillMaxSize()
                     )

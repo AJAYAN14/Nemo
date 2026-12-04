@@ -61,6 +61,18 @@ class SettingsDelegate(
             }
         }
 
+        // 监听平板横屏手写板开关与笔色偏好
+        scope.launch {
+            settingsRepository.isWhiteboardEnabledFlow.collect { enabled ->
+                stateUpdater.update { it.copy(isWhiteboardEnabled = enabled) }
+            }
+        }
+        scope.launch {
+            settingsRepository.whiteboardPenColorIndexFlow.collect { colorIndex ->
+                stateUpdater.update { it.copy(whiteboardPenColorIndex = colorIndex) }
+            }
+        }
+
         // 监听打卡统计数据以获取真实连续打卡天数 (Streak)
         scope.launch {
             getLearningStatsUseCase().collect { stats ->
@@ -247,6 +259,18 @@ class SettingsDelegate(
     fun toggleAutoPlayAudio(enabled: Boolean) {
         scope.launch {
             settingsRepository.setAutoPlayAudioEnabled(enabled)
+        }
+    }
+
+    fun toggleWhiteboard(enabled: Boolean) {
+        scope.launch {
+            settingsRepository.setWhiteboardEnabled(enabled)
+        }
+    }
+
+    fun selectWhiteboardPenColor(index: Int) {
+        scope.launch {
+            settingsRepository.setWhiteboardPenColorIndex(index)
         }
     }
 

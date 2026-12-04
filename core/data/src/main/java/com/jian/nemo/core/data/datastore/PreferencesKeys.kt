@@ -338,6 +338,12 @@ object PreferencesKeys {
     /** 翻面自动朗读开关 默认: true */
     val IS_AUTO_PLAY_AUDIO_ENABLED = booleanPreferencesKey("is_auto_play_audio_enabled")
 
+    /** 平板学习白板开关 默认: true */
+    val IS_WHITEBOARD_ENABLED = booleanPreferencesKey("is_whiteboard_enabled")
+
+    /** 平板学习白板笔色槽位索引 默认: 0 */
+    val WHITEBOARD_PEN_COLOR_INDEX = intPreferencesKey("whiteboard_pen_color_index")
+
     /** 自动翻面开关 (Word) */
     val IS_AUTO_REVEAL_ANSWER_ENABLED = booleanPreferencesKey("is_auto_reveal_answer_enabled")
 

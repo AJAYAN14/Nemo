@@ -1521,6 +1521,24 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
+    override val isWhiteboardEnabledFlow: Flow<Boolean> = dataStore.data
+        .map { preferences -> preferences[PreferencesKeys.IS_WHITEBOARD_ENABLED] ?: true }
+
+    override suspend fun setWhiteboardEnabled(enabled: Boolean) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.IS_WHITEBOARD_ENABLED] = enabled
+        }
+    }
+
+    override val whiteboardPenColorIndexFlow: Flow<Int> = dataStore.data
+        .map { preferences -> (preferences[PreferencesKeys.WHITEBOARD_PEN_COLOR_INDEX] ?: 0).coerceIn(0, 3) }
+
+    override suspend fun setWhiteboardPenColorIndex(index: Int) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.WHITEBOARD_PEN_COLOR_INDEX] = index.coerceIn(0, 3)
+        }
+    }
+
     @OptIn(ExperimentalCoroutinesApi::class)
     override val testAutoPlayAudioFlow: Flow<Boolean> = currentTestModeFlow.flatMapLatest { mode ->
         dataStore.data.map { preferences ->

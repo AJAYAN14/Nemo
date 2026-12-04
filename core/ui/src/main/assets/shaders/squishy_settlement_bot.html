@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <!-- 适配移动端与 Android WebView，禁止意外缩放以保证手势拉扯精度 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>3D 液态胶囊结算交互组件 - WebGL2</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-touch-callout: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #0e1420;
+      touch-action: none;
+    }
+
+    /* 渲染画布关闭直接指针命中，避免小米系统将长按识别为图片 */
+    #glCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* 透明手势承接层：拦截所有长按与右键菜单，阻止 MIUI/HyperOS 图片识别弹窗 */
+    #touchShield {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 10;
+      touch-action: none;
+      -webkit-touch-callout: none;
+      cursor: grab;
+    }
+
+    #touchShield:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body>
+  <!-- 居中全屏 WebGL2 渲染画布 + 透明防识图手势层 -->
+  <canvas id="glCanvas"></canvas>
+  <div id="touchShield"></div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. Android WebView 通信桥接封装 (AndroidSettlementBridge)
+ * ============================================================================
+ */
+const AndroidSettlementBridge = {
+  notifySettlementConfirmed(payload) {
+    console.log('[AndroidBridge] onSettlementConfirmed:', payload);
+    if (navigator.vibrate) {
+      navigator.vibrate([30, 45, 90]);
+    }
+    if (window.AndroidNative && typeof window.AndroidNative.onSettlementConfirmed === 'function') {
+      window.AndroidNative.onSettlementConfirmed(JSON.stringify(payload));
+    }
+    window.dispatchEvent(new CustomEvent('blob:settlementConfirmed', { detail: payload }));
+  },
+
+  notifyInteraction(type, data) {
+    if (window.AndroidNative && typeof window.AndroidNative.onBotInteraction === 'function') {
+      window.AndroidNative.onBotInteraction(type, JSON.stringify(data));
+    }
+  }
+};
+
+/**
+ * ============================================================================
+ * 2. Q弹卡通音效合成器 (Web Audio API，无需外部音频文件)
+ * ============================================================================
+ */
+class SquishySoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.enabled = true;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) this.ctx = new AudioCtx();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume();
+    }
+  }
+
+  playBoingTap(combo = 1) {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    const baseFreq = 260 + Math.min(combo, 12) * 35;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq * 0.75, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.65, now + 0.08);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.15, now + 0.14);
+
+    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.16);
+  }
+
+  playStretchRelease(intensity = 0.5) {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(190 + intensity * 140, now);
+    osc.frequency.exponentialRampToValueAtTime(95, now + 0.12);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.24);
+
+    gain.gain.setValueAtTime(0.15 * intensity, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.27);
+  }
+
+  playChargeTick(progress) {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    const freq = 240 + progress * 480;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.15, now + 0.06);
+
+    gain.gain.setValueAtTime(0.07, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.08);
+  }
+
+  playSuccess() {
+    if (!this.enabled) return;
+    this.init();
+    if (!this.ctx) return;
+
+    const now = this.ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99, 1046.50];
+    notes.forEach((freq, idx) => {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const startTime = now + idx * 0.055;
+
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, startTime);
+
+      gain.gain.setValueAtTime(0.001, startTime);
+      gain.gain.linearRampToValueAtTime(0.14, startTime + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0008, startTime + 0.65);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(startTime);
+      osc.stop(startTime + 0.7);
+    });
+  }
+}
+
+/**
+ * ============================================================================
+ * 3. WebGL2 GLSL 着色器源码 (纯平涂蛋形软萌团子 + 参考图同款灵动表情，零渐变)
+ * ============================================================================
+ */
+const VERTEX_SHADER_SRC = `#version 300 es
+precision highp float;
+
+out vec2 vUv;
+
+void main() {
+  vec2 pos[3] = vec2[3](
+    vec2(-1.0, -1.0),
+    vec2( 3.0, -1.0),
+    vec2(-1.0,  3.0)
+  );
+  gl_Position = vec4(pos[gl_VertexID], 0.0, 1.0);
+  vUv = pos[gl_VertexID] * 0.5 + 0.5;
+}
+`;
+
+const FRAGMENT_SHADER_SRC = `#version 300 es
+precision highp float;
+
+in vec2 vUv;
+out vec4 fragColor;
+
+uniform vec2 uResolution;
+uniform float uTime;
+
+// 物理与拉扯 Uniforms
+uniform vec3 uBodyPos;       // 胶囊主体位置
+uniform vec3 uPullPos;       // 手指拉扯牵引点
+uniform float uPullStrength; // 拉扯强度 (0.0 ~ 1.5)
+uniform float uWobbleAmp;    // 果冻回弹幅度
+uniform float uWobblePhase;  // 震荡相位
+uniform vec2 uTipBend;       // 顶部惯性摇晃偏移
+
+// 五官与表情控制 Uniforms
+uniform vec3 uEyeTarget;     // 眼珠注视的 3D 目标点
+uniform float uBlink;        // 眨眼闭合度 (0.0 ~ 1.0)
+uniform float uHappy;        // 连点大笑权重 (0.0 ~ 1.0)
+uniform float uCharge;       // 长按蓄力进度 (0.0 ~ 1.0)
+uniform float uSettled;      // 结算完成状态 (0.0 ~ 1.0)
+
+// 点击水波纹 (4组并发)
+uniform vec4 uRipples[4];
+
+// 纯色配色 Uniforms（零渐变）
+uniform vec3 uColorMain;      // 主体纯色（默认参考图同款 #1da6fa）
+uniform float uTransparentBg; // 1.0 = 透明背景, 0.0 = 深色纯色背景
+
+// ----------------------------------------------------------------------------
+// 3D & 2D 距离场基础工具函数
+// ----------------------------------------------------------------------------
+float smin(float a, float b, float k) {
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+// 标准垂直 3D 胶囊距离场（上下半圆球 + 中间圆柱，非水滴形）
+float sdVerticalCapsule(vec3 p, float h, float r) {
+  p.y -= clamp(p.y, -h, h);
+  return length(p) - r;
+}
+
+float sdRoundCone(vec3 p, vec3 a, vec3 b, float r1, float r2) {
+  vec3 ba = b - a;
+  float l2 = dot(ba, ba);
+  float rr = r1 - r2;
+  float a2 = l2 - rr * rr;
+  float il2 = 1.0 / max(l2, 1e-5);
+
+  vec3 pa = p - a;
+  float y = dot(pa, ba);
+  float z = y - l2;
+  vec3 xVec = pa * l2 - ba * y;
+  float x2 = dot(xVec, xVec);
+  float y2 = y * y * l2;
+  float z2 = z * z * l2;
+
+  float k = sign(rr) * rr * rr * x2;
+  if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
+  if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
+  return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
+}
+
+float sdSegment2D(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-5), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+
+// dir = 1.0 绘制 U 型下弧线 (◡); dir = -1.0 绘制倒 U 型上弧线 (◠)
+float sdSmileArc2D(vec2 p, float r, float thickness, float dir) {
+  p.y *= dir;
+  vec2 q = vec2(abs(p.x), p.y);
+  if (q.y > 0.0) {
+    return length(q - vec2(r, 0.0)) - thickness;
+  }
+  return abs(length(q) - r) - thickness;
+}
+
+// D 型大笑张嘴轮廓 (平顶 + 圆润下弧)
+float sdLaughMouth2D(vec2 p, float w, float h) {
+  p.x = abs(p.x);
+  if (p.y > 0.0) {
+    return length(vec2(max(p.x - w, 0.0), p.y));
+  }
+  vec2 r = vec2(w, h);
+  float k0 = length(p / r);
+  float k1 = length(p / (r * r));
+  return k0 * (k0 - 1.0) / max(k1, 1e-5);
+}
+
+// 1像素级矢量锐利抗锯齿遮罩（消除模糊）
+float crispMask(float d) {
+  float aa = max(fwidth(d) * 0.72, 0.001);
+  return 1.0 - smoothstep(-aa, aa, d);
+}
+
+// ----------------------------------------------------------------------------
+// 3D 胶囊距离场 (圆润对称胶囊轮廓 + Q弹果冻波纹 + 液态粘连拉扯)
+// ----------------------------------------------------------------------------
+float mapBlob(vec3 p) {
+  vec3 localP = p - uBodyPos;
+
+  // 呼吸微膨 + 长按蓄力Q弹挤压
+  float breathe = sin(uTime * 2.6) * 0.014 + uCharge * 0.045 * sin(uTime * 18.0);
+  float squashY = 1.0 - sin(uWobblePhase) * uWobbleAmp * 0.14 - uCharge * 0.08 + uSettled * 0.025;
+  float squashXZ = 1.0 / sqrt(max(0.68, squashY));
+
+  vec3 q = localP;
+  q.y /= squashY;
+  q.xz /= squashXZ;
+
+  // 上半身随拉扯与惯性摇晃轻微弯曲
+  float heightFactor = clamp((q.y + 0.55) * 0.85, 0.0, 1.25);
+  q.xy -= uTipBend * heightFactor * 0.34;
+
+  // 标准垂直胶囊体（圆柱半高 0.22 + 半径 0.49 = 总高 1.42，宽 0.98）
+  float capHalfH = 0.22 * (1.0 + breathe);
+  float capRadius = 0.49 * (1.0 + breathe);
+  float dBody = sdVerticalCapsule(q, capHalfH, capRadius);
+
+  // 果冻回弹震荡波纹 + 点击水波纹
+  float wobbleWave = sin(localP.y * 7.5 - uWobblePhase) * uWobbleAmp * 0.026;
+  float tapWave = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float age = uTime - uRipples[i].w;
+    if (age > 0.0 && age < 1.5) {
+      float distToHit = distance(normalize(localP + 1e-4), uRipples[i].xyz);
+      float ring = sin(distToHit * 18.0 - age * 17.0) * exp(-age * 3.0) * exp(-distToHit * 2.2);
+      tapWave += ring * 0.034;
+    }
+  }
+  dBody += wobbleWave + tapWave;
+
+  // 液态拉扯变形（手指拖出黏糊糊的史莱姆拉丝）
+  float pullDist = distance(uBodyPos, uPullPos);
+  if (pullDist > 0.02) {
+    float tipR = mix(0.22, 0.095, clamp(pullDist * 0.55, 0.0, 1.0));
+    vec3 anchor = uBodyPos + normalize(uPullPos - uBodyPos + 1e-4) * 0.24;
+    float dBridge = sdRoundCone(p, anchor, uPullPos, 0.26, tipR);
+    float smoothK = mix(0.36, 0.20, clamp(pullDist * 0.45, 0.0, 1.0));
+    dBody = smin(dBody, dBridge, smoothK);
+  }
+
+  return dBody;
+}
+
+// ----------------------------------------------------------------------------
+// 超清卡通面部表情渲染器（fwidth 锐利矢量抗锯齿，零模糊、零渐变）
+// ----------------------------------------------------------------------------
+vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos) {
+  vec3 localP = hitPos - uBodyPos;
+  localP.xy -= uTipBend * clamp((localP.y + 0.55) * 0.85, 0.0, 1.25) * 0.34;
+
+  // 仅在正面绘制五官
+  if (localP.z <= 0.05) return baseCol;
+
+  // 曲面投影坐标
+  vec2 uv = localP.xy / (0.76 + 0.24 * localP.z);
+
+  vec3 col = baseCol;
+  vec3 darkInk = vec3(0.055, 0.082, 0.135); // 深藏青描边/眼珠/嘴腔纯色
+  vec3 eyeWhite = vec3(1.0, 1.0, 1.0);
+  vec3 tonguePink = vec3(1.0, 0.30, 0.65);  // 参考图同款亮粉色小舌头
+
+  // --------------------------------------------------------------------------
+  // A. 眼睛系统（紧挨着的大白眼 + 跟随黑眼珠 / 弯月笑眼 / 长按闭眼弧线）
+  // --------------------------------------------------------------------------
+  vec2 eyeCenterL = vec2(-0.145, 0.145);
+  vec2 eyeCenterR = vec2( 0.145, 0.145);
+
+  if (uHappy > 0.45 || uSettled > 0.5) {
+    // 连点大笑 / 结算完成：弯月笑眼 (^ ^)
+    float dArchL = sdSmileArc2D(uv - (eyeCenterL + vec2(0.0, -0.02)), 0.088, 0.021, -1.0);
+    float dArchR = sdSmileArc2D(uv - (eyeCenterR + vec2(0.0, -0.02)), 0.088, 0.021, -1.0);
+    col = mix(col, darkInk, crispMask(min(dArchL, dArchR)));
+  } else if (uCharge > 0.20) {
+    // 长按蓄力：温柔向下弯的闭眼弧线 (◡ ◡)
+    float dClosedL = sdSmileArc2D(uv - (eyeCenterL + vec2(0.0, 0.03)), 0.088, 0.021, 1.0);
+    float dClosedR = sdSmileArc2D(uv - (eyeCenterR + vec2(0.0, 0.03)), 0.088, 0.021, 1.0);
+    col = mix(col, darkInk, crispMask(min(dClosedL, dClosedR)));
+  } else {
+    // 常规 / 眼珠跟随 / 拉扯模式：一对紧挨着的大白眼 + 跟随黑眼珠
+    float blinkScaleY = mix(1.0, 0.08, uBlink);
+    float stretchScale = 1.0 + clamp(uPullStrength * 0.12, 0.0, 0.15);
+    vec2 eyeR = vec2(0.155 * stretchScale, 0.165 * blinkScaleY * stretchScale);
+
+    vec2 pL = (uv - eyeCenterL) / eyeR;
+    vec2 pR = (uv - eyeCenterR) / eyeR;
+    float dEyeL = (length(pL) - 1.0) * min(eyeR.x, eyeR.y);
+    float dEyeR = (length(pR) - 1.0) * min(eyeR.x, eyeR.y);
+    float dEyes = min(dEyeL, dEyeR);
+
+    float eyeMask = crispMask(dEyes);
+    col = mix(col, eyeWhite, eyeMask);
+
+    // 计算黑眼珠跟随方向
+    vec2 lookVec = (uEyeTarget.xy - uBodyPos.xy) * 0.16;
+    float lookLen = length(lookVec);
+    if (lookLen > 0.068) {
+      lookVec = lookVec / lookLen * 0.068;
+    }
+
+    if (uBlink < 0.65) {
+      float pupilRadius = mix(0.068, 0.056, clamp(uPullStrength, 0.0, 1.0));
+      vec2 pupilPosL = eyeCenterL + lookVec * vec2(1.0, blinkScaleY);
+      vec2 pupilPosR = eyeCenterR + lookVec * vec2(1.0, blinkScaleY);
+
+      vec2 ppL = (uv - pupilPosL) / vec2(1.0, blinkScaleY);
+      vec2 ppR = (uv - pupilPosR) / vec2(1.0, blinkScaleY);
+      float dPupil = min(length(ppL), length(ppR)) - pupilRadius;
+
+      float pupilMask = crispMask(dPupil) * eyeMask;
+      col = mix(col, darkInk, pupilMask);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // B. 嘴巴系统（超清矢量边缘：小 u 微笑 / > < 委屈嘟嘴 / 张大嘴露粉舌头）
+  // --------------------------------------------------------------------------
+  if (uHappy > 0.35 || uSettled > 0.5) {
+    // 1. 连点大笑 / 结算完成：D 型大嘴 + 粉色小舌头
+    vec2 mouthUv = uv - vec2(0.0, -0.045);
+    float dMouth = sdLaughMouth2D(mouthUv, 0.21, 0.215);
+    float mouthMask = crispMask(dMouth);
+    if (mouthMask > 0.001) {
+      vec3 mCol = darkInk;
+      vec2 tR = vec2(0.13, 0.072);
+      vec2 tP = (mouthUv - vec2(0.0, -0.175)) / tR;
+      float dTongue = (length(tP) - 1.0) * min(tR.x, tR.y);
+      mCol = mix(mCol, tonguePink, crispMask(dTongue));
+      col = mix(col, mCol, mouthMask);
+    }
+  } else if (uPullStrength >= 0.55) {
+    // 2. 用力拉长：惊讶张开的小圆嘴 + 粉舌头
+    vec2 mouthUv = uv - vec2(0.0, -0.125);
+    vec2 mR = vec2(0.12, 0.10);
+    float dMouth = (length(mouthUv / mR) - 1.0) * min(mR.x, mR.y);
+    float mouthMask = crispMask(dMouth);
+    if (mouthMask > 0.001) {
+      vec3 mCol = darkInk;
+      vec2 tR = vec2(0.08, 0.045);
+      float dTongue = (length((mouthUv - vec2(0.0, -0.055)) / tR) - 1.0) * min(tR.x, tR.y);
+      mCol = mix(mCol, tonguePink, crispMask(dTongue));
+      col = mix(col, mCol, mouthMask);
+    }
+  } else if (uPullStrength >= 0.14) {
+    // 3. 轻中度拉扯："> <" 委屈嘟嘴
+    vec2 mUv = uv - vec2(0.0, -0.095);
+    float dL1 = sdSegment2D(mUv, vec2(-0.075,  0.032), vec2(-0.022,  0.000));
+    float dL2 = sdSegment2D(mUv, vec2(-0.022,  0.000), vec2(-0.075, -0.032));
+    float dR1 = sdSegment2D(mUv, vec2( 0.075,  0.032), vec2( 0.022,  0.000));
+    float dR2 = sdSegment2D(mUv, vec2( 0.022,  0.000), vec2( 0.075, -0.032));
+    float dPout = min(min(dL1, dL2), min(dR1, dR2)) - 0.016;
+    col = mix(col, darkInk, crispMask(dPout));
+  } else if (uCharge >= 0.20) {
+    // 4. 长按蓄力：闭眼哼歌小圆嘴 + 粉舌头
+    vec2 mouthUv = uv - vec2(0.0, -0.115);
+    vec2 mR = vec2(0.095, 0.085);
+    float dMouth = (length(mouthUv / mR) - 1.0) * min(mR.x, mR.y);
+    float mouthMask = crispMask(dMouth);
+    if (mouthMask > 0.001) {
+      vec3 mCol = darkInk;
+      vec2 tR = vec2(0.065, 0.038);
+      float dTongue = (length((mouthUv - vec2(0.0, -0.045)) / tR) - 1.0) * min(tR.x, tR.y);
+      mCol = mix(mCol, tonguePink, crispMask(dTongue));
+      col = mix(col, mCol, mouthMask);
+    }
+  } else {
+    // 5. 待机与眼珠跟随状态：迷你 "u" 微笑
+    float dSmile = sdSmileArc2D(uv - vec2(0.0, -0.075), 0.042, 0.016, 1.0);
+    col = mix(col, darkInk, crispMask(dSmile));
+  }
+
+  return col;
+}
+
+// ----------------------------------------------------------------------------
+// 主光线步进渲染管线（居中视口 + 视网膜超清抗锯齿 + 100% 纯色平涂）
+// ----------------------------------------------------------------------------
+void main() {
+  float minRes = max(min(uResolution.x, uResolution.y), 1.0);
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution.xy) / minRes;
+
+  // 正对屏幕中心，拉近焦距提升胶囊体画面占比与清晰度
+  vec3 ro = vec3(0.0, 0.0, 2.75);
+  vec3 rd = normalize(vec3(uv.x, uv.y, -1.55));
+
+  // 纯色背景（深色纯色 或 透明浮层，无任何渐变）
+  vec3 bgCol = (uTransparentBg < 0.5) ? vec3(0.055, 0.078, 0.125) : vec3(0.0);
+
+  // 包围球快速剔除优化
+  vec3 oc = ro - uBodyPos * 0.5;
+  float b = dot(oc, rd);
+  float c = dot(oc, oc) - 2.35 * 2.35;
+  if (b * b - c < 0.0) {
+    fragColor = vec4(bgCol, uTransparentBg > 0.5 ? 0.0 : 1.0);
+    return;
+  }
+
+  // 高精度 Raymarching 步进循环
+  float t = 0.0;
+  float minD = 1e5;
+  float minT = 2.25;
+  bool hit = false;
+  for (int i = 0; i < 72; i++) {
+    vec3 p = ro + rd * t;
+    float d = mapBlob(p);
+    if (d < minD) {
+      minD = d;
+      minT = t;
+    }
+    if (d < 0.0008) {
+      hit = true;
+      break;
+    }
+    t += d;
+    if (t > 6.0) break;
+  }
+
+  if (hit) {
+    vec3 p = ro + rd * t;
+    vec3 bodyCol = applyCartoonFace(uColorMain, p);
+    fragColor = vec4(clamp(bodyCol, 0.0, 1.0), 1.0);
+  } else {
+    float px = minT / (minRes * 1.55);
+    float edgeAlpha = 1.0 - smoothstep(0.0, px * 1.2, minD);
+    if (edgeAlpha > 0.001) {
+      vec3 edgePos = ro + rd * minT;
+      vec3 edgeCol = applyCartoonFace(uColorMain, edgePos);
+      if (uTransparentBg > 0.5) {
+        fragColor = vec4(edgeCol, edgeAlpha);
+      } else {
+        fragColor = vec4(mix(bgCol, edgeCol, edgeAlpha), 1.0);
+      }
+    } else {
+      fragColor = vec4(bgCol, uTransparentBg > 0.5 ? 0.0 : 1.0);
+    }
+  }
+}
+`;
+
+/**
+ * ============================================================================
+ * 4. 胶囊物理与交互控制器 (SquishyBlobController)
+ * ============================================================================
+ */
+class SquishyBlobController {
+  constructor(canvas, touchTarget) {
+    this.canvas = canvas;
+    this.touchTarget = touchTarget || canvas;
+    this.sound = new SquishySoundEngine();
+    this.lastClientW = 0;
+    this.lastClientH = 0;
+
+    // 皮肤配色库（100% 纯色平涂，零渐变）
+    this.themes = [
+      { name: 'blue', main: [0.114, 0.651, 0.980] }, // #1da6fa 参考图同款天蓝
+      { name: 'pink', main: [0.980, 0.459, 0.659] }, // #fa75a8 蜜桃粉
+      { name: 'gold', main: [0.961, 0.741, 0.161] }  // #f5bd29 招财金
+    ];
+    this.themeIndex = 0;
+
+    // 支持 URL 参数 ?transparent=1 直接开启透明背景，方便 Android WebView 叠加
+    const params = new URLSearchParams(window.location.search);
+    this.transparentBg = params.get('transparent') === '1';
+    if (this.transparentBg) {
+      document.documentElement.style.backgroundColor = 'transparent';
+      document.body.style.backgroundColor = 'transparent';
+    }
+
+    // 物理弹簧状态
+    this.bodyPos = [0, 0, 0];
+    this.bodyVel = [0, 0, 0];
+    this.pullPos = [0, 0, 0];
+    this.pullVel = [0, 0, 0];
+    this.pullStrength = 0;
+
+    // 顶部惯性摇晃弹簧
+    this.tipBend = [0, 0];
+    this.tipVel = [0, 0];
+
+    // 果冻回弹波
+    this.wobbleAmp = 0;
+    this.wobblePhase = 0;
+
+    // 眼珠与表情状态
+    this.eyeTarget = [0, 0, 2.2];
+    this.eyeCurrent = [0, 0, 2.2];
+    this.blink = 0;
+    this.blinkTimer = 2.0;
+    this.happy = 0;
+    this.charge = 0;
+    this.settled = 0;
+    this.isSettled = false;
+
+    // 交互手势追踪
+    this.isPointerDown = false;
+    this.pointerStart = { x: 0, y: 0, time: 0 };
+    this.isDragging = false;
+    this.longPressTimer = 0;
+    this.lastChargeTickStep = 0;
+
+    // 连点 Combo 统计
+    this.comboCount = 0;
+    this.lastTapTime = 0;
+    this.rippleCursor = 0;
+    this.ripples = [
+      [0, 0, 1, -10],
+      [0, 0, 1, -10],
+      [0, 0, 1, -10],
+      [0, 0, 1, -10]
+    ];
+
+    this.startTime = performance.now();
+    this.lastFrameTime = this.startTime;
+
+    if (this.initGL()) {
+      this.resize();
+      this.bindEvents();
+      this.loop(this.startTime);
+    }
+  }
+
+  initGL() {
+    const gl = this.canvas.getContext('webgl2', {
+      alpha: true,
+      antialias: false,
+      powerPreference: 'high-performance'
+    });
+    if (!gl) return false;
+    this.gl = gl;
+
+    const compileShader = (type, src) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, src);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        console.error('WebGL2 Shader Error:', gl.getShaderInfoLog(shader));
+        gl.deleteShader(shader);
+        return null;
+      }
+      return shader;
+    };
+
+    const vs = compileShader(gl.VERTEX_SHADER, VERTEX_SHADER_SRC);
+    const fs = compileShader(gl.FRAGMENT_SHADER, FRAGMENT_SHADER_SRC);
+    if (!vs || !fs) return false;
+
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs);
+    gl.attachShader(prog, fs);
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+      console.error('WebGL2 Link Error:', gl.getProgramInfoLog(prog));
+      return false;
+    }
+
+    this.program = prog;
+    gl.useProgram(this.program);
+
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
+
+    this.uniforms = {
+      uResolution: gl.getUniformLocation(this.program, 'uResolution'),
+      uTime: gl.getUniformLocation(this.program, 'uTime'),
+      uBodyPos: gl.getUniformLocation(this.program, 'uBodyPos'),
+      uPullPos: gl.getUniformLocation(this.program, 'uPullPos'),
+      uPullStrength: gl.getUniformLocation(this.program, 'uPullStrength'),
+      uWobbleAmp: gl.getUniformLocation(this.program, 'uWobbleAmp'),
+      uWobblePhase: gl.getUniformLocation(this.program, 'uWobblePhase'),
+      uTipBend: gl.getUniformLocation(this.program, 'uTipBend'),
+      uEyeTarget: gl.getUniformLocation(this.program, 'uEyeTarget'),
+      uBlink: gl.getUniformLocation(this.program, 'uBlink'),
+      uHappy: gl.getUniformLocation(this.program, 'uHappy'),
+      uCharge: gl.getUniformLocation(this.program, 'uCharge'),
+      uSettled: gl.getUniformLocation(this.program, 'uSettled'),
+      uRipples: gl.getUniformLocation(this.program, 'uRipples'),
+      uColorMain: gl.getUniformLocation(this.program, 'uColorMain'),
+      uTransparentBg: gl.getUniformLocation(this.program, 'uTransparentBg')
+    };
+
+    return true;
+  }
+
+  resize() {
+    if (!this.gl) return;
+    // 使用完整原生设备像素比（最高支持 3.5x Retina 超清渲染）
+    const dpr = Math.min(window.devicePixelRatio || 1, 3.5);
+    const rectW = this.canvas.clientWidth || window.innerWidth || 360;
+    const rectH = this.canvas.clientHeight || window.innerHeight || 640;
+
+    this.lastClientW = rectW;
+    this.lastClientH = rectH;
+
+    const width = Math.max(1, Math.floor(rectW * dpr));
+    const height = Math.max(1, Math.floor(rectH * dpr));
+
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+      this.gl.viewport(0, 0, width, height);
+    }
+  }
+
+  screenToWorld(clientX, clientY) {
+    const rect = this.canvas.getBoundingClientRect();
+    const w = rect.width || window.innerWidth || 360;
+    const h = rect.height || window.innerHeight || 640;
+    const minSide = Math.max(Math.min(w, h), 1);
+    const nx = ((clientX - rect.left) - 0.5 * w) / minSide;
+    const ny = (0.5 * h - (clientY - rect.top)) / minSide;
+
+    const scale = 2.75 / 1.55;
+    return [nx * scale, ny * scale, 0.35];
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => this.resize());
+
+    // 1. 彻底禁用长按菜单与小米系统传送门/图片识别弹窗
+    const blockNativeMenu = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      return false;
+    };
+    window.addEventListener('contextmenu', blockNativeMenu, { passive: false });
+    this.touchTarget.addEventListener('contextmenu', blockNativeMenu, { passive: false });
+    this.touchTarget.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+    }, { passive: false });
+
+    // 2. 绑定指针交互事件（兼容单指触屏与鼠标）
+    this.touchTarget.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      this.sound.init();
+      if (this.touchTarget.setPointerCapture) {
+        this.touchTarget.setPointerCapture(e.pointerId);
+      }
+
+      const worldPos = this.screenToWorld(e.clientX, e.clientY);
+      this.isPointerDown = true;
+      this.isDragging = false;
+      this.pointerStart = { x: e.clientX, y: e.clientY, time: performance.now() };
+      this.longPressTimer = 0;
+      this.lastChargeTickStep = 0;
+
+      this.eyeTarget = [worldPos[0], worldPos[1], 2.2];
+      this.pullPos = [...worldPos];
+    });
+
+    this.touchTarget.addEventListener('pointermove', (e) => {
+      const worldPos = this.screenToWorld(e.clientX, e.clientY);
+      this.eyeTarget = [worldPos[0], worldPos[1], 2.2];
+
+      if (!this.isPointerDown) return;
+
+      const dx = e.clientX - this.pointerStart.x;
+      const dy = e.clientY - this.pointerStart.y;
+      const moveDist = Math.hypot(dx, dy);
+
+      if (moveDist > 12) {
+        this.isDragging = true;
+        this.longPressTimer = 0;
+        this.charge = Math.max(0, this.charge - 0.15);
+      }
+
+      if (this.isDragging) {
+        const maxPull = 1.35;
+        const px = worldPos[0];
+        const py = worldPos[1];
+        const dist = Math.hypot(px, py);
+        if (dist > maxPull) {
+          const clamped = maxPull + (dist - maxPull) * 0.22;
+          this.pullPos = [(px / dist) * clamped, (py / dist) * clamped, 0.3];
+        } else {
+          this.pullPos = [px, py, 0.3];
+        }
+      }
+    });
+
+    const handlePointerEnd = (e) => {
+      if (!this.isPointerDown) return;
+      this.isPointerDown = false;
+
+      const elapsed = performance.now() - this.pointerStart.time;
+      const worldPos = this.screenToWorld(e.clientX, e.clientY);
+
+      if (!this.isDragging && elapsed < 260 && this.charge < 0.3) {
+        this.triggerTapCombo(worldPos);
+      } else if (this.isDragging) {
+        const stretchDist = Math.hypot(this.pullPos[0] - this.bodyPos[0], this.pullPos[1] - this.bodyPos[1]);
+        const intensity = Math.min(stretchDist / 1.15, 1.0);
+        this.wobbleAmp = Math.min(1.3, 0.55 + intensity * 0.85);
+        this.wobblePhase = 0;
+
+        this.tipVel[0] -= (this.pullPos[0] - this.bodyPos[0]) * 18.0;
+        this.tipVel[1] -= (this.pullPos[1] - this.bodyPos[1]) * 18.0;
+
+        this.sound.playStretchRelease(intensity);
+        if (navigator.vibrate) navigator.vibrate(20);
+        AndroidSettlementBridge.notifyInteraction('stretch_release', { intensity: Number(intensity.toFixed(2)) });
+      }
+
+      this.isDragging = false;
+      this.longPressTimer = 0;
+    };
+
+    this.touchTarget.addEventListener('pointerup', handlePointerEnd);
+    this.touchTarget.addEventListener('pointercancel', handlePointerEnd);
+  }
+
+  triggerTapCombo(worldPos) {
+    const now = performance.now();
+    if (now - this.lastTapTime < 750) {
+      this.comboCount += 1;
+    } else {
+      this.comboCount = 1;
+    }
+    this.lastTapTime = now;
+
+    const dirX = worldPos[0] - this.bodyPos[0];
+    const dirY = worldPos[1] - this.bodyPos[1];
+    const len = Math.hypot(dirX, dirY, 0.65) || 1;
+    const hitDir = [dirX / len, dirY / len, 0.65 / len];
+
+    this.ripples[this.rippleCursor] = [hitDir[0], hitDir[1], hitDir[2], (now - this.startTime) / 1000];
+    this.rippleCursor = (this.rippleCursor + 1) % 4;
+
+    this.wobbleAmp = Math.min(1.15, 0.35 + this.comboCount * 0.08);
+    this.wobblePhase = 0;
+    this.happy = 1.0;
+
+    this.bodyVel[0] -= hitDir[0] * 1.4;
+    this.bodyVel[1] -= hitDir[1] * 1.4;
+    this.tipVel[0] += hitDir[0] * 12.0;
+    this.tipVel[1] += hitDir[1] * 12.0;
+
+    this.sound.playBoingTap(this.comboCount);
+    if (navigator.vibrate) navigator.vibrate(14);
+
+    AndroidSettlementBridge.notifyInteraction('multi_tap', { combo: this.comboCount });
+  }
+
+  completeSettlement() {
+    if (this.isSettled) return;
+    this.isSettled = true;
+    this.isPointerDown = false;
+    this.charge = 0;
+    this.happy = 1.0;
+    this.wobbleAmp = 1.15;
+    this.wobblePhase = 0;
+
+    // 结算完成切换为招财金纯色，并保持大笑庆祝表情
+    this.themeIndex = 2;
+    this.sound.playSuccess();
+
+    AndroidSettlementBridge.notifySettlementConfirmed({
+      status: 'confirmed',
+      timestamp: Date.now()
+    });
+  }
+
+  // 供 Android 原生端调用的公共控制接口
+  setTheme(index) {
+    this.themeIndex = ((index % this.themes.length) + this.themes.length) % this.themes.length;
+  }
+
+  setTransparentBg(enabled) {
+    this.transparentBg = Boolean(enabled);
+    const bg = this.transparentBg ? 'transparent' : '#0e1420';
+    document.documentElement.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+  }
+
+  reset() {
+    this.isSettled = false;
+    this.settled = 0;
+    this.happy = 0;
+    this.charge = 0;
+    this.comboCount = 0;
+    this.themeIndex = 0;
+    this.wobbleAmp = 0.5;
+    this.wobblePhase = 0;
+  }
+
+  stepPhysics(dt) {
+    const t = (performance.now() - this.startTime) / 1000;
+
+    if (this.isPointerDown && !this.isDragging && !this.isSettled) {
+      this.longPressTimer += dt;
+      if (this.longPressTimer > 0.18) {
+        const progress = Math.min(1.0, (this.longPressTimer - 0.18) / 1.2);
+        this.charge = progress;
+
+        const step = Math.floor(progress * 10);
+        if (step > this.lastChargeTickStep) {
+          this.lastChargeTickStep = step;
+          this.sound.playChargeTick(progress);
+          if (navigator.vibrate) navigator.vibrate(10);
+        }
+
+        if (progress >= 1.0) {
+          this.completeSettlement();
+        }
+      }
+    } else if (!this.isPointerDown) {
+      this.charge = Math.max(0, this.charge - dt * 3.5);
+    }
+
+    const stiffness = 135.0;
+    const damping = 11.5;
+
+    if (this.isDragging) {
+      const targetBody = [this.pullPos[0] * 0.34, this.pullPos[1] * 0.34, 0];
+      for (let i = 0; i < 3; i++) {
+        const force = (targetBody[i] - this.bodyPos[i]) * 85.0;
+        this.bodyVel[i] = (this.bodyVel[i] + force * dt) * Math.exp(-10 * dt);
+        this.bodyPos[i] += this.bodyVel[i] * dt;
+      }
+      this.pullStrength = Math.hypot(this.pullPos[0] - this.bodyPos[0], this.pullPos[1] - this.bodyPos[1]);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const fBody = -this.bodyPos[i] * stiffness;
+        this.bodyVel[i] = (this.bodyVel[i] + fBody * dt) * Math.exp(-damping * dt);
+        this.bodyPos[i] += this.bodyVel[i] * dt;
+
+        const fPull = (this.bodyPos[i] - this.pullPos[i]) * (stiffness * 1.45);
+        this.pullVel[i] = (this.pullVel[i] + fPull * dt) * Math.exp(-12.5 * dt);
+        this.pullPos[i] += this.pullVel[i] * dt;
+      }
+      this.pullStrength = Math.hypot(this.pullPos[0] - this.bodyPos[0], this.pullPos[1] - this.bodyPos[1]);
+    }
+
+    const targetBendX = this.isDragging ? (this.pullPos[0] - this.bodyPos[0]) * 0.65 : 0;
+    const targetBendY = this.isDragging ? (this.pullPos[1] - this.bodyPos[1]) * 0.45 : 0;
+    for (let i = 0; i < 2; i++) {
+      const target = i === 0 ? targetBendX : targetBendY;
+      const fTip = (target - this.tipBend[i]) * 160.0;
+      this.tipVel[i] = (this.tipVel[i] + fTip * dt) * Math.exp(-9.0 * dt);
+      this.tipBend[i] += this.tipVel[i] * dt;
+    }
+
+    if (this.wobbleAmp > 0.001) {
+      this.wobblePhase += dt * 20.0;
+      this.wobbleAmp *= Math.exp(-4.0 * dt);
+    } else {
+      this.wobbleAmp = 0;
+    }
+
+    if (!this.isPointerDown && !this.isSettled) {
+      this.eyeTarget[0] = Math.sin(t * 0.85) * 0.42;
+      this.eyeTarget[1] = Math.cos(t * 0.65) * 0.25;
+      this.eyeTarget[2] = 2.2;
+    }
+    const eyeLerp = 1 - Math.exp(-15 * dt);
+    for (let i = 0; i < 3; i++) {
+      this.eyeCurrent[i] += (this.eyeTarget[i] - this.eyeCurrent[i]) * eyeLerp;
+    }
+
+    this.blinkTimer -= dt;
+    if (this.blinkTimer <= 0) {
+      this.blink = 1.0;
+      this.blinkTimer = 2.6 + Math.random() * 3.2;
+    }
+    this.blink = Math.max(0, this.blink - dt * 7.5);
+
+    if (!this.isSettled) {
+      this.happy = Math.max(0, this.happy - dt * 1.45);
+      if (this.happy === 0 && !this.isPointerDown && this.comboCount > 0) {
+        this.comboCount = 0;
+      }
+    }
+    this.settled += ((this.isSettled ? 1.0 : 0.0) - this.settled) * (1 - Math.exp(-8 * dt));
+  }
+
+  render() {
+    const gl = this.gl;
+    if (!gl) return;
+
+    // 实时检测容器尺寸变化（适配移动端状态栏伸缩与 WebView 延迟布局）
+    if (this.canvas.clientWidth !== this.lastClientW || this.canvas.clientHeight !== this.lastClientH) {
+      this.resize();
+    }
+
+    const t = (performance.now() - this.startTime) / 1000;
+    const theme = this.themes[this.themeIndex];
+
+    gl.useProgram(this.program);
+    gl.uniform2f(this.uniforms.uResolution, this.canvas.width, this.canvas.height);
+    gl.uniform1f(this.uniforms.uTime, t);
+
+    gl.uniform3fv(this.uniforms.uBodyPos, this.bodyPos);
+    gl.uniform3fv(this.uniforms.uPullPos, this.pullPos);
+    gl.uniform1f(this.uniforms.uPullStrength, this.pullStrength);
+    gl.uniform1f(this.uniforms.uWobbleAmp, this.wobbleAmp);
+    gl.uniform1f(this.uniforms.uWobblePhase, this.wobblePhase);
+    gl.uniform2fv(this.uniforms.uTipBend, this.tipBend);
+
+    gl.uniform3fv(this.uniforms.uEyeTarget, this.eyeCurrent);
+    gl.uniform1f(this.uniforms.uBlink, this.blink);
+    gl.uniform1f(this.uniforms.uHappy, this.happy);
+    gl.uniform1f(this.uniforms.uCharge, this.charge);
+    gl.uniform1f(this.uniforms.uSettled, this.settled);
+
+    const flatRipples = new Float32Array(16);
+    for (let i = 0; i < 4; i++) {
+      flatRipples.set(this.ripples[i], i * 4);
+    }
+    gl.uniform4fv(this.uniforms.uRipples, flatRipples);
+
+    gl.uniform3fv(this.uniforms.uColorMain, theme.main);
+    gl.uniform1f(this.uniforms.uTransparentBg, this.transparentBg ? 1.0 : 0.0);
+
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  loop(now) {
+    const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+    this.lastFrameTime = now;
+
+    this.stepPhysics(dt);
+    this.render();
+
+    requestAnimationFrame((t) => this.loop(t));
+  }
+}
+
+function bootstrapSquishyBot() {
+  if (window.squishyBot) return;
+  const canvas = document.getElementById('glCanvas');
+  const touchShield = document.getElementById('touchShield');
+  if (canvas) {
+    window.squishyBot = new SquishyBlobController(canvas, touchShield);
+  }
+}
+
+if (document.readyState === 'loading') {
+  window.addEventListener('DOMContentLoaded', bootstrapSquishyBot);
+} else {
+  bootstrapSquishyBot();
+}
+</script>
+</body>
+</html>
