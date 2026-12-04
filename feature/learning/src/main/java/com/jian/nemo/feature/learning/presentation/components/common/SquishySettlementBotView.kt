@@ -14,8 +14,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -56,6 +58,9 @@ private class SquishyBotJsBridge(
 fun SquishySettlementBotView(
     themePrimary: Color,
     modifier: Modifier = Modifier,
+    viewportCenterX: Float = 0.5f,
+    viewportCenterY: Float = 0.5f,
+    referenceScale: Float = 1.0f,
     onSettlementConfirmed: () -> Unit = {},
     onBotInteraction: (type: String, data: String) -> Unit = { _, _ -> }
 ) {
@@ -63,6 +68,9 @@ fun SquishySettlementBotView(
         SquishyBotPreviewPlaceholder(
             bodyColor = themePrimary,
             inkColor = LearningPalette.WaitingBgDark,
+            viewportCenterX = viewportCenterX,
+            viewportCenterY = viewportCenterY,
+            referenceScale = referenceScale,
             modifier = modifier
         )
         return
@@ -70,6 +78,10 @@ fun SquishySettlementBotView(
 
     val currentOnConfirmed by rememberUpdatedState(onSettlementConfirmed)
     val currentOnInteraction by rememberUpdatedState(onBotInteraction)
+    val currentCenterX by rememberUpdatedState(viewportCenterX)
+    val currentCenterY by rememberUpdatedState(viewportCenterY)
+    val currentRefScale by rememberUpdatedState(referenceScale)
+    var lastAppliedLayout by remember { mutableStateOf<Triple<Float, Float, Float>?>(null) }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val jsBridge = remember(mainHandler) {
         SquishyBotJsBridge(
@@ -106,16 +118,29 @@ fun SquishySettlementBotView(
                     webViewClient = object : WebViewClient() {
                         override fun onPageFinished(view: WebView?, url: String?) {
                             super.onPageFinished(view, url)
+                            val layout = Triple(currentCenterX, currentCenterY, currentRefScale)
+                            lastAppliedLayout = layout
                             view?.evaluateJavascript(
-                                "if (window.squishyBot) window.squishyBot.setTransparentBg(true);",
+                                "if (window.squishyBot) { window.squishyBot.setTransparentBg(true); window.squishyBot.setViewportLayout(${layout.first}, ${layout.second}, ${layout.third}); }",
                                 null
                             )
                         }
                     }
-                    loadUrl(SQUISHY_BOT_SHADER_URL)
+                    loadUrl("$SQUISHY_BOT_SHADER_URL&cx=$currentCenterX&cy=$currentCenterY&ref=$currentRefScale")
+                }
+            },
+            update = { view ->
+                val target = Triple(currentCenterX, currentCenterY, currentRefScale)
+                if (lastAppliedLayout != target) {
+                    lastAppliedLayout = target
+                    view.evaluateJavascript(
+                        "if (window.squishyBot) window.squishyBot.setViewportLayout(${target.first}, ${target.second}, ${target.third});",
+                        null
+                    )
                 }
             },
             onRelease = { webView ->
+                lastAppliedLayout = null
                 webView.removeJavascriptInterface("AndroidNative")
                 webView.destroy()
             },
@@ -128,14 +153,19 @@ fun SquishySettlementBotView(
 private fun SquishyBotPreviewPlaceholder(
     bodyColor: Color,
     inkColor: Color,
+    viewportCenterX: Float = 0.5f,
+    viewportCenterY: Float = 0.5f,
+    referenceScale: Float = 1.0f,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier.fillMaxSize()) {
-        val minSide = minOf(size.width, size.height)
+        val minSide = minOf(size.width, size.height) * referenceScale.coerceIn(0.2f, 2.0f)
         val capsuleW = minSide * 0.56f
         val capsuleH = capsuleW * 1.45f
-        val left = (size.width - capsuleW) * 0.5f
-        val top = (size.height - capsuleH) * 0.5f
+        val centerX = size.width * viewportCenterX
+        val centerY = size.height * (1f - viewportCenterY)
+        val left = centerX - capsuleW * 0.5f
+        val top = centerY - capsuleH * 0.5f
         val corner = capsuleW * 0.5f
 
         drawRoundRect(
@@ -149,7 +179,6 @@ private fun SquishyBotPreviewPlaceholder(
         val eyeOffsetX = capsuleW * 0.16f
         val eyeRadius = capsuleW * 0.14f
         val pupilRadius = eyeRadius * 0.44f
-        val centerX = size.width * 0.5f
 
         drawCircle(
             color = Color.White,

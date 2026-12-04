@@ -152,10 +152,10 @@ fun LearningScreen(
             ((uiState.learningMode == LearningMode.Word && uiState.currentWord == null) ||
              (uiState.learningMode == LearningMode.Grammar && uiState.currentGrammar == null))
     val isPlainCanvas = !isWaiting && !isFinished
-    val backgroundColor = if (isPlainCanvas) {
-        if (isDarkTheme) NemoSurfaceBackgroundDark else NemoSurfaceCard
-    } else {
-        MaterialTheme.colorScheme.screenBackground
+    val backgroundColor = when {
+        isPlainCanvas -> if (isDarkTheme) NemoSurfaceBackgroundDark else NemoSurfaceCard
+        isFinished -> if (isDarkTheme) LearningPalette.WaitingBgDark else LearningPalette.WaitingBgLight
+        else -> MaterialTheme.colorScheme.screenBackground
     }
 
     // 状态
@@ -303,7 +303,7 @@ fun LearningScreen(
                         )
                         .padding(bottom = navBarBottom)
                         .then(
-                            if (isPlainCardActive) Modifier else Modifier.padding(horizontal = 16.dp)
+                            if (isPlainCardActive || isFinished) Modifier else Modifier.padding(horizontal = 16.dp)
                         )
                 ) {
                     when (uiState.status) {
@@ -890,7 +890,8 @@ fun WordLearningContent(
                     onBackClick = onBackClick,
                     showBonusCard = true,
                     showNextGroupButton = false,
-                    topContentPadding = finishTopPadding
+                    topContentPadding = finishTopPadding,
+                    showBackground = false
                 )
             } else if (uiState.isNewGoalMetWithReviewPending) {
                 LearningFinishedContent(
@@ -921,7 +922,8 @@ fun WordLearningContent(
                     onNextGroupClick = {
                         onEvent(LearningEvent.StartLearning(mode = LearningMode.Word))
                     },
-                    topContentPadding = finishTopPadding
+                    topContentPadding = finishTopPadding,
+                    showBackground = false
                 )
             } else if (uiState.sessionReviewCount + uiState.sessionNewCount + uiState.sessionRelearnCount > 0) {
                 val remainingWords = (uiState.dailyGoal - uiState.completedToday).coerceAtLeast(0)
@@ -950,7 +952,8 @@ fun WordLearningContent(
                     onNextGroupClick = {
                         onEvent(LearningEvent.StartLearning(mode = LearningMode.Word))
                     },
-                    topContentPadding = finishTopPadding
+                    topContentPadding = finishTopPadding,
+                    showBackground = false
                 )
             } else {
                 LearningFinishedContent(
@@ -973,7 +976,8 @@ fun WordLearningContent(
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Word))
                     },
                     onBackClick = onBackClick,
-                    topContentPadding = finishTopPadding
+                    topContentPadding = finishTopPadding,
+                    showBackground = false
                 )
             }
         }
@@ -1140,7 +1144,8 @@ fun GrammarLearningContent(
                     onBackClick = onBackClick,
                     showBonusCard = true,
                     showNextGroupButton = false,
-                    topContentPadding = finishTopPadding
+                    topContentPadding = finishTopPadding,
+                    showBackground = false
                 )
             } else if (uiState.isNewGoalMetWithReviewPending) {
                 LearningFinishedContent(
@@ -1171,7 +1176,8 @@ fun GrammarLearningContent(
                     onNextGroupClick = {
                         onEvent(LearningEvent.StartLearning(mode = LearningMode.Grammar))
                     },
-                    topContentPadding = finishTopPadding
+                    topContentPadding = finishTopPadding,
+                    showBackground = false
                 )
             } else if (uiState.sessionReviewCount + uiState.sessionNewCount + uiState.sessionRelearnCount > 0) {
                 val remainingGrammars = (uiState.dailyGoal - uiState.completedToday).coerceAtLeast(0)
@@ -1200,7 +1206,8 @@ fun GrammarLearningContent(
                     onNextGroupClick = {
                         onEvent(LearningEvent.StartLearning(mode = LearningMode.Grammar))
                     },
-                    topContentPadding = finishTopPadding
+                    topContentPadding = finishTopPadding,
+                    showBackground = false
                 )
             } else {
                 LearningFinishedContent(
@@ -1223,7 +1230,8 @@ fun GrammarLearningContent(
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Grammar))
                     },
                     onBackClick = onBackClick,
-                    topContentPadding = finishTopPadding
+                    topContentPadding = finishTopPadding,
+                    showBackground = false
                 )
             }
         }

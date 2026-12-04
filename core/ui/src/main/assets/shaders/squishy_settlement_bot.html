@@ -20,7 +20,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #0e1420;
+      background-color: transparent;
       touch-action: none;
     }
 
@@ -225,6 +225,9 @@ in vec2 vUv;
 out vec4 fragColor;
 
 uniform vec2 uResolution;
+uniform vec2 uViewportCenter;
+uniform float uRefScale;
+uniform float uBoundRadius;
 uniform float uTime;
 
 // 物理与拉扯 Uniforms
@@ -268,7 +271,10 @@ float sdRoundCone(vec3 p, vec3 a, vec3 b, float r1, float r2) {
   float l2 = dot(ba, ba);
   float rr = r1 - r2;
   float a2 = l2 - rr * rr;
-  float il2 = 1.0 / max(l2, 1e-5);
+  if (l2 <= 1e-5 || a2 <= 1e-5) {
+    return min(length(p - a) - r1, length(p - b) - r2);
+  }
+  float il2 = 1.0 / l2;
 
   vec3 pa = p - a;
   float y = dot(pa, ba);
@@ -279,9 +285,9 @@ float sdRoundCone(vec3 p, vec3 a, vec3 b, float r1, float r2) {
   float z2 = z * z * l2;
 
   float k = sign(rr) * rr * rr * x2;
-  if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
-  if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
-  return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
+  if (sign(z) * a2 * z2 > k) return sqrt(max(x2 + z2, 0.0)) * il2 - r2;
+  if (sign(y) * a2 * y2 < k) return sqrt(max(x2 + y2, 0.0)) * il2 - r1;
+  return (sqrt(max(x2 * a2 * il2, 0.0)) + y * rr) * il2 - r1;
 }
 
 float sdSegment2D(vec2 p, vec2 a, vec2 b) {
@@ -312,9 +318,8 @@ float sdLaughMouth2D(vec2 p, float w, float h) {
   return k0 * (k0 - 1.0) / max(k1, 1e-5);
 }
 
-// 1像素级矢量锐利抗锯齿遮罩（消除模糊）
-float crispMask(float d) {
-  float aa = max(fwidth(d) * 0.72, 0.001);
+// 固定像素宽度矢量抗锯齿遮罩（避免在非统一条件分支内调用 fwidth 导致边缘噪点与闪帧）
+float crispMask(float d, float aa) {
   return 1.0 - smoothstep(-aa, aa, d);
 }
 
@@ -345,10 +350,11 @@ float mapBlob(vec3 p) {
   // 果冻回弹震荡波纹 + 点击水波纹
   float wobbleWave = sin(localP.y * 7.5 - uWobblePhase) * uWobbleAmp * 0.026;
   float tapWave = 0.0;
+  vec3 dirP = localP / max(length(localP), 0.05);
   for (int i = 0; i < 4; i++) {
     float age = uTime - uRipples[i].w;
     if (age > 0.0 && age < 1.5) {
-      float distToHit = distance(normalize(localP + 1e-4), uRipples[i].xyz);
+      float distToHit = distance(dirP, uRipples[i].xyz);
       float ring = sin(distToHit * 18.0 - age * 17.0) * exp(-age * 3.0) * exp(-distToHit * 2.2);
       tapWave += ring * 0.034;
     }
@@ -359,7 +365,8 @@ float mapBlob(vec3 p) {
   float pullDist = distance(uBodyPos, uPullPos);
   if (pullDist > 0.02) {
     float tipR = mix(0.22, 0.095, clamp(pullDist * 0.55, 0.0, 1.0));
-    vec3 anchor = uBodyPos + normalize(uPullPos - uBodyPos + 1e-4) * 0.24;
+    vec3 pullDir = (uPullPos - uBodyPos) / max(pullDist, 1e-5);
+    vec3 anchor = uBodyPos + pullDir * min(0.24, pullDist * 0.45);
     float dBridge = sdRoundCone(p, anchor, uPullPos, 0.26, tipR);
     float smoothK = mix(0.36, 0.20, clamp(pullDist * 0.45, 0.0, 1.0));
     dBody = smin(dBody, dBridge, smoothK);
@@ -371,7 +378,7 @@ float mapBlob(vec3 p) {
 // ----------------------------------------------------------------------------
 // 超清卡通面部表情渲染器（fwidth 锐利矢量抗锯齿，零模糊、零渐变）
 // ----------------------------------------------------------------------------
-vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos) {
+vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos, float faceAA) {
   vec3 localP = hitPos - uBodyPos;
   localP.xy -= uTipBend * clamp((localP.y + 0.55) * 0.85, 0.0, 1.25) * 0.34;
 
@@ -396,12 +403,12 @@ vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos) {
     // 连点大笑 / 结算完成：弯月笑眼 (^ ^)
     float dArchL = sdSmileArc2D(uv - (eyeCenterL + vec2(0.0, -0.02)), 0.088, 0.021, -1.0);
     float dArchR = sdSmileArc2D(uv - (eyeCenterR + vec2(0.0, -0.02)), 0.088, 0.021, -1.0);
-    col = mix(col, darkInk, crispMask(min(dArchL, dArchR)));
+    col = mix(col, darkInk, crispMask(min(dArchL, dArchR), faceAA));
   } else if (uCharge > 0.20) {
     // 长按蓄力：温柔向下弯的闭眼弧线 (◡ ◡)
     float dClosedL = sdSmileArc2D(uv - (eyeCenterL + vec2(0.0, 0.03)), 0.088, 0.021, 1.0);
     float dClosedR = sdSmileArc2D(uv - (eyeCenterR + vec2(0.0, 0.03)), 0.088, 0.021, 1.0);
-    col = mix(col, darkInk, crispMask(min(dClosedL, dClosedR)));
+    col = mix(col, darkInk, crispMask(min(dClosedL, dClosedR), faceAA));
   } else {
     // 常规 / 眼珠跟随 / 拉扯模式：一对紧挨着的大白眼 + 跟随黑眼珠
     float blinkScaleY = mix(1.0, 0.08, uBlink);
@@ -414,7 +421,7 @@ vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos) {
     float dEyeR = (length(pR) - 1.0) * min(eyeR.x, eyeR.y);
     float dEyes = min(dEyeL, dEyeR);
 
-    float eyeMask = crispMask(dEyes);
+    float eyeMask = crispMask(dEyes, faceAA);
     col = mix(col, eyeWhite, eyeMask);
 
     // 计算黑眼珠跟随方向
@@ -433,7 +440,7 @@ vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos) {
       vec2 ppR = (uv - pupilPosR) / vec2(1.0, blinkScaleY);
       float dPupil = min(length(ppL), length(ppR)) - pupilRadius;
 
-      float pupilMask = crispMask(dPupil) * eyeMask;
+      float pupilMask = crispMask(dPupil, faceAA) * eyeMask;
       col = mix(col, darkInk, pupilMask);
     }
   }
@@ -445,13 +452,13 @@ vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos) {
     // 1. 连点大笑 / 结算完成：D 型大嘴 + 粉色小舌头
     vec2 mouthUv = uv - vec2(0.0, -0.045);
     float dMouth = sdLaughMouth2D(mouthUv, 0.21, 0.215);
-    float mouthMask = crispMask(dMouth);
+    float mouthMask = crispMask(dMouth, faceAA);
     if (mouthMask > 0.001) {
       vec3 mCol = darkInk;
       vec2 tR = vec2(0.13, 0.072);
       vec2 tP = (mouthUv - vec2(0.0, -0.175)) / tR;
       float dTongue = (length(tP) - 1.0) * min(tR.x, tR.y);
-      mCol = mix(mCol, tonguePink, crispMask(dTongue));
+      mCol = mix(mCol, tonguePink, crispMask(dTongue, faceAA));
       col = mix(col, mCol, mouthMask);
     }
   } else if (uPullStrength >= 0.55) {
@@ -459,12 +466,12 @@ vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos) {
     vec2 mouthUv = uv - vec2(0.0, -0.125);
     vec2 mR = vec2(0.12, 0.10);
     float dMouth = (length(mouthUv / mR) - 1.0) * min(mR.x, mR.y);
-    float mouthMask = crispMask(dMouth);
+    float mouthMask = crispMask(dMouth, faceAA);
     if (mouthMask > 0.001) {
       vec3 mCol = darkInk;
       vec2 tR = vec2(0.08, 0.045);
       float dTongue = (length((mouthUv - vec2(0.0, -0.055)) / tR) - 1.0) * min(tR.x, tR.y);
-      mCol = mix(mCol, tonguePink, crispMask(dTongue));
+      mCol = mix(mCol, tonguePink, crispMask(dTongue, faceAA));
       col = mix(col, mCol, mouthMask);
     }
   } else if (uPullStrength >= 0.14) {
@@ -475,58 +482,69 @@ vec3 applyCartoonFace(vec3 baseCol, vec3 hitPos) {
     float dR1 = sdSegment2D(mUv, vec2( 0.075,  0.032), vec2( 0.022,  0.000));
     float dR2 = sdSegment2D(mUv, vec2( 0.022,  0.000), vec2( 0.075, -0.032));
     float dPout = min(min(dL1, dL2), min(dR1, dR2)) - 0.016;
-    col = mix(col, darkInk, crispMask(dPout));
+    col = mix(col, darkInk, crispMask(dPout, faceAA));
   } else if (uCharge >= 0.20) {
     // 4. 长按蓄力：闭眼哼歌小圆嘴 + 粉舌头
     vec2 mouthUv = uv - vec2(0.0, -0.115);
     vec2 mR = vec2(0.095, 0.085);
     float dMouth = (length(mouthUv / mR) - 1.0) * min(mR.x, mR.y);
-    float mouthMask = crispMask(dMouth);
+    float mouthMask = crispMask(dMouth, faceAA);
     if (mouthMask > 0.001) {
       vec3 mCol = darkInk;
       vec2 tR = vec2(0.065, 0.038);
       float dTongue = (length((mouthUv - vec2(0.0, -0.045)) / tR) - 1.0) * min(tR.x, tR.y);
-      mCol = mix(mCol, tonguePink, crispMask(dTongue));
+      mCol = mix(mCol, tonguePink, crispMask(dTongue, faceAA));
       col = mix(col, mCol, mouthMask);
     }
   } else {
     // 5. 待机与眼珠跟随状态：迷你 "u" 微笑
     float dSmile = sdSmileArc2D(uv - vec2(0.0, -0.075), 0.042, 0.016, 1.0);
-    col = mix(col, darkInk, crispMask(dSmile));
+    col = mix(col, darkInk, crispMask(dSmile, faceAA));
   }
 
   return col;
 }
 
 // ----------------------------------------------------------------------------
-// 主光线步进渲染管线（居中视口 + 视网膜超清抗锯齿 + 100% 纯色平涂）
+// 主光线步进渲染管线（支持视口锚点偏移 + 保守步进 + 预乘 Alpha）
 // ----------------------------------------------------------------------------
 void main() {
-  float minRes = max(min(uResolution.x, uResolution.y), 1.0);
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uResolution.xy) / minRes;
+  float minRes = max(min(uResolution.x, uResolution.y) * max(uRefScale, 0.1), 1.0);
+  vec2 uv = (gl_FragCoord.xy - uViewportCenter * uResolution.xy) / minRes;
+  float faceAA = clamp(1.9 / minRes, 0.0012, 0.008);
 
-  // 正对屏幕中心，拉近焦距提升胶囊体画面占比与清晰度
+  // 正对锚点中心，拉近焦距提升胶囊体画面占比与清晰度
   vec3 ro = vec3(0.0, 0.0, 2.75);
   vec3 rd = normalize(vec3(uv.x, uv.y, -1.55));
 
   // 纯色背景（深色纯色 或 透明浮层，无任何渐变）
   vec3 bgCol = (uTransparentBg < 0.5) ? vec3(0.055, 0.078, 0.125) : vec3(0.0);
 
-  // 包围球快速剔除优化
-  vec3 oc = ro - uBodyPos * 0.5;
+  // 动态包围球快速剔除 + 入口/出口区间裁剪（跳过相机至球面之间的无效空步进）
+  float boundR = max(uBoundRadius, 1.15);
+  vec3 boundCenter = mix(uBodyPos, uPullPos, 0.4);
+  vec3 oc = ro - boundCenter;
   float b = dot(oc, rd);
-  float c = dot(oc, oc) - 2.35 * 2.35;
-  if (b * b - c < 0.0) {
+  float c = dot(oc, oc) - boundR * boundR;
+  float h = b * b - c;
+  if (h < 0.0) {
+    fragColor = vec4(bgCol, uTransparentBg > 0.5 ? 0.0 : 1.0);
+    return;
+  }
+  float sqrtH = sqrt(h);
+  float tStart = max(0.0, -b - sqrtH);
+  float tEnd = min(7.5, -b + sqrtH);
+  if (tEnd <= tStart) {
     fragColor = vec4(bgCol, uTransparentBg > 0.5 ? 0.0 : 1.0);
     return;
   }
 
-  // 高精度 Raymarching 步进循环
-  float t = 0.0;
+  // 保守步长 Raymarching 步进循环（避免波纹/弯曲/非等比挤压处的步进过冲与穿模）
+  float t = tStart;
   float minD = 1e5;
-  float minT = 2.25;
+  float minT = 2.75;
   bool hit = false;
-  for (int i = 0; i < 72; i++) {
+  for (int i = 0; i < 84; i++) {
     vec3 p = ro + rd * t;
     float d = mapBlob(p);
     if (d < minD) {
@@ -537,22 +555,22 @@ void main() {
       hit = true;
       break;
     }
-    t += d;
-    if (t > 6.0) break;
+    t += max(d * 0.68, 0.0006);
+    if (t > tEnd) break;
   }
 
   if (hit) {
     vec3 p = ro + rd * t;
-    vec3 bodyCol = applyCartoonFace(uColorMain, p);
+    vec3 bodyCol = applyCartoonFace(uColorMain, p, faceAA);
     fragColor = vec4(clamp(bodyCol, 0.0, 1.0), 1.0);
   } else {
     float px = minT / (minRes * 1.55);
     float edgeAlpha = 1.0 - smoothstep(0.0, px * 1.2, minD);
     if (edgeAlpha > 0.001) {
       vec3 edgePos = ro + rd * minT;
-      vec3 edgeCol = applyCartoonFace(uColorMain, edgePos);
+      vec3 edgeCol = clamp(applyCartoonFace(uColorMain, edgePos, faceAA), 0.0, 1.0);
       if (uTransparentBg > 0.5) {
-        fragColor = vec4(edgeCol, edgeAlpha);
+        fragColor = vec4(edgeCol * edgeAlpha, edgeAlpha);
       } else {
         fragColor = vec4(mix(bgCol, edgeCol, edgeAlpha), 1.0);
       }
@@ -584,12 +602,24 @@ class SquishyBlobController {
     ];
     this.themeIndex = 0;
 
-    // 支持 URL 参数 ?transparent=1 直接开启透明背景，方便 Android WebView 叠加
+    // 支持 URL 参数 ?transparent=1 直接开启透明背景，以及 cx/cy/ref 初始视口锚点
     const params = new URLSearchParams(window.location.search);
     this.transparentBg = params.get('transparent') === '1';
+    const cxParam = parseFloat(params.get('cx'));
+    const cyParam = parseFloat(params.get('cy'));
+    const refParam = parseFloat(params.get('ref'));
+    this.viewportCenter = [
+      Number.isFinite(cxParam) ? Math.min(Math.max(cxParam, 0.1), 0.9) : 0.5,
+      Number.isFinite(cyParam) ? Math.min(Math.max(cyParam, 0.1), 0.9) : 0.5
+    ];
+    this.refScale = Number.isFinite(refParam) ? Math.min(Math.max(refParam, 0.2), 2.0) : 1.0;
+
     if (this.transparentBg) {
       document.documentElement.style.backgroundColor = 'transparent';
       document.body.style.backgroundColor = 'transparent';
+    } else {
+      document.documentElement.style.backgroundColor = '#0e1420';
+      document.body.style.backgroundColor = '#0e1420';
     }
 
     // 物理弹簧状态
@@ -616,6 +646,7 @@ class SquishyBlobController {
     this.charge = 0;
     this.settled = 0;
     this.isSettled = false;
+    this.isTrackingEyeOnly = false;
 
     // 交互手势追踪
     this.isPointerDown = false;
@@ -649,6 +680,7 @@ class SquishyBlobController {
     const gl = this.canvas.getContext('webgl2', {
       alpha: true,
       antialias: false,
+      premultipliedAlpha: true,
       powerPreference: 'high-performance'
     });
     if (!gl) return false;
@@ -687,6 +719,9 @@ class SquishyBlobController {
 
     this.uniforms = {
       uResolution: gl.getUniformLocation(this.program, 'uResolution'),
+      uViewportCenter: gl.getUniformLocation(this.program, 'uViewportCenter'),
+      uRefScale: gl.getUniformLocation(this.program, 'uRefScale'),
+      uBoundRadius: gl.getUniformLocation(this.program, 'uBoundRadius'),
       uTime: gl.getUniformLocation(this.program, 'uTime'),
       uBodyPos: gl.getUniformLocation(this.program, 'uBodyPos'),
       uPullPos: gl.getUniformLocation(this.program, 'uPullPos'),
@@ -709,8 +744,8 @@ class SquishyBlobController {
 
   resize() {
     if (!this.gl) return;
-    // 使用完整原生设备像素比（最高支持 3.5x Retina 超清渲染）
-    const dpr = Math.min(window.devicePixelRatio || 1, 3.5);
+    // 限制渲染 DPR 上限为 2.0，平衡高分屏锐利度与高刷性能开销
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
     const rectW = this.canvas.clientWidth || window.innerWidth || 360;
     const rectH = this.canvas.clientHeight || window.innerHeight || 640;
 
@@ -731,12 +766,22 @@ class SquishyBlobController {
     const rect = this.canvas.getBoundingClientRect();
     const w = rect.width || window.innerWidth || 360;
     const h = rect.height || window.innerHeight || 640;
-    const minSide = Math.max(Math.min(w, h), 1);
-    const nx = ((clientX - rect.left) - 0.5 * w) / minSide;
-    const ny = (0.5 * h - (clientY - rect.top)) / minSide;
+    const refScale = Math.max(this.refScale || 1.0, 0.1);
+    const minSide = Math.max(Math.min(w, h) * refScale, 1);
+    const centerPxX = this.viewportCenter[0] * w;
+    const centerPxY = (1.0 - this.viewportCenter[1]) * h;
+    const nx = ((clientX - rect.left) - centerPxX) / minSide;
+    const ny = (centerPxY - (clientY - rect.top)) / minSide;
 
     const scale = 2.75 / 1.55;
     return [nx * scale, ny * scale, 0.35];
+  }
+
+  isInsideBody(worldPos) {
+    const dx = worldPos[0] - this.bodyPos[0];
+    const dy = worldPos[1] - this.bodyPos[1];
+    const clampedY = Math.max(-0.24, Math.min(0.24, dy));
+    return Math.hypot(dx, dy - clampedY) <= 0.54;
   }
 
   bindEvents() {
@@ -757,19 +802,28 @@ class SquishyBlobController {
     // 2. 绑定指针交互事件（兼容单指触屏与鼠标）
     this.touchTarget.addEventListener('pointerdown', (e) => {
       e.preventDefault();
+      const worldPos = this.screenToWorld(e.clientX, e.clientY);
+      this.eyeTarget = [worldPos[0], worldPos[1], 2.2];
+
+      if (!this.isInsideBody(worldPos)) {
+        this.isPointerDown = false;
+        this.isDragging = false;
+        this.isTrackingEyeOnly = true;
+        return;
+      }
+
+      this.isTrackingEyeOnly = false;
       this.sound.init();
       if (this.touchTarget.setPointerCapture) {
         this.touchTarget.setPointerCapture(e.pointerId);
       }
 
-      const worldPos = this.screenToWorld(e.clientX, e.clientY);
       this.isPointerDown = true;
       this.isDragging = false;
       this.pointerStart = { x: e.clientX, y: e.clientY, time: performance.now() };
       this.longPressTimer = 0;
       this.lastChargeTickStep = 0;
 
-      this.eyeTarget = [worldPos[0], worldPos[1], 2.2];
       this.pullPos = [...worldPos];
     });
 
@@ -804,6 +858,9 @@ class SquishyBlobController {
     });
 
     const handlePointerEnd = (e) => {
+      if (this.isTrackingEyeOnly) {
+        this.isTrackingEyeOnly = false;
+      }
       if (!this.isPointerDown) return;
       this.isPointerDown = false;
 
@@ -897,6 +954,18 @@ class SquishyBlobController {
     document.body.style.backgroundColor = bg;
   }
 
+  setViewportLayout(centerX, centerY, refScale) {
+    if (Number.isFinite(centerX) && Number.isFinite(centerY)) {
+      this.viewportCenter = [
+        Math.min(Math.max(centerX, 0.1), 0.9),
+        Math.min(Math.max(centerY, 0.1), 0.9)
+      ];
+    }
+    if (Number.isFinite(refScale)) {
+      this.refScale = Math.min(Math.max(refScale, 0.2), 2.0);
+    }
+  }
+
   reset() {
     this.isSettled = false;
     this.settled = 0;
@@ -972,7 +1041,7 @@ class SquishyBlobController {
       this.wobbleAmp = 0;
     }
 
-    if (!this.isPointerDown && !this.isSettled) {
+    if (!this.isPointerDown && !this.isTrackingEyeOnly && !this.isSettled) {
       this.eyeTarget[0] = Math.sin(t * 0.85) * 0.42;
       this.eyeTarget[1] = Math.cos(t * 0.65) * 0.25;
       this.eyeTarget[2] = 2.2;
@@ -1010,8 +1079,19 @@ class SquishyBlobController {
     const t = (performance.now() - this.startTime) / 1000;
     const theme = this.themes[this.themeIndex];
 
+    const boundRadius = Math.min(
+      3.6,
+      1.15 +
+        this.pullStrength * 0.95 +
+        Math.hypot(this.tipBend[0], this.tipBend[1]) * 0.55 +
+        this.wobbleAmp * 0.25
+    );
+
     gl.useProgram(this.program);
     gl.uniform2f(this.uniforms.uResolution, this.canvas.width, this.canvas.height);
+    gl.uniform2fv(this.uniforms.uViewportCenter, this.viewportCenter);
+    gl.uniform1f(this.uniforms.uRefScale, this.refScale);
+    gl.uniform1f(this.uniforms.uBoundRadius, boundRadius);
     gl.uniform1f(this.uniforms.uTime, t);
 
     gl.uniform3fv(this.uniforms.uBodyPos, this.bodyPos);
@@ -1040,10 +1120,16 @@ class SquishyBlobController {
   }
 
   loop(now) {
-    const dt = Math.min((now - this.lastFrameTime) / 1000, 0.05);
+    const frameDt = Math.min(Math.max((now - this.lastFrameTime) / 1000, 0), 0.05);
     this.lastFrameTime = now;
 
-    this.stepPhysics(dt);
+    // 固定子步长物理积分，消除掉帧瞬间的高刚度弹簧过冲与抽搐坏帧
+    const maxSubStep = 1 / 120;
+    const steps = Math.max(1, Math.ceil(frameDt / maxSubStep));
+    const subDt = frameDt / steps;
+    for (let i = 0; i < steps; i++) {
+      this.stepPhysics(subDt);
+    }
     this.render();
 
     requestAnimationFrame((t) => this.loop(t));

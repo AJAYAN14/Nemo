@@ -58,9 +58,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -71,6 +76,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jian.nemo.core.designsystem.R as DesignR
@@ -126,6 +133,7 @@ fun LearningFinishedContent(
     showNextGroupButton: Boolean = false,
     onNextGroupClick: () -> Unit = {},
     topContentPadding: androidx.compose.ui.unit.Dp? = null,
+    showBackground: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -241,96 +249,128 @@ fun LearningFinishedContent(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(bgColor)
+            .then(if (showBackground) Modifier.background(bgColor) else Modifier)
     ) {
         if (isTabletLandscape) {
+            var rootSize by remember { mutableStateOf(IntSize.Zero) }
+            var rootOffsetInRoot by remember { mutableStateOf(Offset.Zero) }
+            var botSlotBounds by remember { mutableStateOf<Rect?>(null) }
+
+            val viewportLayout = remember(rootSize, rootOffsetInRoot, botSlotBounds) {
+                val bounds = botSlotBounds
+                if (rootSize.width > 0 && rootSize.height > 0 && bounds != null && bounds.width > 0f && bounds.height > 0f) {
+                    val localCenterX = (bounds.left + bounds.right) * 0.5f - rootOffsetInRoot.x
+                    val localCenterY = (bounds.top + bounds.bottom) * 0.5f - rootOffsetInRoot.y
+                    val cx = (localCenterX / rootSize.width).coerceIn(0.15f, 0.85f)
+                    val cy = (1f - localCenterY / rootSize.height).coerceIn(0.15f, 0.85f)
+                    val minRoot = minOf(rootSize.width, rootSize.height).toFloat().coerceAtLeast(1f)
+                    val minSlot = minOf(bounds.width, bounds.height)
+                    val refScale = ((minSlot * 0.88f) / minRoot).coerceIn(0.25f, 1.5f)
+                    Triple(cx, cy, refScale)
+                } else {
+                    Triple(0.28f, 0.46f, 0.58f)
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(top = effectiveTopPadding, bottom = 24.dp, start = 36.dp, end = 36.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Row(
-                    modifier = Modifier
-                        .widthIn(max = 1060.dp)
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Max),
-                    horizontalArrangement = Arrangement.spacedBy(28.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(5f)
-                            .fillMaxHeight()
-                            .heightIn(min = 420.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        SquishySettlementBotView(
-                            themePrimary = themePrimary,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                    .onGloballyPositioned { coords ->
+                        rootSize = coords.size
+                        rootOffsetInRoot = coords.positionInRoot()
                     }
+            ) {
+                SquishySettlementBotView(
+                    themePrimary = themePrimary,
+                    viewportCenterX = viewportLayout.first,
+                    viewportCenterY = viewportLayout.second,
+                    referenceScale = viewportLayout.third,
+                    modifier = Modifier.fillMaxSize()
+                )
 
-                    Column(
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = effectiveTopPadding, bottom = 24.dp, start = 36.dp, end = 36.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
                         modifier = Modifier
-                            .weight(6f)
-                            .fillMaxHeight(),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .widthIn(max = 1060.dp)
+                            .fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(28.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FinishedTopBentoRow(
-                            title = title,
-                            displayedNumber = displayedNumber,
-                            heroSubtext = heroSubtext,
-                            displayedCombo = displayedCombo,
-                            durationFormatted = durationFormatted,
-                            themePrimary = themePrimary,
-                            cardBg = cardBg,
-                            textPrimary = textPrimary,
-                            textSecondary = textSecondary,
-                            textMuted = textMuted,
-                            digitFontFamily = digitFontFamily,
-                            heroMinHeight = 156.dp
+                        Box(
+                            modifier = Modifier
+                                .weight(5f)
+                                .fillMaxHeight()
+                                .heightIn(min = 420.dp)
+                                .onGloballyPositioned { coords ->
+                                    botSlotBounds = coords.boundsInRoot()
+                                }
                         )
-                        FinishedBreakdownCard(
-                            smoothReviewCount = smoothReviewCount,
-                            sessionNewCount = sessionNewCount,
-                            relearnCount = relearnCount,
-                            progress = barProgressAnim.value,
-                            cardBg = cardBg,
-                            trackIdleColor = trackIdleColor,
-                            textPrimary = textPrimary,
-                            textSecondary = textSecondary,
-                            accentGreen = accentGreen,
-                            accentBlue = accentBlue,
-                            accentOrange = accentOrange
-                        )
-                        FinishedForecastRow(
-                            todayDueReviewCount = todayDueReviewCount,
-                            tomorrowReviewForecastCount = tomorrowReviewForecastCount,
-                            cardBg = cardBg,
-                            textPrimary = textPrimary,
-                            textMuted = textMuted,
-                            digitFontFamily = digitFontFamily
-                        )
-                        if (showBonusCard) {
-                            FinishedBonusBar(
-                                bonusBg = bonusBg,
-                                bonusIconBg = bonusIconBg,
-                                bonusText = bonusText,
+
+                        Column(
+                            modifier = Modifier
+                                .weight(6f)
+                                .verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            FinishedTopBentoRow(
+                                title = title,
+                                displayedNumber = displayedNumber,
+                                heroSubtext = heroSubtext,
+                                displayedCombo = displayedCombo,
+                                durationFormatted = durationFormatted,
+                                themePrimary = themePrimary,
+                                cardBg = cardBg,
+                                textPrimary = textPrimary,
                                 textSecondary = textSecondary,
-                                onClick = { showBonusDialog = true }
+                                textMuted = textMuted,
+                                digitFontFamily = digitFontFamily,
+                                heroMinHeight = 156.dp
+                            )
+                            FinishedBreakdownCard(
+                                smoothReviewCount = smoothReviewCount,
+                                sessionNewCount = sessionNewCount,
+                                relearnCount = relearnCount,
+                                progress = barProgressAnim.value,
+                                cardBg = cardBg,
+                                trackIdleColor = trackIdleColor,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                accentGreen = accentGreen,
+                                accentBlue = accentBlue,
+                                accentOrange = accentOrange
+                            )
+                            FinishedForecastRow(
+                                todayDueReviewCount = todayDueReviewCount,
+                                tomorrowReviewForecastCount = tomorrowReviewForecastCount,
+                                cardBg = cardBg,
+                                textPrimary = textPrimary,
+                                textMuted = textMuted,
+                                digitFontFamily = digitFontFamily
+                            )
+                            if (showBonusCard) {
+                                FinishedBonusBar(
+                                    bonusBg = bonusBg,
+                                    bonusIconBg = bonusIconBg,
+                                    bonusText = bonusText,
+                                    textSecondary = textSecondary,
+                                    onClick = { showBonusDialog = true }
+                                )
+                            }
+                            FinishedActionButtons(
+                                showNextGroupButton = showNextGroupButton,
+                                onBackClick = onBackClick,
+                                onNextGroupClick = onNextGroupClick,
+                                themePrimary = themePrimary,
+                                restBtnBg = restBtnBg,
+                                restBtnText = restBtnText,
+                                verticalStack = !showBonusCard
                             )
                         }
-                        FinishedActionButtons(
-                            showNextGroupButton = showNextGroupButton,
-                            onBackClick = onBackClick,
-                            onNextGroupClick = onNextGroupClick,
-                            themePrimary = themePrimary,
-                            restBtnBg = restBtnBg,
-                            restBtnText = restBtnText,
-                            verticalStack = !showBonusCard
-                        )
                     }
                 }
             }
@@ -339,6 +379,30 @@ fun LearningFinishedContent(
                 modifier = Modifier.fillMaxSize()
             ) {
                 val viewportMinHeight = maxHeight
+                val settledVerticalArrangement = remember {
+                    object : Arrangement.Vertical {
+                        override fun Density.arrange(
+                            totalSize: Int,
+                            sizes: IntArray,
+                            outPositions: IntArray
+                        ) {
+                            if (sizes.size != 3) {
+                                var y = 0
+                                sizes.forEachIndexed { index, size ->
+                                    outPositions[index] = y
+                                    y += size
+                                }
+                                return
+                            }
+                            val contentSum = sizes[0] + sizes[1] + sizes[2]
+                            val remaining = (totalSize - contentSum).coerceAtLeast(0)
+                            val topExtra = (remaining * 0.62f).roundToInt()
+                            outPositions[0] = 0
+                            outPositions[1] = sizes[0] + topExtra
+                            outPositions[2] = maxOf(outPositions[1] + sizes[1], totalSize - sizes[2])
+                        }
+                    }
+                }
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -351,13 +415,13 @@ fun LearningFinishedContent(
                             .then(if (isTablet) Modifier.widthIn(max = 460.dp) else Modifier.fillMaxWidth())
                             .fillMaxWidth()
                             .heightIn(min = viewportMinHeight),
-                        verticalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = settledVerticalArrangement
                     ) {
+                        Spacer(modifier = Modifier.height(effectiveTopPadding.coerceAtLeast(0.dp)))
+
                         Column(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Spacer(modifier = Modifier.height(effectiveTopPadding - 14.dp))
-
                             FinishedTopBentoRow(
                                 title = title,
                                 displayedNumber = displayedNumber,
