@@ -128,8 +128,7 @@ class DampedDragAnimation(
     }
 
     fun resetVelocity() {
-        velocityJob?.cancel()
-        velocityJob = animationScope.launch {
+        animationScope.launch {
             velocityAnimation.animateTo(0f, velocityAnimationSpec)
         }
     }
@@ -177,7 +176,6 @@ class DampedDragAnimation(
             Offset(currentValue, 0f)
         )
         val targetVelocity = velocityTracker.calculateVelocity().x / (valueRange.endInclusive - valueRange.start)
-        velocityJob?.cancel()
-        velocityJob = animationScope.launch { velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec) }
+        animationScope.launch { velocityAnimation.animateTo(targetVelocity, velocityAnimationSpec) }
     }
 }

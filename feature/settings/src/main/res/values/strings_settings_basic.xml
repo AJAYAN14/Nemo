@@ -33,6 +33,9 @@
     <string name="settings_format_toast_restore_failed">恢复失败: %1$s</string>
     <string name="settings_toast_daily_goal_updated">每日单词目标已更新</string>
     <string name="settings_toast_daily_grammar_goal_updated">每日语法目标已更新</string>
+    <string name="settings_toast_reset_progress_success">学习数据已重置</string>
+    <string name="settings_format_toast_reset_progress_failed">重置失败: %1$s</string>
+    <string name="settings_toast_reset_progress_failed_unknown">重置失败，请稍后重试</string>
 
     <!-- 算法组件细节文案 -->
     <string name="settings_algorithm_label_burden_light">清爽微负荷</string>

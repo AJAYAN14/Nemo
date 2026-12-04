@@ -1043,10 +1043,33 @@ class SettingsViewModel @Inject constructor(
 
             when (val result = resetProgressUseCase()) {
                 is com.jian.nemo.core.common.Result.Success -> {
-                    _uiState.update { it.copy(isLoading = false) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            toastMessage = application.getString(R.string.settings_toast_reset_progress_success)
+                        )
+                    }
+                }
+                is com.jian.nemo.core.common.Result.Error -> {
+                    val errorMsg = result.exception.message?.takeIf { it.isNotBlank() }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            toastMessage = if (errorMsg != null) {
+                                application.getString(R.string.settings_format_toast_reset_progress_failed, errorMsg)
+                            } else {
+                                application.getString(R.string.settings_toast_reset_progress_failed_unknown)
+                            }
+                        )
+                    }
                 }
                 else -> {
-                    _uiState.update { it.copy(isLoading = false) }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            toastMessage = application.getString(R.string.settings_toast_reset_progress_failed_unknown)
+                        )
+                    }
                 }
             }
         }
