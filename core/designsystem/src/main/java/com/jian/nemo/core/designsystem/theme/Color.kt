@@ -841,12 +841,20 @@ object UiPalette {
     val DialogBlackText = Color(0xFF18181B)
     val DialogBlueTintBgDark = Color(0xFF1E293B)
     val DialogBlueTintBgLight = Color(0xFFEFF6FF)
+    val DialogCloseBgLight = NemoSurfaceSubcard
+    val DialogCloseBgDark = NemoSurfaceSubcardDark
+    val DialogCloseTextLight = Color(0xFF6C6C70)
+    val DialogCloseTextDark = Color(0xFFAEAEB2)
+    val DialogConfirmGreenLight = SystemColors.Green
+    val DialogConfirmGreenDark = SystemColors.GreenDark
 
     val BonusOrange = Color(0xFFFF5500)
     val BonusWarmBgDark = Color(0xFF332014)
     val BonusWarmBgLight = Color(0xFFFFF1E6)
     val BonusCardBgDark = Color(0xFF202024)
     val BonusAccentCardDark = Color(0xFF2D2520)
+    val BonusTrackBgDark = PureBlack
+    val BonusTrackBgLight = NemoSurfaceSubcard
 
     val AvatarInnerBorderDark = Color(0xFF2C2C2E)
     val AvatarSystemBlueLight = Color(0xFF007AFF)

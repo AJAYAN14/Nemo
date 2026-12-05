@@ -81,6 +81,7 @@
     <string name="core_ui_bonus_dialog_mode_new">学习新词</string>
     <string name="core_ui_bonus_dialog_preset_item_format">%1$d项</string>
     <string name="core_ui_bonus_dialog_btn_start">开始挑战 →</string>
+    <string name="core_ui_bonus_dialog_btn_confirm">确认</string>
 
     <!-- 悬浮回顶按钮 (ScrollToTopButton) -->
     <string name="core_ui_scroll_to_top_cd_btn">返回顶部</string>

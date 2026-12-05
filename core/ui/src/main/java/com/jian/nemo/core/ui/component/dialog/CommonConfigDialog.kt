@@ -43,7 +43,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import com.jian.nemo.core.ui.R
@@ -51,9 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.designsystem.component.PremiumStepper
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
 
 /**
  * 项目通用参数配置对话框 (CommonConfigDialog)
@@ -75,6 +72,8 @@ fun CommonConfigDialog(
     presetLabelFormatter: (Int) -> String = { "$it" },
     confirmText: String = stringResource(R.string.core_ui_dialog_btn_confirm),
     confirmButtonColor: Color = headerIconTint,
+    stepperAccentColor: Color = headerIconTint,
+    extraContent: (@Composable () -> Unit)? = null,
     onDismissRequest: () -> Unit,
     onConfirm: (Int) -> Unit,
     modifier: Modifier = Modifier
@@ -117,6 +116,54 @@ fun CommonConfigDialog(
     ) {
         NemoWindowBlurBehind()
 
+        CommonConfigDialogContent(
+            headerIcon = headerIcon,
+            headerIconTint = headerIconTint,
+            headerIconBgColor = headerIconBgColor,
+            headerIconBgColorDark = headerIconBgColorDark,
+            title = title,
+            subtitle = subtitle,
+            selectedValue = selectedValue,
+            onValueChange = { selectedValue = it },
+            min = min,
+            max = max,
+            step = step,
+            presets = presets,
+            presetLabelFormatter = presetLabelFormatter,
+            stepperAccentColor = stepperAccentColor,
+            extraContent = extraContent,
+            isDark = isDark,
+            onHapticClick = ::performHapticClick,
+            onDismissRequest = onDismissRequest,
+            onConfirm = { onConfirm(selectedValue) },
+            modifier = modifier
+        )
+    }
+}
+
+@Composable
+internal fun CommonConfigDialogContent(
+    headerIcon: ImageVector,
+    headerIconTint: Color,
+    headerIconBgColor: Color,
+    headerIconBgColorDark: Color,
+    title: String,
+    subtitle: String,
+    selectedValue: Int,
+    onValueChange: (Int) -> Unit,
+    min: Int,
+    max: Int,
+    step: Int,
+    presets: List<Int>,
+    presetLabelFormatter: (Int) -> String,
+    stepperAccentColor: Color,
+    extraContent: (@Composable () -> Unit)?,
+    isDark: Boolean,
+    onHapticClick: () -> Unit,
+    onDismissRequest: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier
+) {
         Surface(
             modifier = modifier
                 .padding(horizontal = 24.dp)
@@ -135,36 +182,11 @@ fun CommonConfigDialog(
                     .fillMaxWidth()
                     .padding(24.dp)
             ) {
-                // 1. 右上角 ✕ 关闭按钮
-                LiquidButton(
-                    onClick = {
-                        performHapticClick()
-                        onDismissRequest()
-                    },
-                    backgroundColor = MaterialTheme.colorScheme.primary,
-                    shape = CircleShape,
-                    elevation = 0.dp,
-                    highlight = true,
-                    isInteractive = true,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .align(Alignment.TopEnd)
-                ) {
-                    Icon(
-                        painter = painterResource(id = DesignR.drawable.ic_google_close_rounded_bold),
-                        contentDescription = stringResource(R.string.core_ui_dialog_cd_close),
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-
-                // 2. 居中核心布局
+                // 居中核心布局
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(modifier = Modifier.height(4.dp))
-
                     // 居中 54.dp Header Icon 气泡
                     Box(
                         modifier = Modifier
@@ -181,7 +203,7 @@ fun CommonConfigDialog(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     // 主大标题
                     Text(
@@ -202,19 +224,25 @@ fun CommonConfigDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
                     )
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    if (extraContent != null) {
+                        Spacer(modifier = Modifier.height(20.dp))
+                        extraContent()
+                        Spacer(modifier = Modifier.height(20.dp))
+                    } else {
+                        Spacer(modifier = Modifier.height(24.dp))
+                    }
 
                     // 3. 中间 PremiumStepper 巨幅加减器 (保持分位独立滚轮与手写输入)
                     PremiumStepper(
                         value = selectedValue,
-                        onValueChange = { selectedValue = it },
+                        onValueChange = onValueChange,
                         min = min,
                         max = max,
                         step = step,
-                        accentColor = headerIconTint
+                        accentColor = stepperAccentColor
                     )
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
                     // 4. 全胶囊 Choice Chips (2 行排列)
                     val rows = presets.chunked(3)
@@ -259,8 +287,8 @@ fun CommonConfigDialog(
                                             .clip(CircleShape)
                                             .background(chipBgColor)
                                             .clickable {
-                                                performHapticClick()
-                                                selectedValue = preset
+                                                onHapticClick()
+                                                onValueChange(preset)
                                             },
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -277,38 +305,71 @@ fun CommonConfigDialog(
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(24.dp))
 
-                    // 5. 底部全胶囊高亮主动作按钮
-                    Button(
-                        onClick = {
-                            performHapticClick()
-                            onConfirm(selectedValue)
-                            onDismissRequest()
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp),
-                        shape = CircleShape,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = confirmButtonColor,
-                            contentColor = Color.White
-                        ),
-                        elevation = ButtonDefaults.buttonElevation(
-                            defaultElevation = 0.dp,
-                            pressedElevation = 0.dp
-                        )
+                    // 5. 底部「关闭」与「确认」并排操作按钮
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text(
-                            text = confirmText,
-                            style = MaterialTheme.typography.titleMedium.copy(
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp
+                        Button(
+                            onClick = {
+                                onHapticClick()
+                                onDismissRequest()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isDark) UiPalette.DialogCloseBgDark else UiPalette.DialogCloseBgLight,
+                                contentColor = if (isDark) UiPalette.DialogCloseTextDark else UiPalette.DialogCloseTextLight
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(
+                                defaultElevation = 0.dp,
+                                pressedElevation = 0.dp
                             )
-                        )
+                        ) {
+                            Text(
+                                text = stringResource(R.string.core_common_btn_close),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            )
+                        }
+
+                        Button(
+                            onClick = {
+                                onHapticClick()
+                                onConfirm()
+                                onDismissRequest()
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(52.dp),
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (isDark) UiPalette.DialogConfirmGreenDark else UiPalette.DialogConfirmGreenLight,
+                                contentColor = UiPalette.PureWhite
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(
+                                defaultElevation = 0.dp,
+                                pressedElevation = 0.dp
+                            )
+                        ) {
+                            Text(
+                                text = stringResource(R.string.core_ui_bonus_dialog_btn_confirm),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 16.sp
+                                )
+                            )
+                        }
                     }
                 }
             }
         }
-    }
 }
