@@ -125,7 +125,12 @@ fun AIReadingScreen(
                 uiState.currentArticle == null && uiState.error != null -> {
                     ErrorScreen(
                         errorMsg = uiState.error!!,
+                        isConfigured = uiState.isConfigured,
                         onRetry = { viewModel.onEvent(AIReadingEvent.GenerateArticle) },
+                        onNavigateToSettings = {
+                            viewModel.onEvent(AIReadingEvent.ClearError)
+                            onNavigateToSettings()
+                        },
                         onBack = { viewModel.onEvent(AIReadingEvent.ClearError) }
                     )
                 }
@@ -195,23 +200,25 @@ fun AIReadingScreen(
                                 tint = colorScheme.onSurface
                             )
                         }
-                        FrostedLiquidGlassButton(
-                            onClick = { viewModel.onEvent(AIReadingEvent.QuickSwitchPlatform) },
-                            backdrop = effectiveBackdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            val platform = uiState.aiPlatform
-                            when (platform) {
-                                "gemini" -> Icon(painterResource(DesignR.drawable.ic_gemini), contentDescription = "Gemini", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                "deepseek" -> Icon(painterResource(DesignR.drawable.ic_deepseek), contentDescription = "DeepSeek", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                "openai" -> Icon(painterResource(DesignR.drawable.ic_openai), contentDescription = "OpenAI", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                "claude" -> Icon(painterResource(DesignR.drawable.ic_claude), contentDescription = "Claude", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                "doubao" -> Icon(painterResource(DesignR.drawable.ic_doubao), contentDescription = "Doubao", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                "mimo" -> Icon(painterResource(DesignR.drawable.ic_mimo), contentDescription = "Mimo", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                else -> Icon(Icons.Rounded.Memory, contentDescription = "Custom", modifier = Modifier.size(30.dp), tint = colorScheme.onSurface)
+                        if (uiState.isConfigured) {
+                            FrostedLiquidGlassButton(
+                                onClick = { viewModel.onEvent(AIReadingEvent.QuickSwitchPlatform) },
+                                backdrop = effectiveBackdrop,
+                                shape = CircleShape,
+                                contentPadding = PaddingValues(0.dp),
+                                isInteractive = true,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                val platform = uiState.aiPlatform
+                                when (platform) {
+                                    "gemini" -> Icon(painterResource(DesignR.drawable.ic_gemini), contentDescription = "Gemini", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                    "deepseek" -> Icon(painterResource(DesignR.drawable.ic_deepseek), contentDescription = "DeepSeek", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                    "openai" -> Icon(painterResource(DesignR.drawable.ic_openai), contentDescription = "OpenAI", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                    "claude" -> Icon(painterResource(DesignR.drawable.ic_claude), contentDescription = "Claude", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                    "doubao" -> Icon(painterResource(DesignR.drawable.ic_doubao), contentDescription = "Doubao", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                    "mimo" -> Icon(painterResource(DesignR.drawable.ic_mimo), contentDescription = "Mimo", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                    else -> Icon(Icons.Rounded.Memory, contentDescription = "Custom", modifier = Modifier.size(30.dp), tint = colorScheme.onSurface)
+                                }
                             }
                         }
                         FrostedLiquidGlassButton(
@@ -2079,96 +2086,158 @@ private fun QuestionCard(
 @Composable
 private fun ErrorScreen(
     errorMsg: String,
+    isConfigured: Boolean,
     onRetry: () -> Unit,
+    onNavigateToSettings: () -> Unit,
     onBack: () -> Unit
 ) {
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.5f
-    val iconStyle = LocalSettingIconStyle.current
-    val isSoftTranslucent = (iconStyle == SettingIconStyle.SOFT_TRANSLUCENT)
-    val surfaceColor = if (isDark) colorScheme.surfaceContainer else Color.White
-    val borderColor = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.15f) else NemoNeutrals.Gray100
+    val isTablet = LocalConfiguration.current.screenWidthDp >= 600
+    val cardSurface = if (isDark) colorScheme.surfaceContainer else Color.White
+    val borderColor = if (isDark) colorScheme.outlineVariant.copy(alpha = 0.2f) else NemoNeutrals.Gray100
+    val titleColor = if (isDark) colorScheme.onSurface else BentoColors.TextMain
+    val subColor = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub
+
+    val iconShape = RoundedRectangle(28.dp)
+    val iconTint = if (isConfigured) ReadingAccentRed else colorScheme.primary
+    val primaryActionText = if (isConfigured) {
+        stringResource(R.string.learn_reading_btn_regenerate)
+    } else {
+        stringResource(R.string.learn_reading_btn_go_to_settings)
+    }
+    val primaryAction = if (isConfigured) onRetry else onNavigateToSettings
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(24.dp),
+            .padding(horizontal = if (isTablet) 32.dp else 24.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (isTablet) Modifier.widthIn(max = 440.dp) else Modifier)
         ) {
-            // 警告大图标
-            Surface(
-                shape = CircleShape,
-                color = ReadingIconBgRed,
-                modifier = Modifier.size(80.dp)
+            Box(
+                modifier = Modifier
+                    .size(80.dp)
+                    .softCardShadow(borderRadius = 28.dp, isDark = isDark)
+                    .clip(iconShape)
+                    .background(cardSurface)
+                    .border(1.dp, borderColor, iconShape),
+                contentAlignment = Alignment.Center
             ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Warning,
-                        contentDescription = null,
-                        tint = ReadingAccentRed,
-                        modifier = Modifier.size(40.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = stringResource(R.string.learn_reading_error_generate_failed),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = if (isDark) colorScheme.onSurface else BentoColors.TextMain
-            )
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // 错误日志文本卡片
-            Surface(
-                color = if (isDark) colorScheme.surfaceContainerHigh else BentoColors.BgBase.copy(alpha = 0.5f),
-                shape = RoundedRectangle(16.dp),
-                border = BorderStroke(1.dp, borderColor),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = errorMsg,
-                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
-                    color = if (isDark) colorScheme.onSurfaceVariant else BentoColors.TextSub,
-                    modifier = Modifier.padding(16.dp),
-                    textAlign = TextAlign.Center
+                Icon(
+                    imageVector = if (isConfigured) Icons.Rounded.Refresh else Icons.Rounded.Tune,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(36.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
-            // 交互按钮
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp),
-                    shape = RoundedRectangle(14.dp),
-                    border = BorderStroke(1.dp, colorScheme.primary)
+            Text(
+                text = if (isConfigured) {
+                    stringResource(R.string.learn_reading_error_generate_failed)
+                } else {
+                    stringResource(R.string.learn_reading_error_not_configured_title)
+                },
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                color = titleColor,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Text(
+                text = if (isConfigured) {
+                    errorMsg
+                } else {
+                    stringResource(R.string.learn_reading_error_not_configured_desc)
+                },
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 22.sp),
+                color = subColor,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 360.dp)
+            )
+
+            Spacer(modifier = Modifier.height(30.dp))
+
+            if (isTablet) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(stringResource(R.string.learn_reading_btn_back_to_config), fontWeight = FontWeight.Bold)
+                    LiquidButton(
+                        onClick = onBack,
+                        backgroundColor = cardSurface,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, borderColor),
+                        elevation = 2.dp,
+                        modifier = Modifier.height(50.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.learn_reading_btn_back_to_config),
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = titleColor,
+                            modifier = Modifier.padding(horizontal = 24.dp)
+                        )
+                    }
+
+                    LiquidButton(
+                        onClick = primaryAction,
+                        backgroundColor = colorScheme.primary,
+                        shape = CircleShape,
+                        modifier = Modifier.height(50.dp)
+                    ) {
+                        Text(
+                            text = primaryActionText,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 28.dp)
+                        )
+                    }
                 }
-
-                Button(
-                    onClick = onRetry,
-                    modifier = Modifier
-                        .weight(1.5f)
-                        .height(50.dp),
-                    shape = RoundedRectangle(14.dp),
-                    elevation = null
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(stringResource(R.string.learn_reading_btn_regenerate), fontWeight = FontWeight.Bold)
+                    LiquidButton(
+                        onClick = primaryAction,
+                        backgroundColor = colorScheme.primary,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                    ) {
+                        Text(
+                            text = primaryActionText,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                    }
+
+                    LiquidButton(
+                        onClick = onBack,
+                        backgroundColor = cardSurface,
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, borderColor),
+                        elevation = 2.dp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.learn_reading_btn_back_to_config),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = titleColor
+                        )
+                    }
                 }
             }
         }

@@ -185,6 +185,10 @@
     <string name="ai_reading_empty_title">暂无阅读历史</string>
     <string name="ai_reading_empty_desc">在这里记录并恢复您的 AI 日语阅读及答题表现</string>
     <string name="ai_reading_btn_start">开始阅读</string>
+    <string name="ai_reading_history_eyebrow_format">NEMO READING · %1$s</string>
+    <string name="ai_reading_history_vocab_count_format">核心生词 %1$d 个</string>
+    <string name="ai_reading_history_btn_delete_item">删除此篇</string>
+    <string name="ai_reading_history_btn_open_article">打开全文与解析</string>
 
     <!-- AIWorkshopScreen -->
     <string name="workshop_mode_free">自由模式</string>
@@ -447,6 +451,9 @@
     <string name="learn_reading_question_analysis">题目解析</string>
     <string name="learn_reading_error_generate_failed">生成短文失败</string>
     <string name="learn_reading_btn_regenerate">重新生成</string>
+    <string name="learn_reading_error_not_configured_title">尚未配置 AI 模型</string>
+    <string name="learn_reading_error_not_configured_desc">配置任意模型密钥后，即可根据你的 JLPT 等级实时生成专属日语短文与练习题。</string>
+    <string name="learn_reading_btn_go_to_settings">前往配置模型</string>
 
     <!-- AIWorkshopScreen -->
     <string name="learn_workshop_title">AI 例文工坊</string>
@@ -544,6 +551,13 @@
     <string name="learn_ai_history_difficulty_format">难度: %1$s</string>
     <string name="learn_ai_history_cn_to_jp">中翻日</string>
     <string name="learn_ai_history_jp_to_cn">日翻中</string>
+    <string name="learn_ai_history_btn_start">开始练习</string>
+    <string name="learn_ai_history_eyebrow_format">AI WORKSHOP · %1$s · %2$s</string>
+    <string name="learn_ai_history_score_format">%1$d 分</string>
+    <string name="learn_ai_history_label_question">题目原句</string>
+    <string name="learn_ai_history_label_user_answer">你的作答</string>
+    <string name="learn_ai_history_label_feedback">AI 批改评语</string>
+    <string name="learn_ai_history_btn_open_detail">查看完整解析与朗读</string>
 
     <string name="learn_typing_dialog_title">跟打练习</string>
     <string name="learn_typing_btn_clear">清空</string>
