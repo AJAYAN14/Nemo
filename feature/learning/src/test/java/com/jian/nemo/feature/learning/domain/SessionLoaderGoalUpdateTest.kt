@@ -125,7 +125,7 @@ class SessionLoaderGoalUpdateTest {
     }
 
     @Test
-    fun `increasing daily goal appends non-duplicate new items bounded by sessionBatchSize`() = runTest {
+    fun `restoring saved session does not append extra new items when daily goal increases`() = runTest {
         val existing1 = word(1, repetitionCount = 0)
         val existing2 = word(2, repetitionCount = 0)
         val extra3 = word(3, repetitionCount = 0)
@@ -154,8 +154,8 @@ class SessionLoaderGoalUpdateTest {
 
         assertTrue(result is SessionLoadResult.Restored)
         val restored = result as SessionLoadResult.Restored
-        assertTrue(restored.wasAdjusted)
-        assertEquals(listOf(1, 2, 3, 4, 5), restored.items.map { it.id })
+        assertFalse(restored.wasAdjusted)
+        assertEquals(listOf(1, 2), restored.items.map { it.id })
         assertEquals(10, restored.dailyGoal)
     }
 
@@ -639,5 +639,75 @@ class SessionLoaderGoalUpdateTest {
         )
 
         assertTrue(trimToZero is SessionLoadResult.Completed)
+    }
+
+    @Test
+    fun `restoring session with in-learning card does not re-add new items back to dailyGoal`() = runTest {
+        val inLearningNew = word(1, repetitionCount = 0).copy(type = 1)
+        val remainingNew = (2..10).map { word(it, repetitionCount = 0) }
+        val extraNew = (11..15).map { word(it, repetitionCount = 0) }
+        val allSaved = listOf(inLearningNew) + remainingNew
+        val itemMap = (allSaved + extraNew).associateBy { it.id }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 0,
+            savedSession = SavedSession(
+                ids = allSaved.map { it.id },
+                index = 0,
+                level = "GLOBAL",
+                steps = mapOf(1 to 1)
+            ),
+            getItemsByIds = { ids -> ids.mapNotNull { itemMap[it] } },
+            getDueItems = { emptyList() },
+            getNewItems = { remainingNew + extraNew },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20
+        )
+
+        assertTrue(result is SessionLoadResult.Restored)
+        val restored = result as SessionLoadResult.Restored
+        assertFalse(restored.wasAdjusted)
+        assertEquals(10, restored.items.size)
+        assertFalse(restored.items.any { it.id >= 11 })
+    }
+
+    @Test
+    fun `new session distributes new items proportionally across multiple micro-sessions`() = runTest {
+        val dueItems = (1..30).map {
+            word(it, repetitionCount = 3).copy(
+                interval = 10,
+                stability = 15f,
+                lastReviewedDate = 90L,
+                nextReviewDate = 100L
+            )
+        }
+        val newItems = (101..110).map { word(it, repetitionCount = 0) }
+
+        val result = sessionLoader.loadSession(
+            level = "GLOBAL",
+            dailyGoal = 10,
+            completedToday = 0,
+            savedSession = null,
+            getItemsByIds = { emptyList() },
+            getDueItems = { dueItems },
+            getNewItems = { newItems },
+            getItemId = { it.id },
+            filterByLevel = { true },
+            isItemNew = { it.repetitionCount == 0 && it.type == 0 },
+            sessionBatchSize = 20,
+            backlogStrategy = "taste",
+            todayEpochDay = 100L
+        )
+
+        assertTrue(result is SessionLoadResult.NewSession)
+        val newSession = result as SessionLoadResult.NewSession
+        assertEquals(20, newSession.items.size)
+        assertEquals(5, newSession.newCount)
+        val newIdsInSession = newSession.items.filter { it.repetitionCount == 0 }.map { it.id }
+        assertEquals(5, newIdsInSession.size)
     }
 }

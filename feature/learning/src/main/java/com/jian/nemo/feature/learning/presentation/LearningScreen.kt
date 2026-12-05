@@ -732,27 +732,18 @@ fun WordLearningContent(
 
     val autoRevealAnim = remember { androidx.compose.animation.core.Animatable(1f) }
 
-    LaunchedEffect(
-        uiState.currentIndex,
-        uiState.isAnswerShown,
-        uiState.status,
-        uiState.isAutoRevealAnswerEnabled,
-        uiState.autoRevealAnswerMs
-    ) {
-        if (uiState.isAutoRevealAnswerEnabled && !uiState.isAnswerShown && uiState.status == LearningStatus.Learning) {
-            autoRevealAnim.snapTo(1f)
-            autoRevealAnim.animateTo(
-                targetValue = 0f,
-                animationSpec = androidx.compose.animation.core.tween(
-                    durationMillis = uiState.autoRevealAnswerMs.toInt(),
-                    easing = androidx.compose.animation.core.LinearEasing
-                )
-            )
-            onEvent(LearningEvent.ShowAnswer)
-        } else {
-            autoRevealAnim.snapTo(1f)
-        }
-    }
+    AutoRevealEffect(
+        itemId = uiState.currentWord?.id,
+        currentIndex = uiState.currentIndex,
+        sessionProcessedCount = uiState.sessionProcessedCount,
+        isAnswerShown = uiState.isAnswerShown,
+        status = uiState.status,
+        enabled = uiState.isAutoRevealAnswerEnabled,
+        durationMs = uiState.autoRevealAnswerMs,
+        showAnswerAvailableAt = uiState.showAnswerAvailableAt,
+        autoRevealAnim = autoRevealAnim,
+        onReveal = { onEvent(LearningEvent.ShowAnswer) }
+    )
 
     // 跟打练习对话框
     if (showTypingDialog && uiState.currentWord != null) {
@@ -998,27 +989,18 @@ fun GrammarLearningContent(
 ) {
     val autoRevealAnim = remember { androidx.compose.animation.core.Animatable(1f) }
 
-    LaunchedEffect(
-        uiState.currentGrammarIndex,
-        uiState.isAnswerShown,
-        uiState.status,
-        uiState.isGrammarAutoRevealAnswerEnabled,
-        uiState.grammarAutoRevealAnswerMs
-    ) {
-        if (uiState.isGrammarAutoRevealAnswerEnabled && !uiState.isAnswerShown && uiState.status == LearningStatus.Learning) {
-            autoRevealAnim.snapTo(1f)
-            autoRevealAnim.animateTo(
-                targetValue = 0f,
-                animationSpec = androidx.compose.animation.core.tween(
-                    durationMillis = uiState.grammarAutoRevealAnswerMs.toInt(),
-                    easing = androidx.compose.animation.core.LinearEasing
-                )
-            )
-            onEvent(LearningEvent.ShowAnswer)
-        } else {
-            autoRevealAnim.snapTo(1f)
-        }
-    }
+    AutoRevealEffect(
+        itemId = uiState.currentGrammar?.id,
+        currentIndex = uiState.currentGrammarIndex,
+        sessionProcessedCount = uiState.sessionProcessedCount,
+        isAnswerShown = uiState.isAnswerShown,
+        status = uiState.status,
+        enabled = uiState.isGrammarAutoRevealAnswerEnabled,
+        durationMs = uiState.grammarAutoRevealAnswerMs,
+        showAnswerAvailableAt = uiState.showAnswerAvailableAt,
+        autoRevealAnim = autoRevealAnim,
+        onReveal = { onEvent(LearningEvent.ShowAnswer) }
+    )
 
     Box(modifier = Modifier.fillMaxSize()) {
         val currentGrammar = uiState.currentGrammar
@@ -1290,6 +1272,51 @@ private fun TabletLandscapeWhiteboardLayout(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AutoRevealEffect(
+    itemId: Int?,
+    currentIndex: Int,
+    sessionProcessedCount: Int,
+    isAnswerShown: Boolean,
+    status: LearningStatus,
+    enabled: Boolean,
+    durationMs: Long,
+    showAnswerAvailableAt: Long,
+    autoRevealAnim: androidx.compose.animation.core.Animatable<Float, androidx.compose.animation.core.AnimationVector1D>,
+    onReveal: () -> Unit
+) {
+    val latestAvailableAt by androidx.compose.runtime.rememberUpdatedState(showAnswerAvailableAt)
+    val latestOnReveal by androidx.compose.runtime.rememberUpdatedState(onReveal)
+
+    LaunchedEffect(
+        itemId,
+        currentIndex,
+        sessionProcessedCount,
+        isAnswerShown,
+        status,
+        enabled,
+        durationMs
+    ) {
+        if (itemId != null && enabled && !isAnswerShown && status == LearningStatus.Learning) {
+            autoRevealAnim.snapTo(1f)
+            autoRevealAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = durationMs.toInt().coerceAtLeast(1),
+                    easing = androidx.compose.animation.core.LinearEasing
+                )
+            )
+            val remainingLockMs = latestAvailableAt - System.currentTimeMillis()
+            if (remainingLockMs > 0L) {
+                kotlinx.coroutines.delay(remainingLockMs + 50L)
+            }
+            latestOnReveal()
+        } else {
+            autoRevealAnim.snapTo(1f)
         }
     }
 }

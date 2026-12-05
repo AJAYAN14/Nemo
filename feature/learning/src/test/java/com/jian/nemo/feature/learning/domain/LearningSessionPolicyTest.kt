@@ -209,4 +209,47 @@ class LearningSessionPolicyTest {
         assertEquals(5, partition.p2RegularCurrent[0].id) // nextReviewDate 198
         assertEquals(6, partition.p2RegularCurrent[1].id) // nextReviewDate 200
     }
+
+    @Test
+    fun testMixSessionItems_noAdjacentNewItemsWhenDueAtLeastNew() {
+        val scenarios = listOf(15 to 5, 10 to 10, 8 to 7, 13 to 7)
+        for ((dueSize, newSize) in scenarios) {
+            val dueItems = (1..dueSize).map { TestSrsItem(id = it, type = 2) }
+            val newItems = (1001..(1000 + newSize)).map { TestSrsItem(id = it, repetitionCount = 0, type = 0) }
+
+            val mixed = policy.mixSessionItems(dueItems, newItems)
+
+            assertEquals(dueSize + newSize, mixed.size)
+            assertEquals(dueSize, mixed.count { it.id < 1000 })
+            assertEquals(newSize, mixed.count { it.id >= 1000 })
+
+            val hasAdjacentNew = mixed.zipWithNext().any { (a, b) -> a.id >= 1000 && b.id >= 1000 }
+            assertFalse("复习数($dueSize) >= 新词数($newSize)时不应连续出现新词: ${mixed.map { it.id }}", hasAdjacentNew)
+        }
+    }
+
+    @Test
+    fun testMixSessionItems_distributesReviewsEvenlyWhenDueLessThanNew() {
+        val dueItems = (1..3).map { TestSrsItem(id = it, type = 2) }
+        val newItems = (1001..1010).map { TestSrsItem(id = it, repetitionCount = 0, type = 0) }
+
+        val mixed = policy.mixSessionItems(dueItems, newItems)
+
+        assertEquals(13, mixed.size)
+        assertEquals(3, mixed.count { it.id < 1000 })
+        assertEquals(10, mixed.count { it.id >= 1000 })
+
+        // 3 个复习词将 10 个新词切分成 4 段（长度 3, 3, 2, 2），最大连续新词不超过 3，不会堆在队尾
+        var maxConsecutiveNew = 0
+        var curConsecutiveNew = 0
+        for (item in mixed) {
+            if (item.id >= 1000) {
+                curConsecutiveNew++
+                if (curConsecutiveNew > maxConsecutiveNew) maxConsecutiveNew = curConsecutiveNew
+            } else {
+                curConsecutiveNew = 0
+            }
+        }
+        assertTrue("最大连续新词应被均分在 3 个以内，实际为 $maxConsecutiveNew", maxConsecutiveNew <= 3)
+    }
 }

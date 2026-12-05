@@ -181,6 +181,25 @@ fun HomeScreen(
     }
 
     var lastClickTime by remember { mutableLongStateOf(0L) }
+    var showOfflineBypassDialog by remember { mutableStateOf(false) }
+
+    val navigateToLearningSafely: () -> Unit = {
+        val now = System.currentTimeMillis()
+        if (now - lastClickTime > 2000L) {
+            lastClickTime = now
+            onNavigateToLearning(uiState.learningMode)
+        }
+    }
+
+    val handleStartButtonClick: () -> Unit = {
+        when (uiState.readinessState) {
+            HomeReadinessState.SyncFailed,
+            HomeReadinessState.ForegroundSyncFailed -> viewModel.retryDataPreparation()
+            HomeReadinessState.Ready -> navigateToLearningSafely()
+            HomeReadinessState.PreparingDictionary,
+            HomeReadinessState.SyncingUserData -> Unit
+        }
+    }
 
 
 
@@ -239,17 +258,8 @@ fun HomeScreen(
                         statusBarHeight = statusBarHeight,
                         navigationBarHeight = navigationBarHeight,
                         onModeChanged = { viewModel.setLearningMode(it) },
-                        onStartLearning = {
-                            if (uiState.readinessState == HomeReadinessState.SyncFailed) {
-                                viewModel.retryDataPreparation()
-                            } else if (uiState.readinessState == HomeReadinessState.Ready) {
-                                val now = System.currentTimeMillis()
-                                if (now - lastClickTime > 2000L) {
-                                    lastClickTime = now
-                                    onNavigateToLearning(uiState.learningMode)
-                                }
-                            }
-                        },
+                        onStartLearning = handleStartButtonClick,
+                        onRequestOfflineBypass = { showOfflineBypassDialog = true },
                         onNavigateToHeatmap = onNavigateToHeatmap,
                         onNavigateToKanaChart = onNavigateToKanaChart,
                         onNavigateToVerbHandbook = onNavigateToVerbHandbook,
@@ -293,17 +303,8 @@ fun HomeScreen(
                         statusBarHeight = statusBarHeight,
                         navigationBarHeight = navigationBarHeight,
                         onModeChanged = { viewModel.setLearningMode(it) },
-                        onStartLearning = {
-                            if (uiState.readinessState == HomeReadinessState.SyncFailed) {
-                                viewModel.retryDataPreparation()
-                            } else if (uiState.readinessState == HomeReadinessState.Ready) {
-                                val now = System.currentTimeMillis()
-                                if (now - lastClickTime > 2000L) {
-                                    lastClickTime = now
-                                    onNavigateToLearning(uiState.learningMode)
-                                }
-                            }
-                        },
+                        onStartLearning = handleStartButtonClick,
+                        onRequestOfflineBypass = { showOfflineBypassDialog = true },
                         onNavigateToHeatmap = onNavigateToHeatmap,
                         onNavigateToKanaChart = onNavigateToKanaChart,
                         onNavigateToVerbHandbook = onNavigateToVerbHandbook,
@@ -348,17 +349,8 @@ fun HomeScreen(
                         statusBarHeight = statusBarHeight,
                         navigationBarHeight = navigationBarHeight,
                         onModeChanged = { viewModel.setLearningMode(it) },
-                        onStartLearning = {
-                            if (uiState.readinessState == HomeReadinessState.SyncFailed) {
-                                viewModel.retryDataPreparation()
-                            } else if (uiState.readinessState == HomeReadinessState.Ready) {
-                                val now = System.currentTimeMillis()
-                                if (now - lastClickTime > 2000L) {
-                                    lastClickTime = now
-                                    onNavigateToLearning(uiState.learningMode)
-                                }
-                            }
-                        },
+                        onStartLearning = handleStartButtonClick,
+                        onRequestOfflineBypass = { showOfflineBypassDialog = true },
                         onNavigateToHeatmap = onNavigateToHeatmap,
                         onNavigateToKanaChart = onNavigateToKanaChart,
                         onNavigateToVerbHandbook = onNavigateToVerbHandbook,
@@ -373,6 +365,19 @@ fun HomeScreen(
                 onDismiss = { viewModel.dismissNotification(it) },
                 canDismissByBackdrop = false
             )
+
+            if (showOfflineBypassDialog) {
+                OfflineBypassConfirmDialog(
+                    onConfirm = {
+                        showOfflineBypassDialog = false
+                        navigateToLearningSafely()
+                    },
+                    onDismiss = {
+                        showOfflineBypassDialog = false
+                        viewModel.retryDataPreparation()
+                    }
+                )
+            }
         }
     }
 }
@@ -418,6 +423,7 @@ private fun PhoneHomeLayout(
     navigationBarHeight: androidx.compose.ui.unit.Dp,
     onModeChanged: (LearningMode) -> Unit,
     onStartLearning: () -> Unit,
+    onRequestOfflineBypass: () -> Unit,
     onNavigateToHeatmap: () -> Unit,
     onNavigateToKanaChart: () -> Unit,
     onNavigateToVerbHandbook: () -> Unit,
@@ -526,7 +532,8 @@ private fun PhoneHomeLayout(
                 hasActiveSession = hasActiveSession,
                 readinessState = readinessState,
                 isDark = isDark,
-                onClick = onStartLearning
+                onClick = onStartLearning,
+                onRequestOfflineBypass = onRequestOfflineBypass
             )
         }
 
@@ -652,6 +659,7 @@ private fun TabletPortraitHomeLayout(
     navigationBarHeight: androidx.compose.ui.unit.Dp,
     onModeChanged: (LearningMode) -> Unit,
     onStartLearning: () -> Unit,
+    onRequestOfflineBypass: () -> Unit,
     onNavigateToHeatmap: () -> Unit,
     onNavigateToKanaChart: () -> Unit,
     onNavigateToVerbHandbook: () -> Unit,
@@ -754,7 +762,8 @@ private fun TabletPortraitHomeLayout(
                 hasActiveSession = hasActiveSession,
                 readinessState = readinessState,
                 isDark = isDark,
-                onClick = onStartLearning
+                onClick = onStartLearning,
+                onRequestOfflineBypass = onRequestOfflineBypass
             )
         }
 
@@ -861,6 +870,7 @@ private fun TabletLandscapeHomeLayout(
     navigationBarHeight: androidx.compose.ui.unit.Dp,
     onModeChanged: (LearningMode) -> Unit,
     onStartLearning: () -> Unit,
+    onRequestOfflineBypass: () -> Unit,
     onNavigateToHeatmap: () -> Unit,
     onNavigateToKanaChart: () -> Unit,
     onNavigateToVerbHandbook: () -> Unit,
@@ -996,7 +1006,8 @@ private fun TabletLandscapeHomeLayout(
                     hasActiveSession = hasActiveSession,
                     readinessState = readinessState,
                     isDark = isDark,
-                    onClick = onStartLearning
+                    onClick = onStartLearning,
+                    onRequestOfflineBypass = onRequestOfflineBypass
                 )
             }
 
@@ -1724,9 +1735,12 @@ private fun BentoStartButton(
     hasActiveSession: Boolean = false,
     readinessState: HomeReadinessState,
     isDark: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onRequestOfflineBypass: () -> Unit = {}
 ) {
     val isReady = readinessState == HomeReadinessState.Ready
+    val isFailed = readinessState == HomeReadinessState.SyncFailed ||
+        readinessState == HomeReadinessState.ForegroundSyncFailed
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateFlow.collectAsState()
     val isTransitionSettled = rememberIsTransitionSettled()
@@ -1770,108 +1784,171 @@ private fun BentoStartButton(
         HomeReadinessState.PreparingDictionary -> stringResource(R.string.home_btn_preparing_dictionary)
         HomeReadinessState.SyncingUserData -> stringResource(R.string.home_btn_syncing_data)
         HomeReadinessState.SyncFailed -> stringResource(R.string.home_btn_sync_retry)
+        HomeReadinessState.ForegroundSyncFailed -> stringResource(R.string.home_btn_foreground_sync_retry)
         HomeReadinessState.Ready -> if (isLearned) stringResource(R.string.btn_continue_home) else stringResource(R.string.btn_start_home)
     }
     val effectiveBtnColor = if (isReady) btnColor else btnColor.copy(alpha = 0.72f)
-    val iconVector = when (readinessState) {
-        HomeReadinessState.SyncFailed -> Icons.Rounded.Refresh
+    val iconVector = when {
+        isFailed -> Icons.Rounded.Refresh
         else -> if (isLearned) Icons.Rounded.KeyboardDoubleArrowRight else Icons.Rounded.PlayArrow
     }
     val iconPainter = rememberVectorPainter(iconVector)
     val whiteColorFilter = remember { ColorFilter.tint(Color.White) }
     val shimmerAlpha = if (isDark) 0.15f else 0.25f
 
-    LiquidButton(
-        onClick = onClick,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(64.dp)
-            .softCardShadow(borderRadius = 24.dp, isDark = isDark),
-        backgroundColor = effectiveBtnColor,
-        shape = BentoStartShape,
-        elevation = 0.dp,
-        clipToShape = false
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxSize()
+        LiquidButton(
+            onClick = onClick,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(64.dp)
+                .softCardShadow(borderRadius = 24.dp, isDark = isDark),
+            backgroundColor = effectiveBtnColor,
+            shape = BentoStartShape,
+            elevation = 0.dp,
+            clipToShape = false
         ) {
-            Text(
-                text = buttonText,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
-                color = Color.White
-            )
-            if (readinessState == HomeReadinessState.PreparingDictionary || readinessState == HomeReadinessState.SyncingUserData) {
-                CircularProgressIndicator(
-                    modifier = Modifier
-                        .padding(start = 8.dp)
-                        .size(18.dp),
-                    color = Color.White,
-                    strokeWidth = 2.dp
+            Row(
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Text(
+                    text = buttonText,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = 1.sp),
+                    color = Color.White
                 )
-            } else {
+                if (readinessState == HomeReadinessState.PreparingDictionary || readinessState == HomeReadinessState.SyncingUserData) {
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .size(18.dp),
+                        color = Color.White,
+                        strokeWidth = 2.dp
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(24.dp)
+                            .graphicsLayer {
+                                alpha = if (shouldRunState.value) pulseAlpha.value else 1f
+                            }
+                            .drawBehind {
+                                with(iconPainter) {
+                                    draw(
+                                        size = size,
+                                        colorFilter = whiteColorFilter
+                                    )
+                                }
+                            }
+                    )
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        clip = true
+                        shape = BentoStartShape
+                    }
+            ) {
                 Box(
                     modifier = Modifier
-                        .padding(start = 4.dp)
-                        .size(24.dp)
+                        .matchParentSize()
                         .graphicsLayer {
-                            alpha = if (shouldRunState.value) pulseAlpha.value else 1f
+                            val active = shouldRunState.value
+                            alpha = if (active) 1f else 0f
+                            translationX = if (active) shimmerProgress.value * size.width else 0f
                         }
-                        .drawBehind {
-                            with(iconPainter) {
-                                draw(
-                                    size = size,
-                                    colorFilter = whiteColorFilter
+                        .drawWithCache {
+                            val dx = size.width * 0.4f
+                            val dy = size.height * 1.2f
+                            val safeDx = dx.coerceAtLeast(1f)
+                            val leftPad = (size.height * dy / safeDx) + 2f
+                            val rightPad = (dy * dy / safeDx) + 2f
+                            val rectWidth = maxOf(size.width, leftPad + dx + rightPad)
+                            val shimmerBrush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0f),
+                                    Color.White.copy(alpha = shimmerAlpha),
+                                    Color.White.copy(alpha = 0f)
+                                ),
+                                start = Offset(leftPad, 0f),
+                                end = Offset(leftPad + dx, dy)
+                            )
+                            onDrawBehind {
+                                drawRect(
+                                    brush = shimmerBrush,
+                                    topLeft = Offset.Zero,
+                                    size = Size(rectWidth, size.height)
                                 )
                             }
                         }
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer {
-                    clip = true
-                    shape = BentoStartShape
-                }
-        ) {
-            Box(
+
+        AnimatedVisibility(visible = readinessState == HomeReadinessState.ForegroundSyncFailed) {
+            Text(
+                text = stringResource(R.string.home_btn_offline_bypass),
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
-                    .matchParentSize()
-                    .graphicsLayer {
-                        val active = shouldRunState.value
-                        alpha = if (active) 1f else 0f
-                        translationX = if (active) shimmerProgress.value * size.width else 0f
-                    }
-                    .drawWithCache {
-                        val dx = size.width * 0.4f
-                        val dy = size.height * 1.2f
-                        val safeDx = dx.coerceAtLeast(1f)
-                        val leftPad = (size.height * dy / safeDx) + 2f
-                        val rightPad = (dy * dy / safeDx) + 2f
-                        val rectWidth = maxOf(size.width, leftPad + dx + rightPad)
-                        val shimmerBrush = Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0f),
-                                Color.White.copy(alpha = shimmerAlpha),
-                                Color.White.copy(alpha = 0f)
-                            ),
-                            start = Offset(leftPad, 0f),
-                            end = Offset(leftPad + dx, dy)
-                        )
-                        onDrawBehind {
-                            drawRect(
-                                brush = shimmerBrush,
-                                topLeft = Offset.Zero,
-                                size = Size(rectWidth, size.height)
-                            )
-                        }
-                    }
+                    .padding(top = 8.dp)
+                    .clip(Capsule())
+                    .clickable(onClick = onRequestOfflineBypass)
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
             )
         }
     }
+}
+
+@Composable
+private fun OfflineBypassConfirmDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedRectangle(24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Text(
+                text = stringResource(R.string.home_offline_bypass_dialog_title),
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(R.string.home_offline_bypass_dialog_desc),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(
+                    text = stringResource(R.string.home_offline_bypass_dialog_confirm),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.home_offline_bypass_dialog_cancel),
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+    )
 }
 
 @Composable

@@ -1,8 +1,16 @@
 package com.jian.nemo.core.domain.sync
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 enum class InitialSyncStatus {
+    Idle,
+    Syncing,
+    Ready,
+    Failed
+}
+
+enum class ForegroundSyncStatus {
     Idle,
     Syncing,
     Ready,
@@ -38,8 +46,11 @@ sealed interface PreLogoutSyncResult {
 
 interface RealtimeSyncController {
     val initialSyncStatusFlow: StateFlow<InitialSyncStatus>
+    val foregroundSyncStatusFlow: StateFlow<ForegroundSyncStatus>
+        get() = MutableStateFlow(ForegroundSyncStatus.Idle)
     suspend fun isInitialSyncCompletedForCurrentUser(): Boolean
     fun retryInitialSync()
+    fun retryForegroundSync() {}
     suspend fun onAuthenticatedSession(userId: String, forceFullReconcile: Boolean = false)
     suspend fun onForeground()
     fun onBackground()

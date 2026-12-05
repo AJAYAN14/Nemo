@@ -10,6 +10,7 @@ import com.jian.nemo.core.domain.repository.ConfigRepository
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.DictionarySyncStatus
 import com.jian.nemo.core.domain.repository.SettingIconStyle
+import com.jian.nemo.core.domain.sync.ForegroundSyncStatus
 import com.jian.nemo.core.domain.sync.InitialSyncStatus
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
 import com.jian.nemo.core.domain.usecase.auth.GetUserFlowUseCase
@@ -54,14 +55,15 @@ class HomeViewModel @Inject constructor(
             }
         }
 
-        // 监听词库与首次云端对账状态，未就绪前保护主入口按钮
+        // 监听词库、首次云端对账及前台增量同步状态，未就绪前保护主入口按钮
         viewModelScope.launch {
             combine(
                 dictionarySyncManager.isDictionaryReadyFlow,
                 dictionarySyncManager.syncStatusFlow,
                 realtimeSyncController.initialSyncStatusFlow,
+                realtimeSyncController.foregroundSyncStatusFlow,
                 getUserFlowUseCase()
-            ) { isDictReady, dictStatus, initialStatus, user ->
+            ) { isDictReady, dictStatus, initialStatus, foregroundStatus, user ->
                 val isInitialCompleted = if (user == null) {
                     true
                 } else {
@@ -73,6 +75,8 @@ class HomeViewModel @Inject constructor(
                     !isDictReady -> HomeReadinessState.PreparingDictionary
                     user != null && initialStatus == InitialSyncStatus.Failed -> HomeReadinessState.SyncFailed
                     user != null && !isInitialCompleted -> HomeReadinessState.SyncingUserData
+                    user != null && foregroundStatus == ForegroundSyncStatus.Syncing -> HomeReadinessState.SyncingUserData
+                    user != null && foregroundStatus == ForegroundSyncStatus.Failed -> HomeReadinessState.ForegroundSyncFailed
                     else -> HomeReadinessState.Ready
                 }
             }.collect { readiness ->
@@ -194,7 +198,11 @@ class HomeViewModel @Inject constructor(
     }
 
     fun retryDataPreparation() {
-        realtimeSyncController.retryInitialSync()
+        if (_uiState.value.readinessState == HomeReadinessState.ForegroundSyncFailed) {
+            realtimeSyncController.retryForegroundSync()
+        } else {
+            realtimeSyncController.retryInitialSync()
+        }
     }
 }
 
@@ -202,6 +210,7 @@ enum class HomeReadinessState {
     PreparingDictionary,
     SyncingUserData,
     SyncFailed,
+    ForegroundSyncFailed,
     Ready
 }
 

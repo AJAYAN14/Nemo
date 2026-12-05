@@ -68,6 +68,9 @@ interface WordDao {
     @Query("SELECT * FROM words WHERE raw_id = :rawId LIMIT 1")
     suspend fun getWordByRawId(rawId: String): WordEntity?
 
+    @Query("SELECT * FROM words WHERE raw_id IN (:rawIds)")
+    suspend fun getWordsByRawIds(rawIds: List<String>): List<WordEntity>
+
     @Query("SELECT * FROM words WHERE id = :id LIMIT 1")
     suspend fun getWordByIdSync(id: Int): WordEntity?
 

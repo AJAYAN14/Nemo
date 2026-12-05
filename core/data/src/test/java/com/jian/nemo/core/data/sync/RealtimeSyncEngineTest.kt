@@ -20,11 +20,13 @@ import com.jian.nemo.core.data.local.entity.SyncOutboxEntity
 import com.jian.nemo.core.data.local.entity.WordEntity
 import com.jian.nemo.core.data.local.entity.WordStudyStateEntity
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
+import com.jian.nemo.core.domain.sync.ForegroundSyncStatus
 import com.jian.nemo.core.domain.sync.FullReconcilePhase
 import com.jian.nemo.core.domain.sync.FullReconcileProgress
 import com.jian.nemo.core.domain.sync.InitialSyncStatus
 import com.jian.nemo.core.domain.sync.PreLogoutSyncResult
 import com.jian.nemo.core.domain.sync.SyncEventBus
+import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.auth.auth
@@ -388,7 +390,7 @@ class RealtimeSyncEngineTest {
             )
         }
 
-        coEvery { wordDao.getAllWordsSync() } returns words
+        coEvery { wordDao.getWordsByRawIds(listOf("W_1", "W_2", "W_3")) } returns words
         coEvery { wordStudyStateDao.getStatesByIds(listOf(1, 2, 3)) } returns listOf(
             WordStudyStateEntity(wordId = 1, repetitionCount = 1, lastModifiedTime = 1000L)
         )
@@ -397,7 +399,8 @@ class RealtimeSyncEngineTest {
 
         assertEquals(0, result.unmatchedCount)
         assertEquals(3, result.events.size)
-        coVerify(exactly = 1) { wordDao.getAllWordsSync() }
+        coVerify(exactly = 1) { wordDao.getWordsByRawIds(listOf("W_1", "W_2", "W_3")) }
+        coVerify(exactly = 0) { wordDao.getAllWordsSync() }
         coVerify(exactly = 0) { wordDao.getWordByRawId(any()) }
         coVerify(exactly = 1) { database.withTransaction(any<suspend () -> Any?>()) }
         coVerify(exactly = 1) { wordStudyStateDao.insertAll(match { it.size == 3 }) }
@@ -712,12 +715,12 @@ class RealtimeSyncEngineTest {
 
     @Test
     fun `realtime word and grammar actions do not advance pull cursors`() = runTest {
-        coEvery { wordDao.getAllWordsSync() } returns listOf(
-            WordEntity(id = 1, rawId = "W_LATE", japanese = "遅", hiragana = "おそ", chinese = "迟", level = "N5")
-        )
-        coEvery { grammarDao.getAllGrammarsSync() } returns listOf(
-            GrammarEntity(id = 10, rawId = "G_LATE", grammar = "遅れる", grammarLevel = "N5")
-        )
+        val wordEntity = WordEntity(id = 1, rawId = "W_LATE", japanese = "遅", hiragana = "おそ", chinese = "迟", level = "N5")
+        val grammarEntity = GrammarEntity(id = 10, rawId = "G_LATE", grammar = "遅れる", grammarLevel = "N5")
+        coEvery { wordDao.getAllWordsSync() } returns listOf(wordEntity)
+        coEvery { wordDao.getWordsByRawIds(any()) } returns listOf(wordEntity)
+        coEvery { grammarDao.getAllGrammarsSync() } returns listOf(grammarEntity)
+        coEvery { grammarDao.getGrammarsByRawIds(any()) } returns listOf(grammarEntity)
         coEvery { wordStudyStateDao.getStatesByIds(any()) } returns emptyList()
         coEvery { grammarStudyStateDao.getStatesByIds(any()) } returns emptyList()
 
@@ -864,6 +867,105 @@ class RealtimeSyncEngineTest {
 
         assertEquals(PreLogoutSyncResult.Ready, result)
         assertEquals(0, syncOutboxDao.getCount())
+    }
+
+    @Test
+    fun `foreground concurrent delta pull updates foregroundSyncStatusFlow to Ready and applies word state`() = runTest {
+        val wordEntity = WordEntity(id = 1, rawId = "W_MORNING", japanese = "朝", hiragana = "あさ", chinese = "早上", level = "N5")
+        coEvery { wordDao.getWordsByRawIds(any()) } returns listOf(wordEntity)
+        coEvery { wordStudyStateDao.getStatesByIds(any()) } returns emptyList()
+
+        val requestedPaths = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+        val wordPullGate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val wordPullStarted = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+        fakeHttpEngine.handler = { req ->
+            requestedPaths += req.url.encodedPath
+            when {
+                req.url.encodedPath.endsWith("/user_word_study_states") && req.method == HttpMethod.Get -> {
+                    wordPullStarted.complete(Unit)
+                    wordPullGate.await()
+                    """[{"user_id":"user-1","word_raw_id":"W_MORNING","repetition_count":2,"last_modified_time":8000,"updated_at":"2026-12-05T07:00:00Z"}]"""
+                }
+                else -> "[]"
+            }
+        }
+
+        engine.onForeground()
+
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000L) { wordPullStarted.await() }
+            assertEquals(ForegroundSyncStatus.Syncing, engine.foregroundSyncStatusFlow.value)
+            wordPullGate.complete(Unit)
+            withTimeout(5_000L) {
+                engine.foregroundSyncStatusFlow.first { it == ForegroundSyncStatus.Ready }
+            }
+        }
+
+        assertTrue(requestedPaths.any { it.endsWith("/user_sync_meta") })
+        assertTrue(requestedPaths.any { it.endsWith("/user_learning_preferences") })
+        assertTrue(requestedPaths.any { it.endsWith("/user_study_record_shards") })
+        assertTrue(requestedPaths.any { it.endsWith("/user_word_study_states") })
+        assertTrue(requestedPaths.any { it.endsWith("/user_grammar_study_states") })
+        assertTrue(requestedPaths.any { it.endsWith("/user_learning_sessions") })
+        coVerify(atLeast = 1) { wordStudyStateDao.insertAll(match { list -> list.any { it.wordId == 1 && it.repetitionCount == 2 } }) }
+    }
+
+    @Test
+    fun `foreground delta pull transitions to Failed on error and recovers via retryForegroundSync`() = runTest {
+        var shouldFail = true
+        fakeHttpEngine.handler = { req ->
+            if (shouldFail && req.url.encodedPath.endsWith("/user_word_study_states")) {
+                throw IllegalStateException("network timeout")
+            }
+            "[]"
+        }
+
+        engine.onForeground()
+
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000L) {
+                engine.foregroundSyncStatusFlow.first { it == ForegroundSyncStatus.Failed }
+            }
+        }
+
+        shouldFail = false
+        engine.retryForegroundSync()
+
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000L) {
+                engine.foregroundSyncStatusFlow.first { it == ForegroundSyncStatus.Ready }
+            }
+        }
+    }
+
+    @Test
+    fun `short background return with subscribed channel does not block foreground button`() = runTest {
+        val mockChannel = mockk<RealtimeChannel>(relaxed = true)
+        every { mockChannel.status } returns kotlinx.coroutines.flow.MutableStateFlow(RealtimeChannel.Status.SUBSCRIBED)
+
+        fakeHttpEngine.handler = { "[]" }
+
+        engine.onForeground()
+        withContext(Dispatchers.Default) {
+            withTimeout(5_000L) {
+                engine.foregroundSyncStatusFlow.first { it == ForegroundSyncStatus.Ready }
+            }
+        }
+        engine.activeChannel = mockChannel
+
+        val syncStatusHistory = mutableListOf<ForegroundSyncStatus>()
+        val collectJob = launch {
+            engine.foregroundSyncStatusFlow.collect { syncStatusHistory += it }
+        }
+
+        engine.onForeground()
+        withContext(Dispatchers.Default) {
+            kotlinx.coroutines.delay(100L)
+        }
+        collectJob.cancel()
+
+        assertFalse(syncStatusHistory.contains(ForegroundSyncStatus.Syncing))
     }
 
     private class InMemorySyncOutboxDao : SyncOutboxDao {

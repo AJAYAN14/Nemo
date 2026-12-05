@@ -583,6 +583,12 @@
     <string name="home_btn_preparing_dictionary">正在准备词库…</string>
     <string name="home_btn_syncing_data">正在同步数据…</string>
     <string name="home_btn_sync_retry">加载失败，点击重试</string>
+    <string name="home_btn_foreground_sync_retry">同步失败，点击重试</string>
+    <string name="home_btn_offline_bypass">暂不同步，离线进入</string>
+    <string name="home_offline_bypass_dialog_title">确认离线开始学习？</string>
+    <string name="home_offline_bypass_dialog_desc">云端最新进度尚未同步完成。离线学习不会丢失数据，但如果另一台设备今天学过，可能导致重复背到已学单词，或覆盖另一台设备未完成的学习会话。</string>
+    <string name="home_offline_bypass_dialog_confirm">仍要离线学习</string>
+    <string name="home_offline_bypass_dialog_cancel">返回重试</string>
     <string name="learning_preparing_dictionary_title">正在准备词库与学习数据</string>
     <string name="learning_preparing_dictionary_desc">首次加载或重装恢复需要同步基础词库，完成后将自动开始</string>
     <string name="learning_preparing_failed_title">词库或学习数据准备失败</string>

@@ -1,6 +1,8 @@
 package com.jian.nemo.core.data.sync
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.room.withTransaction
 import androidx.work.BackoffPolicy
@@ -29,6 +31,7 @@ import com.jian.nemo.core.data.mapper.WordMapper
 import com.jian.nemo.core.domain.model.LearningMode
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.DictionarySyncStatus
+import com.jian.nemo.core.domain.sync.ForegroundSyncStatus
 import com.jian.nemo.core.domain.sync.FullReconcileOutcome
 import com.jian.nemo.core.domain.sync.FullReconcilePhase
 import com.jian.nemo.core.domain.sync.FullReconcileProgress
@@ -55,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -130,7 +134,7 @@ class RealtimeSyncEngine @Inject constructor(
     private var sawNotAuthenticated: Boolean = false
 
     @Volatile
-    private var activeChannel: RealtimeChannel? = null
+    internal var activeChannel: RealtimeChannel? = null
 
     private var channelCollectorJobs: MutableList<Job> = mutableListOf()
     private var debouncePushJob: Job? = null
@@ -148,8 +152,20 @@ class RealtimeSyncEngine @Inject constructor(
     @Volatile
     private var phaseBCompletedUserId: String? = null
 
+    @Volatile
+    private var hasCompletedSessionInitialPull: Boolean = false
+
+    @Volatile
+    private var lastClockCalibrationAtMs: Long = 0L
+
+    @Volatile
+    private var lastDeltaPullCompletedAtMs: Long = 0L
+
     private val _initialSyncStatus = MutableStateFlow(InitialSyncStatus.Idle)
     override val initialSyncStatusFlow: StateFlow<InitialSyncStatus> = _initialSyncStatus.asStateFlow()
+
+    private val _foregroundSyncStatus = MutableStateFlow(ForegroundSyncStatus.Idle)
+    override val foregroundSyncStatusFlow: StateFlow<ForegroundSyncStatus> = _foregroundSyncStatus.asStateFlow()
 
     override suspend fun isInitialSyncCompletedForCurrentUser(): Boolean {
         val userId = resolveBoundUserId()?.takeIf { it.isNotBlank() } ?: return true
@@ -170,6 +186,16 @@ class RealtimeSyncEngine @Inject constructor(
                 }
             }
         }
+    }
+
+    override fun retryForegroundSync() {
+        val userId = supabase.auth.currentUserOrNull()?.id ?: return
+        activeUserId = userId
+        launchSyncPipeline(
+            userId = userId,
+            forceFullReconcile = forceFullReconcileUserId == userId,
+            forceForegroundBlocking = true
+        )
     }
 
     override suspend fun onAuthenticatedSession(userId: String, forceFullReconcile: Boolean) {
@@ -226,8 +252,10 @@ class RealtimeSyncEngine @Inject constructor(
                             activeUserId = null
                             phaseACompletedUserId = null
                             phaseBCompletedUserId = null
+                            hasCompletedSessionInitialPull = false
                         }
                         _initialSyncStatus.value = InitialSyncStatus.Idle
+                        _foregroundSyncStatus.value = ForegroundSyncStatus.Idle
                         closeChannelInternal()
                     }
 
@@ -416,7 +444,9 @@ class RealtimeSyncEngine @Inject constructor(
         sawNotAuthenticated = false
         phaseACompletedUserId = null
         phaseBCompletedUserId = null
+        hasCompletedSessionInitialPull = false
         _initialSyncStatus.value = InitialSyncStatus.Idle
+        _foregroundSyncStatus.value = ForegroundSyncStatus.Idle
         closeChannelInternal()
         runCatching {
             WorkManager.getInstance(context).cancelUniqueWork(RETRY_WORK_NAME)
@@ -703,7 +733,11 @@ class RealtimeSyncEngine @Inject constructor(
         }
     }
 
-    internal fun launchSyncPipeline(userId: String, forceFullReconcile: Boolean = false) {
+    internal fun launchSyncPipeline(
+        userId: String,
+        forceFullReconcile: Boolean = false,
+        forceForegroundBlocking: Boolean = false
+    ) {
         val jobToStart: Job
         synchronized(pipelineLock) {
             val activeJob = syncJob
@@ -720,79 +754,116 @@ class RealtimeSyncEngine @Inject constructor(
                 forceFullReconcileUserId = userId
                 phaseACompletedUserId = null
                 phaseBCompletedUserId = null
+                hasCompletedSessionInitialPull = false
                 _initialSyncStatus.value = InitialSyncStatus.Syncing
+                _foregroundSyncStatus.value = ForegroundSyncStatus.Idle
             } else if (forceFullReconcileUserId == userId) {
                 _initialSyncStatus.value = InitialSyncStatus.Syncing
+                _foregroundSyncStatus.value = ForegroundSyncStatus.Idle
             } else if (syncingUserId != null && syncingUserId != userId) {
                 phaseACompletedUserId = null
                 phaseBCompletedUserId = null
+                hasCompletedSessionInitialPull = false
             }
             syncingUserId = userId
             isCurrentSyncForceReconcile = forceFullReconcile
             lateinit var launched: Job
             launched = externalScope.launch(Dispatchers.IO) {
+                var shouldTrackForegroundStatus = false
                 try {
                     if (clearPersistedMigration) {
                         metadataStore.clearInitialMigratedUserId()
                     }
                     val shouldForceFull = forceFullReconcile || forceFullReconcileUserId == userId
                     val alreadyMigrated = !shouldForceFull && metadataStore.getInitialMigratedUserId() == userId
+                    val needsBlockingForegroundSync = alreadyMigrated && (
+                        forceForegroundBlocking ||
+                            !hasCompletedSessionInitialPull ||
+                            !isRealtimeChannelSubscribed()
+                        )
+                    val networkAvailable = isNetworkAvailable()
+
                     if (alreadyMigrated) {
                         phaseACompletedUserId = userId
                         phaseBCompletedUserId = userId
                         _initialSyncStatus.value = InitialSyncStatus.Ready
+                        if (needsBlockingForegroundSync) {
+                            if (networkAvailable) {
+                                shouldTrackForegroundStatus = true
+                                _foregroundSyncStatus.value = ForegroundSyncStatus.Syncing
+                            } else {
+                                _foregroundSyncStatus.value = ForegroundSyncStatus.Idle
+                                return@launch
+                            }
+                        }
                     } else {
                         _initialSyncStatus.value = InitialSyncStatus.Syncing
+                        _foregroundSyncStatus.value = ForegroundSyncStatus.Idle
                     }
 
-                    calibrateServerClockOffset()
+                    triggerAsyncClockCalibrationIfNeeded()
                     if (activeUserId != userId) return@launch
 
-                    // 阶段 A：不依赖词库的同步数据（重置纪元、学习偏好、每日分片），登录后立刻恢复
-                    syncMutex.withLock {
-                        if (!alreadyMigrated) {
-                            reconcileNonDictionaryData(userId)
-                        } else {
-                            pullDeltaNonDictionaryData(userId)
+                    val canFastConcurrentPull = alreadyMigrated && dictionarySyncManager.isDictionaryReady()
+                    if (canFastConcurrentPull) {
+                        pullDeltaAllConcurrently(userId)
+                    } else {
+                        // 阶段 A：不依赖词库的同步数据（重置纪元、学习偏好、每日分片），登录后立刻恢复
+                        syncMutex.withLock {
+                            if (!alreadyMigrated) {
+                                reconcileNonDictionaryData(userId)
+                            } else {
+                                pullDeltaNonDictionaryData(userId)
+                            }
+                            phaseACompletedUserId = userId
                         }
-                        phaseACompletedUserId = userId
-                    }
 
-                    // 若词库尚未就绪，主动触发一次词库同步并在失败时标记失败状态
-                    if (!dictionarySyncManager.isDictionaryReady()) {
-                        dictionarySyncManager.performDictionarySync(forceIncremental = true)
+                        // 若词库尚未就绪，主动触发一次词库同步并在失败时标记失败状态
                         if (!dictionarySyncManager.isDictionaryReady()) {
-                            if (dictionarySyncManager.syncStatusFlow.value == DictionarySyncStatus.Failed) {
-                                if (!alreadyMigrated) {
-                                    _initialSyncStatus.value = InitialSyncStatus.Failed
+                            dictionarySyncManager.performDictionarySync(forceIncremental = true)
+                            if (!dictionarySyncManager.isDictionaryReady()) {
+                                if (dictionarySyncManager.syncStatusFlow.value == DictionarySyncStatus.Failed) {
+                                    if (!alreadyMigrated) {
+                                        _initialSyncStatus.value = InitialSyncStatus.Failed
+                                    } else if (shouldTrackForegroundStatus) {
+                                        _foregroundSyncStatus.value = ForegroundSyncStatus.Failed
+                                    }
+                                    scheduleRetryWorkerNow()
+                                    return@launch
                                 }
-                                scheduleRetryWorkerNow()
-                                return@launch
-                            }
-                            if (!waitUntilDictionaryReady()) {
-                                if (!alreadyMigrated) {
-                                    _initialSyncStatus.value = InitialSyncStatus.Failed
+                                if (!waitUntilDictionaryReady()) {
+                                    if (!alreadyMigrated) {
+                                        _initialSyncStatus.value = InitialSyncStatus.Failed
+                                    } else if (shouldTrackForegroundStatus) {
+                                        _foregroundSyncStatus.value = ForegroundSyncStatus.Failed
+                                    }
+                                    scheduleRetryWorkerNow()
+                                    return@launch
                                 }
-                                scheduleRetryWorkerNow()
-                                return@launch
                             }
+                        }
+                        if (activeUserId != userId) return@launch
+
+                        // 阶段 B：依赖词库 raw_id 映射的同步数据（单词进度、语法进度、学习会话）
+                        syncMutex.withLock {
+                            if (shouldForceFull || metadataStore.getInitialMigratedUserId() != userId) {
+                                val hasUnmatched = reconcileDictionaryDependentData(userId)
+                                if (hasUnmatched) {
+                                    // 尝试增量拉取一次词库后再重试一次未匹配项
+                                    dictionarySyncManager.performDictionarySync(forceIncremental = true)
+                                    reconcileDictionaryDependentData(userId)
+                                }
+                            } else {
+                                pullDeltaDictionaryDependentData(userId)
+                            }
+                            phaseBCompletedUserId = userId
                         }
                     }
-                    if (activeUserId != userId) return@launch
 
-                    // 阶段 B：依赖词库 raw_id 映射的同步数据（单词进度、语法进度、学习会话）
-                    syncMutex.withLock {
-                        if (shouldForceFull || metadataStore.getInitialMigratedUserId() != userId) {
-                            val hasUnmatched = reconcileDictionaryDependentData(userId)
-                            if (hasUnmatched) {
-                                // 尝试增量拉取一次词库后再重试一次未匹配项
-                                dictionarySyncManager.performDictionarySync(forceIncremental = true)
-                                reconcileDictionaryDependentData(userId)
-                            }
-                        } else {
-                            pullDeltaDictionaryDependentData(userId)
-                        }
-                        phaseBCompletedUserId = userId
+                    hasCompletedSessionInitialPull = true
+                    lastDeltaPullCompletedAtMs = System.currentTimeMillis()
+                    if (shouldTrackForegroundStatus) {
+                        _foregroundSyncStatus.value = ForegroundSyncStatus.Ready
                     }
 
                     val allFlushed = flushOutbox(userId)
@@ -809,13 +880,24 @@ class RealtimeSyncEngine @Inject constructor(
                         }
                     }
 
-                    ensureRealtimeSubscribed(userId)
+                    runCatching {
+                        ensureRealtimeSubscribed(userId)
+                    }.onFailure { e ->
+                        if (e is CancellationException) throw e
+                        Log.w(TAG, "Realtime 订阅建立失败，将在后续重连: ${e.message}")
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "同步管线执行失败: ${e.message}", e)
                     if (phaseBCompletedUserId != userId && metadataStore.getInitialMigratedUserId() != userId) {
                         _initialSyncStatus.value = InitialSyncStatus.Failed
+                    } else if (shouldTrackForegroundStatus) {
+                        _foregroundSyncStatus.value = if (isNetworkAvailable()) {
+                            ForegroundSyncStatus.Failed
+                        } else {
+                            ForegroundSyncStatus.Idle
+                        }
                     }
                     scheduleRetryWorkerNow()
                 } finally {
@@ -833,6 +915,27 @@ class RealtimeSyncEngine @Inject constructor(
         }
         @Suppress("UNUSED_VARIABLE")
         val unused = jobToStart
+    }
+
+    private fun isRealtimeChannelSubscribed(): Boolean {
+        return activeChannel?.status?.value == RealtimeChannel.Status.SUBSCRIBED
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        val cm = runCatching {
+            context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        }.getOrNull() ?: return true
+        val network = cm.activeNetwork ?: return false
+        val capabilities = cm.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    private fun triggerAsyncClockCalibrationIfNeeded() {
+        val now = System.currentTimeMillis()
+        if (now - lastClockCalibrationAtMs < CLOCK_CALIBRATION_INTERVAL_MS) return
+        externalScope.launch(Dispatchers.IO) {
+            calibrateServerClockOffset()
+        }
     }
 
     private suspend fun waitUntilDictionaryReady(): Boolean {
@@ -903,7 +1006,11 @@ class RealtimeSyncEngine @Inject constructor(
                 if (status == RealtimeChannel.Status.SUBSCRIBED && activeUserId == userId) {
                     externalScope.launch(Dispatchers.IO) {
                         val allSucceeded = runCatching {
-                            syncMutex.withLock { pullDeltaInternal(userId) }
+                            val elapsedSincePull = System.currentTimeMillis() - lastDeltaPullCompletedAtMs
+                            if (elapsedSincePull >= REALTIME_SUBSCRIBED_SKIP_PULL_MS) {
+                                syncMutex.withLock { pullDeltaInternal(userId) }
+                                lastDeltaPullCompletedAtMs = System.currentTimeMillis()
+                            }
                             flushOutbox(userId)
                         }.onFailure { e ->
                             if (e is CancellationException) throw e
@@ -1353,24 +1460,53 @@ class RealtimeSyncEngine @Inject constructor(
             local.isDeleted != remote.isDeleted
     }
 
-    private suspend fun pullDeltaInternal(userId: String) {
-        pullDeltaNonDictionaryData(userId)
-        pullDeltaDictionaryDependentData(userId)
+    private suspend fun pullDeltaAllConcurrently(userId: String) {
+        val shardCursor = metadataStore.getShardCursor()
+        val wordCursor = metadataStore.getWordCursor()
+        val grammarCursor = metadataStore.getGrammarCursor()
+        val sessionCursor = metadataStore.getSessionCursor()
+
+        val (remoteMeta, remotePrefs, remoteShards, remoteWords, remoteGrammars, remoteSessions) = coroutineScope {
+            val metaDeferred = async { fetchRemoteSyncMeta(userId) }
+            val prefsDeferred = async { fetchRemoteLearningPreferences(userId) }
+            val shardsDeferred = async { fetchStudyShardsSince(userId, shardCursor) }
+            val wordsDeferred = async { fetchWordStatesSince(userId, wordCursor) }
+            val grammarsDeferred = async { fetchGrammarStatesSince(userId, grammarCursor) }
+            val sessionsDeferred = async { fetchLearningSessionsSince(userId, sessionCursor) }
+
+            PullDeltaBundle(
+                meta = metaDeferred.await(),
+                prefs = prefsDeferred.await(),
+                shards = shardsDeferred.await(),
+                words = wordsDeferred.await(),
+                grammars = grammarsDeferred.await(),
+                sessions = sessionsDeferred.await()
+            )
+        }
+
+        val (wordEvents, grammarEvents, sessionEvents) = syncMutex.withLock {
+            applyRemoteNonDictionaryDelta(remoteMeta, remotePrefs, remoteShards)
+            applyRemoteDictionaryDependentDelta(remoteWords, remoteGrammars, remoteSessions)
+        }
+
+        wordEvents.forEach { syncEventBus.emit(it) }
+        grammarEvents.forEach { syncEventBus.emit(it) }
+        sessionEvents.forEach { syncEventBus.emit(it) }
     }
 
-    private suspend fun pullDeltaNonDictionaryData(userId: String) {
-        val remoteMeta = fetchRemoteSyncMeta(userId)
+    private suspend fun applyRemoteNonDictionaryDelta(
+        remoteMeta: RemoteSyncMetaDto?,
+        remotePrefs: RemoteLearningPreferencesDto?,
+        remoteShards: List<RemoteStudyRecordShardDto>
+    ) {
         if (remoteMeta != null) {
             applyRemoteSyncMeta(remoteMeta)
         }
 
-        val remotePrefs = fetchRemoteLearningPreferences(userId)
         if (remotePrefs != null) {
             applyRemoteLearningPreferences(remotePrefs)
         }
 
-        val shardCursor = metadataStore.getShardCursor()
-        val remoteShards = fetchStudyShardsSince(userId, shardCursor)
         applyRemoteStudyShards(remoteShards)
         remoteShards.maxOfOrNull { it.updatedAt ?: "" }?.takeIf { it.isNotBlank() }?.let { advanceShardCursor(it) }
 
@@ -1389,18 +1525,14 @@ class RealtimeSyncEngine @Inject constructor(
         }
     }
 
-    private suspend fun pullDeltaDictionaryDependentData(userId: String) {
-        val wordCursor = metadataStore.getWordCursor()
-        val grammarCursor = metadataStore.getGrammarCursor()
-        val sessionCursor = metadataStore.getSessionCursor()
-
-        val remoteWords = fetchWordStatesSince(userId, wordCursor)
-        val remoteGrammars = fetchGrammarStatesSince(userId, grammarCursor)
-        val remoteSessions = fetchLearningSessionsSince(userId, sessionCursor)
-
+    private suspend fun applyRemoteDictionaryDependentDelta(
+        remoteWords: List<RemoteWordStudyStateDto>,
+        remoteGrammars: List<RemoteGrammarStudyStateDto>,
+        remoteSessions: List<RemoteLearningSessionDto>
+    ): Triple<List<RemoteStudyStateChange.WordStateChanged>, List<RemoteStudyStateChange.GrammarStateChanged>, List<RemoteStudyStateChange.SessionUpdated>> {
         val wordResult = applyRemoteWordStates(remoteWords)
         val grammarResult = applyRemoteGrammarStates(remoteGrammars)
-        val sessionEvents = applyRemoteLearningSessions(remoteSessions)
+        val appliedSessions = applyRemoteLearningSessions(remoteSessions)
 
         if (wordResult.unmatchedCount == 0) {
             remoteWords.maxOfOrNull { it.updatedAt ?: "" }?.takeIf { it.isNotBlank() }?.let { advanceWordCursor(it) }
@@ -1410,8 +1542,48 @@ class RealtimeSyncEngine @Inject constructor(
         }
         remoteSessions.maxOfOrNull { it.updatedAt ?: "" }?.takeIf { it.isNotBlank() }?.let { advanceSessionCursor(it) }
 
-        wordResult.events.forEach { syncEventBus.emit(it) }
-        grammarResult.events.forEach { syncEventBus.emit(it) }
+        return Triple(wordResult.events, grammarResult.events, appliedSessions)
+    }
+
+    private data class PullDeltaBundle(
+        val meta: RemoteSyncMetaDto?,
+        val prefs: RemoteLearningPreferencesDto?,
+        val shards: List<RemoteStudyRecordShardDto>,
+        val words: List<RemoteWordStudyStateDto>,
+        val grammars: List<RemoteGrammarStudyStateDto>,
+        val sessions: List<RemoteLearningSessionDto>
+    )
+
+    private suspend fun pullDeltaInternal(userId: String) {
+        pullDeltaNonDictionaryData(userId)
+        pullDeltaDictionaryDependentData(userId)
+    }
+
+    private suspend fun pullDeltaNonDictionaryData(userId: String) {
+        val remoteMeta = fetchRemoteSyncMeta(userId)
+        val remotePrefs = fetchRemoteLearningPreferences(userId)
+        val shardCursor = metadataStore.getShardCursor()
+        val remoteShards = fetchStudyShardsSince(userId, shardCursor)
+        applyRemoteNonDictionaryDelta(remoteMeta, remotePrefs, remoteShards)
+    }
+
+    private suspend fun pullDeltaDictionaryDependentData(userId: String) {
+        val wordCursor = metadataStore.getWordCursor()
+        val grammarCursor = metadataStore.getGrammarCursor()
+        val sessionCursor = metadataStore.getSessionCursor()
+
+        val remoteWords = fetchWordStatesSince(userId, wordCursor)
+        val remoteGrammars = fetchGrammarStatesSince(userId, grammarCursor)
+        val remoteSessions = fetchLearningSessionsSince(userId, sessionCursor)
+
+        val (wordEvents, grammarEvents, sessionEvents) = applyRemoteDictionaryDependentDelta(
+            remoteWords,
+            remoteGrammars,
+            remoteSessions
+        )
+
+        wordEvents.forEach { syncEventBus.emit(it) }
+        grammarEvents.forEach { syncEventBus.emit(it) }
         sessionEvents.forEach { syncEventBus.emit(it) }
     }
 
@@ -1472,17 +1644,18 @@ class RealtimeSyncEngine @Inject constructor(
                 )
                 events += RemoteStudyStateChange.SessionUpdated(learningMode, isCleared = true)
             } else {
+                val rawSteps = runCatching {
+                    json.decodeFromString<Map<String, Int>>(dto.stepsJson)
+                }.getOrDefault(emptyMap())
+                val requiredRawIds = (dto.itemRawIds + rawSteps.keys).distinct()
                 val rawToIdMap = if (dto.mode == "word") {
-                    wordDao.getAllWordsSync().associate { it.rawId to it.id }
+                    fetchWordsByRawIdsMap(requiredRawIds).mapValues { it.value.id }
                 } else {
-                    grammarDao.getAllGrammarsSync().associate { it.rawId to it.id }
+                    fetchGrammarsByRawIdsMap(requiredRawIds).mapValues { it.value.id }
                 }
                 val mappedIds = dto.itemRawIds.mapNotNull { rawToIdMap[it] }
                 if (mappedIds.isEmpty()) continue
 
-                val rawSteps = runCatching {
-                    json.decodeFromString<Map<String, Int>>(dto.stepsJson)
-                }.getOrDefault(emptyMap())
                 val mappedSteps = rawSteps.entries.mapNotNull { (raw, step) ->
                     val id = rawToIdMap[raw] ?: return@mapNotNull null
                     id to step
@@ -1525,7 +1698,7 @@ class RealtimeSyncEngine @Inject constructor(
         val wordEntityMap = mutableMapOf<Int, com.jian.nemo.core.data.local.entity.WordEntity>()
         var unmatchedCount = 0
 
-        val wordsByRawId = wordDao.getAllWordsSync().associateBy { it.rawId }
+        val wordsByRawId = fetchWordsByRawIdsMap(dtos.map { it.wordRawId }.distinct())
         val matchedPairs = dtos.mapNotNull { dto ->
             val wordEntity = wordsByRawId[dto.wordRawId]
             if (wordEntity == null) {
@@ -1582,7 +1755,7 @@ class RealtimeSyncEngine @Inject constructor(
         val toInsert = mutableListOf<GrammarStudyStateEntity>()
         var unmatchedCount = 0
 
-        val grammarsByRawId = grammarDao.getAllGrammarsSync().associateBy { it.rawId }
+        val grammarsByRawId = fetchGrammarsByRawIdsMap(dtos.map { it.grammarRawId }.distinct())
         val matchedPairs = dtos.mapNotNull { dto ->
             val grammarEntity = grammarsByRawId[dto.grammarRawId]
             if (grammarEntity == null) {
@@ -1632,6 +1805,24 @@ class RealtimeSyncEngine @Inject constructor(
             }
         }
         return ApplyGrammarResult(events, unmatchedCount)
+    }
+
+    private suspend fun fetchWordsByRawIdsMap(rawIds: List<String>): Map<String, com.jian.nemo.core.data.local.entity.WordEntity> {
+        if (rawIds.isEmpty()) return emptyMap()
+        return if (rawIds.size <= SQLITE_IN_CHUNK) {
+            wordDao.getWordsByRawIds(rawIds).associateBy { it.rawId }
+        } else {
+            rawIds.chunked(SQLITE_IN_CHUNK).flatMap { wordDao.getWordsByRawIds(it) }.associateBy { it.rawId }
+        }
+    }
+
+    private suspend fun fetchGrammarsByRawIdsMap(rawIds: List<String>): Map<String, com.jian.nemo.core.data.local.entity.GrammarEntity> {
+        if (rawIds.isEmpty()) return emptyMap()
+        return if (rawIds.size <= SQLITE_IN_CHUNK) {
+            grammarDao.getGrammarsByRawIds(rawIds).associateBy { it.rawId }
+        } else {
+            rawIds.chunked(SQLITE_IN_CHUNK).flatMap { grammarDao.getGrammarsByRawIds(it) }.associateBy { it.rawId }
+        }
     }
 
     internal suspend fun applyRemoteStudyShards(dtos: List<RemoteStudyRecordShardDto>) {
@@ -2056,6 +2247,7 @@ class RealtimeSyncEngine @Inject constructor(
                     .toEpochMilli()
                 val localMidpoint = (before + after) / 2L
                 DateTimeUtils.setServerTimeOffset(serverMillis - localMidpoint)
+                lastClockCalibrationAtMs = System.currentTimeMillis()
             }
         } catch (e: CancellationException) {
             throw e
@@ -2107,6 +2299,8 @@ class RealtimeSyncEngine @Inject constructor(
         private const val PUSH_DEBOUNCE_MS = 200L
         private const val REALTIME_CATCHUP_DEBOUNCE_MS = 2_000L
         private const val BACKGROUND_DISCONNECT_DELAY_MS = 30_000L
+        private const val CLOCK_CALIBRATION_INTERVAL_MS = 30 * 60 * 1000L
+        private const val REALTIME_SUBSCRIBED_SKIP_PULL_MS = 5_000L
         private const val OUTBOX_PUSH_BATCH = 200
         private const val OUTBOX_WRITE_CHUNK = 500
         private const val SQLITE_IN_CHUNK = 500

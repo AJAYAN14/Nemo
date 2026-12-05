@@ -95,6 +95,9 @@ interface GrammarDao {
     @Query("SELECT * FROM grammars WHERE raw_id = :rawId LIMIT 1")
     suspend fun getGrammarByRawId(rawId: String): GrammarEntity?
 
+    @Query("SELECT * FROM grammars WHERE raw_id IN (:rawIds)")
+    suspend fun getGrammarsByRawIds(rawIds: List<String>): List<GrammarEntity>
+
     @Query("SELECT raw_id FROM grammars WHERE id = :id LIMIT 1")
     suspend fun getRawIdByIdSync(id: Int): String?
 

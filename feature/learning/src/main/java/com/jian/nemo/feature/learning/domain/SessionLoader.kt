@@ -229,40 +229,6 @@ class SessionLoader @Inject constructor(
                         wasAdjusted = wasAdjusted || finalItems.size != restoredItems.size || finalIndex != safeIndex
                     }
 
-                    val currentUntouchedNew = finalItems.count(isUntouchedNew)
-                    if (currentUntouchedNew < effectiveNewQuota) {
-                        val extraCapacity = (effectiveBatchSize - finalItems.size).coerceAtLeast(0)
-                        val nonNewCount = finalItems.count { !isUntouchedNew(it) }
-                        val isBacklog = nonNewCount >= effectiveBatchSize
-                        val backlogCap = when {
-                            !isBacklog -> Int.MAX_VALUE
-                            backlogStrategy == "review_only" -> 0
-                            else -> (3 - currentUntouchedNew).coerceAtLeast(0)
-                        }
-                        val needExtraNew = minOf(
-                            effectiveNewQuota - currentUntouchedNew,
-                            extraCapacity,
-                            backlogCap
-                        ).coerceAtLeast(0)
-
-                        if (needExtraNew > 0) {
-                            val existingIds = finalItems.map(getItemId).toSet()
-                            val extraNewItems = getNewItems()
-                                .asSequence()
-                                .filter { filterByLevel(it) && getItemId(it) !in existingIds }
-                                .take(needExtraNew)
-                                .toList()
-                            if (extraNewItems.isNotEmpty()) {
-                                val wasEmpty = finalItems.isEmpty()
-                                finalItems = finalItems + extraNewItems
-                                if (wasEmpty) {
-                                    finalIndex = 0
-                                }
-                                wasAdjusted = true
-                            }
-                        }
-                    }
-
                     if (finalItems.isEmpty()) {
                         println("🏁 会话校准后剩余待学为空，直接结算今日完成")
                         return SessionLoadResult.Completed(
@@ -329,37 +295,40 @@ class SessionLoader @Inject constructor(
         }
 
         // 判定是否处于积压还债期 (活跃复习项已超过或达到单组容量，且仍有复习额度)
+        val effectiveDueTotal = minOf(activeDueCount, remainingReviewQuota)
+        val totalRemaining = effectiveDueTotal + rawRemainingQuota
         val isBacklogState = activeDueCount >= effectiveBatchSize && remainingReviewQuota > 0
 
-        // 根据积压状态与新词策略计算本组新词配额
+        // 按总任务比例跨多组微会话分摊新词，避免全堆在某一组导致连续新词
         val newItemsQuota = when {
-            remainingReviewQuota <= 0 -> {
-                // 复习上限已满：如果新词目标未完成，剩余微会话容量全部给新词；否则 0
+            remainingReviewQuota <= 0 || effectiveDueTotal == 0 -> {
                 minOf(effectiveBatchSize, rawRemainingQuota)
             }
-            !isBacklogState -> {
-                // 无积压状态：剩余容量提供给新词，且不超过用户今日未完成目标
-                val remainingCapacity = (effectiveBatchSize - activeDueCount).coerceAtLeast(0)
-                minOf(remainingCapacity, rawRemainingQuota)
-            }
-            backlogStrategy == "review_only" -> {
-                // 积压期【纯复习优先】策略：0 新词，整组全部投入清积压
+            isBacklogState && backlogStrategy == "review_only" -> {
                 0
             }
+            totalRemaining <= effectiveBatchSize -> {
+                rawRemainingQuota
+            }
             else -> {
-                // 积压期【微量尝鲜】策略 (默认)：允许 2~3 个新词调剂口味，不超过剩余目标
-                minOf(3, rawRemainingQuota)
+                val proportionalNew = kotlin.math.round(
+                    effectiveBatchSize.toDouble() * rawRemainingQuota / totalRemaining
+                ).toInt().coerceAtLeast(if (rawRemainingQuota > 0) 1 else 0)
+                val maxNewToKeepInterleaved = if (effectiveDueTotal >= rawRemainingQuota) {
+                    effectiveBatchSize / 2
+                } else {
+                    effectiveBatchSize
+                }
+                minOf(proportionalNew, rawRemainingQuota, effectiveBatchSize, maxNewToKeepInterleaved)
             }
         }
 
         // 截取本组微会话复习条目，严格受单组容量与每日复习上限约束
-        val curatedDueItems = if (remainingReviewQuota <= 0) {
+        val curatedDueItems = if (effectiveDueTotal <= 0) {
             emptyList()
-        } else if (isBacklogState) {
-            val dueCapacity = minOf((effectiveBatchSize - newItemsQuota).coerceAtLeast(0), remainingReviewQuota)
-            activeDueItems.take(dueCapacity)
         } else {
-            activeDueItems.take(remainingReviewQuota)
+            val dueCapacity = minOf((effectiveBatchSize - newItemsQuota).coerceAtLeast(0), effectiveDueTotal)
+            activeDueItems.take(dueCapacity)
         }
 
         // 5. 如果没有可复习条目且无新词配额，则今日常规学习会话完成，直接呈现结算

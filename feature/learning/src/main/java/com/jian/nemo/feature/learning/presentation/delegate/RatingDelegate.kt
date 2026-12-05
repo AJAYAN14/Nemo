@@ -24,8 +24,10 @@ import com.jian.nemo.feature.learning.presentation.LearningStatus
 import com.jian.nemo.feature.learning.presentation.cardBadge
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * 评分管线域 delegate (系统设计 §3.2.M4 / US-3 / F3)
@@ -428,104 +430,106 @@ class RatingDelegate(
         val previousJob = sessionState.persistJob
         sessionState.persistJob = scope.launch(Dispatchers.IO) {
             previousJob?.join()
-            val today = sessionState.lockedDayOrToday()
-            try {
-                when (updatedItem) {
-                    is LearningItem.WordItem -> {
-                        val word = updatedItem.word
-                        val result = updateWordUseCase(word)
-                        if (result is Result.Error) {
-                            println("后台保存单词失败: ${result.exception.message}")
-                            return@launch
-                        }
-
-                        if (isLapse) {
-                            settingsRepository.incrementWordLapse(word.id)
-                        }
-
-                        if (isGraduation) {
-                            if (isNew) studyRecordRepository.incrementLearnedWordsOnDate(1, today)
-                            else studyRecordRepository.incrementReviewedWordsOnDate(1, today)
-
-                            if (!isNew) {
-                                settingsRepository.addTodayTestedWordId(word.id)
-                                if (quality <= 2) {
-                                    settingsRepository.addTodayWrongWordId(word.id)
-                                }
-                                try {
-                                    val lastDate = word.lastReviewedDate
-                                    val actualInterval = if (lastDate != null && lastDate > 0L) {
-                                        (today - lastDate).toInt()
-                                    } else {
-                                        0
-                                    }
-                                    reviewLogRepository.insertLog(
-                                        com.jian.nemo.core.domain.model.ReviewLog(
-                                            itemId = word.id,
-                                            itemType = "word",
-                                            reviewDate = DateTimeUtils.getCurrentCompensatedMillis(),
-                                            intervalDays = actualInterval,
-                                            rating = quality
-                                        )
-                                    )
-                                } catch (e: Exception) {
-                                    println("记录复习日志失败: ${e.message}")
-                                }
-                                srsCalculator.notifyReviewCompleted()
+            withContext(NonCancellable) {
+                val today = sessionState.lockedDayOrToday()
+                try {
+                    when (updatedItem) {
+                        is LearningItem.WordItem -> {
+                            val word = updatedItem.word
+                            val result = updateWordUseCase(word)
+                            if (result is Result.Error) {
+                                println("后台保存单词失败: ${result.exception.message}")
+                                return@withContext
                             }
-                            statsTimerDelegate.syncTodayCounts()
+
+                            if (isLapse) {
+                                settingsRepository.incrementWordLapse(word.id)
+                            }
+
+                            if (isGraduation) {
+                                if (isNew) studyRecordRepository.incrementLearnedWordsOnDate(1, today)
+                                else studyRecordRepository.incrementReviewedWordsOnDate(1, today)
+
+                                if (!isNew) {
+                                    settingsRepository.addTodayTestedWordId(word.id)
+                                    if (quality <= 2) {
+                                        settingsRepository.addTodayWrongWordId(word.id)
+                                    }
+                                    try {
+                                        val lastDate = word.lastReviewedDate
+                                        val actualInterval = if (lastDate != null && lastDate > 0L) {
+                                            (today - lastDate).toInt()
+                                        } else {
+                                            0
+                                        }
+                                        reviewLogRepository.insertLog(
+                                            com.jian.nemo.core.domain.model.ReviewLog(
+                                                itemId = word.id,
+                                                itemType = "word",
+                                                reviewDate = DateTimeUtils.getCurrentCompensatedMillis(),
+                                                intervalDays = actualInterval,
+                                                rating = quality
+                                            )
+                                        )
+                                    } catch (e: Exception) {
+                                        println("记录复习日志失败: ${e.message}")
+                                    }
+                                    srsCalculator.notifyReviewCompleted()
+                                }
+                                statsTimerDelegate.syncTodayCounts()
+                            }
+                        }
+
+                        is LearningItem.GrammarItem -> {
+                            val grammar = updatedItem.grammar
+                            val result = updateGrammarUseCase(grammar)
+                            if (result is Result.Error) {
+                                println("后台保存语法失败: ${result.exception.message}")
+                                return@withContext
+                            }
+
+                            if (isLapse) {
+                                settingsRepository.incrementGrammarLapse(grammar.id)
+                            }
+
+                            if (isGraduation) {
+                                if (isNew) studyRecordRepository.incrementLearnedGrammarsOnDate(1, today)
+                                else studyRecordRepository.incrementReviewedGrammarsOnDate(1, today)
+
+                                if (!isNew) {
+                                    settingsRepository.addTodayTestedGrammarId(grammar.id)
+                                    if (quality <= 2) {
+                                        settingsRepository.addTodayWrongGrammarId(grammar.id)
+                                    }
+                                    try {
+                                        val lastDate = grammar.lastReviewedDate
+                                        val actualInterval = if (lastDate != null && lastDate > 0L) {
+                                            (today - lastDate).toInt()
+                                        } else {
+                                            0
+                                        }
+                                        reviewLogRepository.insertLog(
+                                            com.jian.nemo.core.domain.model.ReviewLog(
+                                                itemId = grammar.id,
+                                                itemType = "grammar",
+                                                reviewDate = DateTimeUtils.getCurrentCompensatedMillis(),
+                                                intervalDays = actualInterval,
+                                                rating = quality
+                                            )
+                                        )
+                                    } catch (e: Exception) {
+                                        println("记录复习日志失败: ${e.message}")
+                                    }
+                                    srsCalculator.notifyReviewCompleted()
+                                }
+                                statsTimerDelegate.syncTodayCounts()
+                            }
                         }
                     }
-
-                    is LearningItem.GrammarItem -> {
-                        val grammar = updatedItem.grammar
-                        val result = updateGrammarUseCase(grammar)
-                        if (result is Result.Error) {
-                            println("后台保存语法失败: ${result.exception.message}")
-                            return@launch
-                        }
-
-                        if (isLapse) {
-                            settingsRepository.incrementGrammarLapse(grammar.id)
-                        }
-
-                        if (isGraduation) {
-                            if (isNew) studyRecordRepository.incrementLearnedGrammarsOnDate(1, today)
-                            else studyRecordRepository.incrementReviewedGrammarsOnDate(1, today)
-
-                            if (!isNew) {
-                                settingsRepository.addTodayTestedGrammarId(grammar.id)
-                                if (quality <= 2) {
-                                    settingsRepository.addTodayWrongGrammarId(grammar.id)
-                                }
-                                try {
-                                    val lastDate = grammar.lastReviewedDate
-                                    val actualInterval = if (lastDate != null && lastDate > 0L) {
-                                        (today - lastDate).toInt()
-                                    } else {
-                                        0
-                                    }
-                                    reviewLogRepository.insertLog(
-                                        com.jian.nemo.core.domain.model.ReviewLog(
-                                            itemId = grammar.id,
-                                            itemType = "grammar",
-                                            reviewDate = DateTimeUtils.getCurrentCompensatedMillis(),
-                                            intervalDays = actualInterval,
-                                            rating = quality
-                                        )
-                                    )
-                                } catch (e: Exception) {
-                                    println("记录复习日志失败: ${e.message}")
-                                }
-                                srsCalculator.notifyReviewCompleted()
-                            }
-                            statsTimerDelegate.syncTodayCounts()
-                        }
-                    }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    println("后台持久化评分失败: ${e.message}")
                 }
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                println("后台持久化评分失败: ${e.message}")
             }
         }
     }

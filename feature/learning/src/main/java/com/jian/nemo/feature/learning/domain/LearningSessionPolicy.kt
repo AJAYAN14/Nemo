@@ -168,50 +168,51 @@ class LearningSessionPolicy(
         if (dueItems.isEmpty()) return newItems
         if (newItems.isEmpty()) return dueItems
 
-        // 1. 提取高危复习项 (Top 20%, 最少3个, 最多全部)
-        //    这些项会被放在最前面优先复习
-        val urgentCount = (dueItems.size * 0.2).toInt().coerceAtLeast(3).coerceAtMost(dueItems.size)
+        val urgentCount = if (dueItems.size >= newItems.size) {
+            val maxUrgent = (dueItems.size - newItems.size).coerceAtLeast(0)
+            (dueItems.size * 0.2).toInt().coerceAtMost(maxUrgent)
+        } else {
+            0
+        }
         val urgentReviews = dueItems.take(urgentCount)
         val normalReviews = dueItems.drop(urgentCount)
 
-        // 2. 如果没有普通复习项，直接返回 紧急复习 + 新词
-        if (normalReviews.isEmpty()) {
-            return urgentReviews + newItems
-        }
-
-        // 3. 动态比例混合：将新词均匀分散到普通复习中
         val mixed = mutableListOf<T>()
-        val reviewCount = normalReviews.size
-        val newCount = newItems.size
+        val r = normalReviews.size
+        val n = newItems.size
 
-        // 计算插入位置：将新词均匀分布
-        // 例如：10个复习位置，4个新词 → 在位置 2, 5, 7, 10 后插入新词
-        val insertPositions = if (newCount > 0) {
-            val step = (reviewCount + 1).toDouble() / newCount
-            (0 until newCount).map { i ->
-                ((i + 1) * step).toInt().coerceAtMost(reviewCount)
-            }.toSet()
+        if (r >= n) {
+            var acc = 0
+            var newIdx = 0
+            for (review in normalReviews) {
+                mixed.add(review)
+                acc += n
+                if (acc >= r && newIdx < n) {
+                    mixed.add(newItems[newIdx++])
+                    acc -= r
+                }
+            }
+            while (newIdx < n) {
+                mixed.add(newItems[newIdx++])
+            }
         } else {
-            emptySet()
-        }
-
-        var newItemIndex = 0
-        normalReviews.forEachIndexed { index, review ->
-            mixed.add(review)
-            // 在特定位置后插入新词
-            if ((index + 1) in insertPositions && newItemIndex < newItems.size) {
-                mixed.add(newItems[newItemIndex])
-                newItemIndex++
+            val segmentCount = r + 1
+            val baseSize = n / segmentCount
+            val remainder = n % segmentCount
+            var newIdx = 0
+            for (seg in 0 until segmentCount) {
+                val segSize = baseSize + if (seg < remainder) 1 else 0
+                repeat(segSize) {
+                    if (newIdx < n) {
+                        mixed.add(newItems[newIdx++])
+                    }
+                }
+                if (seg < r) {
+                    mixed.add(normalReviews[seg])
+                }
             }
         }
 
-        // 4. 添加剩余的新词（如果有的话）
-        while (newItemIndex < newItems.size) {
-            mixed.add(newItems[newItemIndex])
-            newItemIndex++
-        }
-
-        // 5. 组合最终列表
         return urgentReviews + mixed
     }
 }
