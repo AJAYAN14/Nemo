@@ -1732,12 +1732,7 @@ private fun ArticleContentScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .widthIn(max = 1160.dp)
-                    .padding(
-                        top = statusBarTop + 60.dp + 12.dp,
-                        bottom = navBarBottom + 20.dp,
-                        start = 28.dp,
-                        end = 28.dp
-                    ),
+                    .padding(horizontal = 28.dp),
                 horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 Column(
@@ -1746,7 +1741,9 @@ private fun ArticleContentScreen(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
                 ) {
+                    Spacer(Modifier.height(statusBarTop + 60.dp + 12.dp))
                     articleAndVocabContent()
+                    Spacer(Modifier.height(navBarBottom + 20.dp))
                 }
 
                 Column(
@@ -1755,7 +1752,9 @@ private fun ArticleContentScreen(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
                 ) {
+                    Spacer(Modifier.height(statusBarTop + 60.dp + 12.dp))
                     quizContent()
+                    Spacer(Modifier.height(navBarBottom + 20.dp))
                 }
             }
         }

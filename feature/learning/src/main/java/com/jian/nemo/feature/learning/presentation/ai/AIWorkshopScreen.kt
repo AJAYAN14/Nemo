@@ -537,16 +537,15 @@ private fun TabletLandscapeWorkshopContent(
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 1120.dp)
-            .padding(
-                top = statusBarTop + 60.dp + 12.dp,
-                bottom = navBarBottom + 20.dp,
-                start = 28.dp,
-                end = 28.dp
-            ),
+            .padding(horizontal = 28.dp),
         horizontalArrangement = Arrangement.spacedBy(24.dp)
     ) {
         Surface(
             modifier = Modifier
+                .padding(
+                    top = statusBarTop + 60.dp + 12.dp,
+                    bottom = navBarBottom + 20.dp
+                )
                 .width(340.dp)
                 .fillMaxHeight(),
             color = surfaceColor,
@@ -682,7 +681,12 @@ private fun TabletLandscapeWorkshopContent(
             ) { isStartView ->
                 if (isStartView) {
                     Surface(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(
+                                top = statusBarTop + 60.dp + 12.dp,
+                                bottom = navBarBottom + 20.dp
+                            ),
                         color = surfaceColor,
                         shape = RoundedRectangle(24.dp),
                         border = BorderStroke(1.dp, borderColor),
@@ -711,10 +715,12 @@ private fun TabletLandscapeWorkshopContent(
                             .fillMaxSize()
                             .verticalScroll(rightScrollState)
                     ) {
+                        Spacer(modifier = Modifier.height(statusBarTop + 60.dp + 12.dp))
                         ExerciseMainView(
                             uiState = uiState,
                             onEvent = onEvent
                         )
+                        Spacer(modifier = Modifier.height(navBarBottom + 20.dp))
                     }
                 }
             }

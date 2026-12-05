@@ -50,11 +50,15 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
@@ -525,7 +529,19 @@ fun SplashScreen(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                val splashLogoBitmap = ImageBitmap.imageResource(id = R.drawable.ic_nemo_splash_logo)
+                val context = LocalContext.current
+                val splashLogoBitmap = remember(context) {
+                    val options = BitmapFactory.Options().apply {
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }
+                    BitmapFactory.decodeResource(
+                        context.resources,
+                        R.drawable.ic_nemo_splash_logo,
+                        options
+                    )?.apply {
+                        setHasMipMap(true)
+                    }?.asImageBitmap()
+                } ?: ImageBitmap.imageResource(id = R.drawable.ic_nemo_splash_logo)
                 val splashLogoPainter = remember(splashLogoBitmap) {
                     BitmapPainter(image = splashLogoBitmap, filterQuality = FilterQuality.High)
                 }
