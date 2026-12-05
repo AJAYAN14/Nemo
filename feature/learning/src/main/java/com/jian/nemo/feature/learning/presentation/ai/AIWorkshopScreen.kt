@@ -55,11 +55,18 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import kotlinx.coroutines.delay
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.TextFieldValue
 import com.jian.nemo.feature.learning.presentation.ai.components.AIAuroraBackground
-import androidx.compose.foundation.text.selection.SelectionContainer
+import com.jian.nemo.feature.learning.presentation.ai.components.AIWordTranslationSheet
+import com.jian.nemo.feature.learning.presentation.ai.components.CustomTextToolbar
+import com.jian.nemo.feature.learning.presentation.ai.components.FloatingTextToolbarPopup
 import com.jian.nemo.feature.learning.R
 import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.ui.component.speaker.SpeakerButton
@@ -70,6 +77,10 @@ import android.widget.TextView
 import androidx.core.text.HtmlCompat
 
 
+
+private val LocalWorkshopSelectionUpdater = staticCompositionLocalOf<(String, String) -> Unit> {
+    { _, _ -> }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,8 +119,29 @@ fun AIWorkshopScreen(
     val isTablet = screenWidthDp >= 600.dp
     val isTabletLandscape = isTablet && isLandscape
     val isTabletPortrait = isTablet && !isLandscape
+    val selectedTextState = remember { mutableStateOf("") }
+    val selectedContextState = remember { mutableStateOf("") }
+    val customTextToolbar = remember {
+        CustomTextToolbar(
+            getSelectedText = { selectedTextState.value },
+            onSpeakRequested = { selectedText ->
+                viewModel.onEvent(AIWorkshopEvent.SpeakText(selectedText, "workshop_selection_tts"))
+            },
+            onTranslateRequested = { selectedText ->
+                val ctx = selectedContextState.value.ifBlank { selectedText }
+                viewModel.onEvent(AIWorkshopEvent.TranslateText(selectedText, ctx))
+            }
+        )
+    }
 
-    CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
+    CompositionLocalProvider(
+        LocalSettingIconStyle provides uiState.settingIconStyle,
+        LocalTextToolbar provides customTextToolbar,
+        LocalWorkshopSelectionUpdater provides { text, contextSentence ->
+            selectedTextState.value = text
+            selectedContextState.value = contextSentence
+        }
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -514,6 +546,24 @@ fun AIWorkshopScreen(
         if (showHelp) {
             HelpDialog(onDismiss = { showHelp = false })
         }
+
+        AIWordTranslationSheet(
+            showSheet = uiState.showTranslationSheet,
+            translatingText = uiState.translatingText,
+            isTranslating = uiState.isTranslating,
+            translationResult = uiState.translationResult,
+            translationError = uiState.translationError,
+            onDismiss = { viewModel.onEvent(AIWorkshopEvent.CloseTranslationSheet) },
+            onSpeakWord = { word ->
+                viewModel.onEvent(AIWorkshopEvent.SpeakText(word, "translate_word"))
+            },
+            isSpeakingWord = uiState.playingAudioId == "translate_word"
+        )
+
+        FloatingTextToolbarPopup(
+            toolbar = customTextToolbar,
+            topSafePaddingDp = statusBarTop + 60.dp + 12.dp
+        )
     }
 }
 }
@@ -1219,15 +1269,15 @@ private fun ExerciseContent(
                 Spacer(modifier = Modifier.height(20.dp))
                 
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    SelectionContainer(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = exercise.question,
-                            style = MaterialTheme.typography.headlineSmall,
+                    WorkshopSelectableText(
+                        text = exercise.question,
+                        style = MaterialTheme.typography.headlineSmall.copy(
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
                             lineHeight = 34.sp
-                        )
-                    }
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 
@@ -1296,11 +1346,32 @@ private fun InputSection(
     enabled: Boolean
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val updateSelection = LocalWorkshopSelectionUpdater.current
+    var answerFieldValue by remember { mutableStateOf(TextFieldValue(text = answer)) }
+
+    LaunchedEffect(answer) {
+        if (answer != answerFieldValue.text) {
+            answerFieldValue = TextFieldValue(text = answer)
+        }
+    }
 
     Column {
         OutlinedTextField(
-            value = answer,
-            onValueChange = onAnswerChange,
+            value = answerFieldValue,
+            onValueChange = { newValue ->
+                answerFieldValue = newValue
+                val sel = newValue.selection
+                if (!sel.collapsed) {
+                    val min = sel.min.coerceIn(0, newValue.text.length)
+                    val max = sel.max.coerceIn(0, newValue.text.length)
+                    updateSelection(newValue.text.substring(min, max), newValue.text)
+                } else {
+                    updateSelection("", "")
+                }
+                if (newValue.text != answer) {
+                    onAnswerChange(newValue.text)
+                }
+            },
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 160.dp),
@@ -1414,14 +1485,14 @@ private fun FeedbackSection(
                     shape = RoundedRectangle(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    SelectionContainer {
-                        Text(
-                            text = userAnswer,
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
+                    WorkshopSelectableText(
+                        text = userAnswer,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    )
                 }
 
                 // 参考答案展示
@@ -1443,14 +1514,12 @@ private fun FeedbackSection(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier.padding(16.dp).fillMaxWidth()
                         ) {
-                            SelectionContainer(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = answer,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            WorkshopSelectableText(
+                                text = answer,
+                                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
 
                             if (exerciseType == "CN_TO_JP") {
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -1493,14 +1562,12 @@ private fun FeedbackSection(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                SelectionContainer {
-                    Text(
-                        text = result.feedback,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 24.sp
-                    )
-                }
+                WorkshopSelectableText(
+                    text = result.feedback,
+                    style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 24.sp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
         
@@ -1745,6 +1812,36 @@ private fun WorkshopHardDecodedText(
 // ==========================================
 // Jetpack Compose Previews
 // ==========================================
+
+@Composable
+private fun WorkshopSelectableText(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    val updateSelection = LocalWorkshopSelectionUpdater.current
+    var textFieldValue by remember(text) { mutableStateOf(TextFieldValue(text = text)) }
+
+    BasicTextField(
+        value = textFieldValue,
+        onValueChange = { newValue ->
+            val sel = newValue.selection
+            if (sel.collapsed) {
+                updateSelection("", "")
+            } else {
+                val min = sel.min.coerceIn(0, text.length)
+                val max = sel.max.coerceIn(0, text.length)
+                updateSelection(text.substring(min, max), text)
+            }
+            textFieldValue = newValue.copy(text = text)
+        },
+        readOnly = true,
+        textStyle = style.copy(color = color),
+        cursorBrush = SolidColor(Color.Transparent),
+        modifier = modifier
+    )
+}
 
 @Preview(name = "AIWorkshopHeader - 浅色模式", showBackground = true, backgroundColor = 0xFFF7F8FA)
 @Composable

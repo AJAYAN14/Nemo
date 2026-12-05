@@ -58,8 +58,14 @@ import com.airbnb.lottie.compose.*
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.jian.nemo.core.designsystem.R as DesignR
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.LocalTextSelectionColors
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.selection.TextSelectionColors
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -76,6 +82,7 @@ import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.feature.learning.presentation.ai.components.AIWordTranslationSheet
 import com.jian.nemo.feature.learning.presentation.ai.components.CustomTextToolbar
+import com.jian.nemo.feature.learning.presentation.ai.components.FloatingTextToolbarPopup
 import com.jian.nemo.feature.learning.presentation.ai.components.AIAuroraBackground
 import java.text.BreakIterator
 import java.util.Locale
@@ -308,7 +315,8 @@ fun AIReadingScreen(
             onDismiss = { viewModel.onEvent(AIReadingEvent.CloseTranslationSheet) },
             onSpeakWord = { word ->
                 viewModel.onEvent(AIReadingEvent.SpeakText(word, "translate_word"))
-            }
+            },
+            isSpeakingWord = uiState.playingAudioId == "translate_word"
         )
 
         NemoSnackbar(
@@ -1361,24 +1369,39 @@ private fun ArticleContentScreen(
     var textFieldValue by remember {
         mutableStateOf(TextFieldValue(text = article.contentRaw))
     }
+    var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     // 记录当前选中的文本，供 CustomTextToolbar 读取
     val selectedTextState = remember { mutableStateOf("") }
     // 追踪之前是否有选区，用于区分"取消选区"和"纯点击"
     var hadSelection by remember { mutableStateOf(false) }
+    var lastDownOffset by remember(article.contentRaw) { mutableStateOf<Int?>(null) }
+    var pendingLongPressCorrection by remember(article.contentRaw) { mutableStateOf(false) }
+
+    val textSelectionColors = remember(colorScheme.primary) {
+        TextSelectionColors(
+            handleColor = colorScheme.primary,
+            backgroundColor = colorScheme.primary.copy(alpha = 0.22f)
+        )
+    }
 
     // 当文章内容变化时同步 TextFieldValue
     LaunchedEffect(article.contentRaw) {
         textFieldValue = TextFieldValue(text = article.contentRaw)
         selectedTextState.value = ""
         hadSelection = false
+        lastDownOffset = null
+        pendingLongPressCorrection = false
     }
 
-    // 自定义 TextToolbar（方案一：划词翻译）
-    val view = LocalView.current
-    val customTextToolbar = remember(view) {
+    val customTextToolbar = remember(article.contentRaw) {
         CustomTextToolbar(
-            view = view,
             getSelectedText = { selectedTextState.value },
+            onCopyCompleted = {
+                onShowCopySnackbar(context.getString(R.string.learn_reading_snackbar_copied))
+            },
+            onSpeakRequested = { selectedText ->
+                onEvent(AIReadingEvent.SpeakText(selectedText, "selection_tts"))
+            },
             onTranslateRequested = { selectedText ->
                 val contextSentence = findContextSentence(article.contentRaw, selectedText)
                 onEvent(AIReadingEvent.TranslateText(selectedText, contextSentence))
@@ -1431,32 +1454,43 @@ private fun ArticleContentScreen(
 
                     val textColor = if (isDark) MaterialTheme.colorScheme.onSurface else LearningPalette.ReadingDarkText
 
-                    CompositionLocalProvider(LocalTextToolbar provides customTextToolbar) {
+                    CompositionLocalProvider(
+                        LocalTextToolbar provides customTextToolbar,
+                        LocalTextSelectionColors provides textSelectionColors
+                    ) {
                         BasicTextField(
                             value = textFieldValue,
                             onValueChange = { newValue ->
-                                val newSel = newValue.selection
-                                if (newSel.collapsed) {
-                                    if (!hadSelection) {
-                                        val offset = newSel.start
-                                        if (offset in article.contentRaw.indices) {
-                                            val word = extractWordAtOffset(article.contentRaw, offset)
-                                            if (word.isNotBlank()) {
-                                                val ctx = findContextSentence(article.contentRaw, word)
-                                                onEvent(AIReadingEvent.TranslateText(word, ctx))
-                                            }
-                                        }
+                                val rawSel = newValue.selection
+                                val isSelectAll = article.contentRaw.isNotEmpty() &&
+                                    rawSel.min == 0 && rawSel.max == article.contentRaw.length
+                                val finalSel = if (!rawSel.collapsed && pendingLongPressCorrection && !isSelectAll) {
+                                    pendingLongPressCorrection = false
+                                    val offset = lastDownOffset
+                                    if (offset != null && offset in article.contentRaw.indices) {
+                                        extractWordRangeAtOffset(article.contentRaw, offset) ?: rawSel
+                                    } else {
+                                        rawSel
                                     }
+                                } else {
+                                    if (rawSel.collapsed) {
+                                        pendingLongPressCorrection = false
+                                    }
+                                    rawSel
+                                }
+
+                                if (finalSel.collapsed) {
                                     hadSelection = false
                                     selectedTextState.value = ""
                                 } else {
                                     hadSelection = true
-                                    val min = newSel.min.coerceIn(0, article.contentRaw.length)
-                                    val max = newSel.max.coerceIn(0, article.contentRaw.length)
+                                    val min = finalSel.min.coerceIn(0, article.contentRaw.length)
+                                    val max = finalSel.max.coerceIn(0, article.contentRaw.length)
                                     selectedTextState.value = article.contentRaw.substring(min, max)
                                 }
-                                textFieldValue = newValue.copy(text = article.contentRaw)
+                                textFieldValue = newValue.copy(text = article.contentRaw, selection = finalSel)
                             },
+                            onTextLayout = { textLayoutResult = it },
                             readOnly = true,
                             textStyle = MaterialTheme.typography.bodyLarge.copy(
                                 lineHeight = 32.sp,
@@ -1464,7 +1498,50 @@ private fun ArticleContentScreen(
                                 color = textColor
                             ),
                             cursorBrush = SolidColor(Color.Transparent),
-                            modifier = Modifier.fillMaxWidth()
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pointerInput(article.contentRaw) {
+                                    val touchSlop = viewConfiguration.touchSlop
+                                    val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        lastDownOffset = textLayoutResult?.getOffsetForPosition(down.position)
+                                        pendingLongPressCorrection = true
+                                        val wasCollapsed = textFieldValue.selection.collapsed && !hadSelection
+                                        val downPosition = down.position
+                                        val downTime = down.uptimeMillis
+                                        var isValidTap = wasCollapsed
+
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            if (event.changes.size > 1) {
+                                                isValidTap = false
+                                            }
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if ((change.position - downPosition).getDistance() > touchSlop) {
+                                                isValidTap = false
+                                            }
+                                            if (change.changedToUpIgnoreConsumed()) {
+                                                val duration = change.uptimeMillis - downTime
+                                                if (isValidTap && duration < longPressTimeout) {
+                                                    pendingLongPressCorrection = false
+                                                    val layout = textLayoutResult
+                                                    if (layout != null) {
+                                                        val offset = layout.getOffsetForPosition(change.position)
+                                                        if (offset in article.contentRaw.indices) {
+                                                            val word = extractWordAtOffset(article.contentRaw, offset)
+                                                            if (word.isNotBlank()) {
+                                                                val ctx = findContextSentence(article.contentRaw, word)
+                                                                onEvent(AIReadingEvent.TranslateText(word, ctx))
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                break
+                                            }
+                                        }
+                                    }
+                                }
                         )
                     }
 
@@ -1692,15 +1769,20 @@ private fun ArticleContentScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        OutlinedButton(
+                        val backBtnBg = if (isDark) colorScheme.surfaceContainerHigh else NemoNeutrals.Gray200
+                        LiquidButton(
                             onClick = { onEvent(AIReadingEvent.ResetReader) },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp),
-                            shape = CircleShape,
-                            border = BorderStroke(1.dp, colorScheme.primary)
+                            backgroundColor = backBtnBg,
+                            shape = CircleShape
                         ) {
-                            Text(stringResource(R.string.learn_reading_btn_back_to_config), fontWeight = FontWeight.Bold)
+                            Text(
+                                text = stringResource(R.string.learn_reading_btn_back_to_config),
+                                fontWeight = FontWeight.Bold,
+                                color = colorScheme.onSurface
+                            )
                         }
 
                         LiquidButton(
@@ -1781,6 +1863,11 @@ private fun ArticleContentScreen(
             Spacer(Modifier.height(navBarBottom + 24.dp))
         }
     }
+
+    FloatingTextToolbarPopup(
+        toolbar = customTextToolbar,
+        topSafePaddingDp = statusBarTop + 60.dp + 12.dp
+    )
 }
 
 /**
@@ -2244,10 +2331,10 @@ private fun ErrorScreen(
 }
 
 /**
- * 利用 Java BreakIterator 按日语词边界提取点击位置所在的单词
+ * 利用 Java BreakIterator 按日语词边界提取点击位置所在的单词范围
  */
-private fun extractWordAtOffset(text: String, offset: Int): String {
-    if (text.isEmpty() || offset < 0 || offset >= text.length) return ""
+private fun extractWordRangeAtOffset(text: String, offset: Int): TextRange? {
+    if (text.isEmpty() || offset < 0 || offset >= text.length) return null
 
     val iterator = BreakIterator.getWordInstance(Locale.JAPAN)
     iterator.setText(text)
@@ -2258,12 +2345,24 @@ private fun extractWordAtOffset(text: String, offset: Int): String {
     var end = iterator.following(offset)
     if (end == BreakIterator.DONE) end = text.length
 
-    val word = text.substring(start, end).trim()
+    while (start < end && text[start].isWhitespace()) start++
+    while (end > start && text[end - 1].isWhitespace()) end--
+    if (start >= end) return null
+
+    val word = text.substring(start, end)
 
     // 过滤纯标点、空白和换行
     return if (word.isNotBlank() && !word.all { it.isWhitespace() || it in "。、！？「」『』（）…・〜ー—\n\r" }) {
-        word
-    } else ""
+        TextRange(start, end)
+    } else null
+}
+
+/**
+ * 利用 Java BreakIterator 按日语词边界提取点击位置所在的单词
+ */
+private fun extractWordAtOffset(text: String, offset: Int): String {
+    val range = extractWordRangeAtOffset(text, offset) ?: return ""
+    return text.substring(range.start, range.end)
 }
 
 /**

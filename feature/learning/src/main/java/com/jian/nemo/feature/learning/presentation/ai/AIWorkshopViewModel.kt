@@ -13,6 +13,7 @@ import com.jian.nemo.core.domain.model.AIExercise
 import com.jian.nemo.core.domain.model.AIGradeResult
 import com.jian.nemo.core.domain.model.AIExerciseHistory
 import com.jian.nemo.core.domain.model.AIReadingArticle
+import com.jian.nemo.core.domain.model.AIWordTranslation
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.domain.repository.AIWorkshopRepository
@@ -64,7 +65,12 @@ data class AIWorkshopUiState(
     val aiModel: String = "",
     val playingAudioId: String? = null,           // 当前正在播放的音频 ID
     val switchedConfigName: String? = null,       // 切换配置时短暂显示的别名
-    val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID
+    val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID,
+    val showTranslationSheet: Boolean = false,
+    val translatingText: String = "",
+    val translationResult: AIWordTranslation? = null,
+    val isTranslating: Boolean = false,
+    val translationError: String? = null
 )
 
 
@@ -77,6 +83,8 @@ sealed interface AIWorkshopEvent {
     data class UpdateWorkshopMode(val mode: WorkshopMode) : AIWorkshopEvent
     object QuickSwitchPlatform : AIWorkshopEvent
     data class SpeakText(val text: String, val id: String) : AIWorkshopEvent
+    data class TranslateText(val text: String, val contextSentence: String) : AIWorkshopEvent
+    object CloseTranslationSheet : AIWorkshopEvent
 }
 
 
@@ -343,6 +351,19 @@ class AIWorkshopViewModel @Inject constructor(
             is AIWorkshopEvent.SpeakText -> {
                 audioRepository.playTts(event.text, id = event.id)
             }
+            is AIWorkshopEvent.TranslateText -> {
+                translateWord(event.text, event.contextSentence)
+            }
+            is AIWorkshopEvent.CloseTranslationSheet -> {
+                _uiState.update {
+                    it.copy(
+                        showTranslationSheet = false,
+                        translationResult = null,
+                        isTranslating = false,
+                        translationError = null
+                    )
+                }
+            }
         }
     }
 
@@ -539,6 +560,65 @@ class AIWorkshopViewModel @Inject constructor(
                     )
                 }
             }
+        }
+    }
+
+    private fun translateWord(text: String, contextSentence: String) {
+        if (text.isBlank()) return
+        if (aiApiKey.isBlank()) {
+            _uiState.update {
+                it.copy(
+                    showTranslationSheet = true,
+                    translatingText = text,
+                    isTranslating = false,
+                    translationResult = null,
+                    translationError = context.getString(R.string.learning_ai_reading_toast_api_key_missing)
+                )
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    showTranslationSheet = true,
+                    translatingText = text,
+                    isTranslating = true,
+                    translationResult = null,
+                    translationError = null
+                )
+            }
+
+            val result = aiClient.translateWordOrPhrase(
+                platform = aiPlatform,
+                apiKey = aiApiKey,
+                baseUrl = aiBaseUrl.takeIf { it.isNotBlank() },
+                model = aiModel,
+                text = text,
+                contextSentence = contextSentence
+            )
+
+            result.fold(
+                onSuccess = { translation ->
+                    _uiState.update {
+                        it.copy(
+                            translationResult = translation,
+                            isTranslating = false
+                        )
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            isTranslating = false,
+                            translationError = context.getString(
+                                R.string.learning_ai_reading_format_translate_failed,
+                                error.localizedMessage ?: error.message ?: ""
+                            )
+                        )
+                    }
+                }
+            )
         }
     }
 }

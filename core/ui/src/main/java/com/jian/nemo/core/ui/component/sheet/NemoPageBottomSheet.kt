@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -85,6 +86,7 @@ fun NemoPageBottomSheet(
     ),
     containerColor: Color = MaterialTheme.colorScheme.background,
     scrimColor: Color = Color.Black.copy(alpha = 0.45f),
+    wrapContentHeight: Boolean = false,
     onDismissRequest: (slideOut: () -> Unit) -> Unit = { slideOut -> slideOut() },
     content: @Composable BoxScope.(slideOut: () -> Unit) -> Unit
 ) {
@@ -157,7 +159,12 @@ fun NemoPageBottomSheet(
                     translationY = offset.value
                 }
                 .layout { measurable, constraints ->
-                    val unboundedConstraints = constraints.copy(maxHeight = Constraints.Infinity)
+                    val maxCardHeight = if (wrapContentHeight) {
+                        (bottomSheetHeight + 32.dp).roundToPx()
+                    } else {
+                        Constraints.Infinity
+                    }
+                    val unboundedConstraints = constraints.copy(maxHeight = maxCardHeight)
                     val placeable = measurable.measure(unboundedConstraints)
                     layout(placeable.width, constraints.maxHeight) {
                         // 底部延伸 32.dp 消除回弹间隙
@@ -168,7 +175,13 @@ fun NemoPageBottomSheet(
                         if (!isReady) isReady = true
                     }
                 }
-                .height(bottomSheetHeight + 32.dp)
+                .then(
+                    if (wrapContentHeight) {
+                        Modifier.heightIn(max = bottomSheetHeight + 32.dp)
+                    } else {
+                        Modifier.height(bottomSheetHeight + 32.dp)
+                    }
+                )
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
