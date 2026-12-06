@@ -91,10 +91,6 @@ private val Level2Dark = HeatmapPalette.Level2Dark
 private val Level3Dark = HeatmapPalette.Level3Dark
 private val Level4Dark = HeatmapPalette.Level4Dark
 
-// 粒子高光核心色
-private val DotGlowLight = HeatmapPalette.DotGlowLight
-private val DotGlowDark = HeatmapPalette.DotGlowDark
-
 /**
  * 学习热力图卡片（融合 Dither 点阵粒子微光呼吸 + 果冻弹性滑动探针与解压触感）
  */
@@ -536,54 +532,6 @@ private fun HeatmapContent(
                                     size = Size(drawBlockSize, drawBlockSize),
                                     cornerRadius = drawCornerRadius
                                 )
-
-                                val glowColor = if (isDarkTheme) DotGlowDark else DotGlowLight
-
-                                when (day.level) {
-                                    1 -> {
-                                        drawCircle(
-                                            color = glowColor.copy(alpha = 0.45f * dynamicAlpha),
-                                            radius = with(density) { (1.2f * particleScale).dp.toPx() },
-                                            center = Offset(centerX, centerY)
-                                        )
-                                    }
-                                    2 -> {
-                                        val offset2 = with(density) { (2.4f * particleScale).dp.toPx() }
-                                        val dotRadius = with(density) { (1.1f * particleScale).dp.toPx() }
-                                        val alpha2 = 0.55f * dynamicAlpha
-                                        drawCircle(glowColor.copy(alpha = alpha2), dotRadius, Offset(centerX - offset2, centerY - offset2))
-                                        drawCircle(glowColor.copy(alpha = alpha2), dotRadius, Offset(centerX + offset2, centerY + offset2))
-                                    }
-                                    3 -> {
-                                        val offset3 = with(density) { (3.0f * particleScale).dp.toPx() }
-                                        val dotRadius = with(density) { (1.1f * particleScale).dp.toPx() }
-                                        val centerRadius = with(density) { (1.6f * particleScale).dp.toPx() }
-                                        val alpha3 = 0.7f * dynamicAlpha
-                                        drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX - offset3, centerY - offset3))
-                                        drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX + offset3, centerY - offset3))
-                                        drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX - offset3, centerY + offset3))
-                                        drawCircle(glowColor.copy(alpha = alpha3), dotRadius, Offset(centerX + offset3, centerY + offset3))
-                                        drawCircle(glowColor.copy(alpha = 0.85f * dynamicAlpha), centerRadius, Offset(centerX, centerY))
-                                    }
-                                    4 -> {
-                                        val offset4 = with(density) { (3.2f * particleScale).dp.toPx() }
-                                        val dotRadius = with(density) { (1.2f * particleScale).dp.toPx() }
-                                        val centerRadius = with(density) { (2.0f * particleScale).dp.toPx() }
-                                        val alpha4 = 0.85f * dynamicAlpha
-
-                                        drawCircle(
-                                            color = glowColor.copy(alpha = 0.25f * dynamicAlpha),
-                                            radius = with(density) { (4.5f * particleScale).dp.toPx() },
-                                            center = Offset(centerX, centerY)
-                                        )
-                                        listOf(-offset4, 0f, offset4).forEach { dx ->
-                                            listOf(-offset4, 0f, offset4).forEach { dy ->
-                                                val r = if (dx == 0f && dy == 0f) centerRadius else dotRadius
-                                                drawCircle(glowColor.copy(alpha = alpha4), r, Offset(centerX + dx, centerY + dy))
-                                            }
-                                        }
-                                    }
-                                }
                             }
                         }
                     }

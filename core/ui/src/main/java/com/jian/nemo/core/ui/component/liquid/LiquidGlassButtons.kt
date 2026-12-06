@@ -12,8 +12,12 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -150,6 +154,7 @@ fun LiquidGlassButton(
     contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
     content: @Composable RowScope.() -> Unit
 ) {
+    val debouncedOnClick = rememberDebouncedOnClick(onClick = onClick)
     val animationScope = rememberCoroutineScope()
     val interactiveHighlight = remember(isInteractive, animationScope) {
         if (isInteractive) InteractiveHighlight(animationScope = animationScope) else null
@@ -260,7 +265,7 @@ fun LiquidGlassButton(
                 interactionSource = null,
                 indication = if (isInteractive) null else LocalIndication.current,
                 role = Role.Button,
-                onClick = onClick
+                onClick = debouncedOnClick
             )
             .then(
                 if (interactiveHighlight != null) {
@@ -392,4 +397,22 @@ fun ColoredLiquidGlassButton(
         contentPadding = contentPadding,
         content = content
     )
+}
+
+@Composable
+internal fun rememberDebouncedOnClick(
+    intervalMs: Long = 350L,
+    onClick: () -> Unit
+): () -> Unit {
+    val currentOnClick by rememberUpdatedState(onClick)
+    var lastClickTime by remember { mutableLongStateOf(0L) }
+    return remember(intervalMs) {
+        {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastClickTime >= intervalMs) {
+                lastClickTime = now
+                currentOnClick()
+            }
+        }
+    }
 }

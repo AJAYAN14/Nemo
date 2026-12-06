@@ -111,6 +111,21 @@ object TestResultPalette {
     val SecondaryTextLight = NemoTextLight
     val DividerDark = Color(0xFF38383A)
     val DividerLight = Color(0xFFC6C6C8)
+
+    val CardBorderSideLight = Color(0xFFD1D1D6)
+    val CardBorderSideDark = Color(0xFF3A3A3C)
+    val CardBorderBottomLight = Color(0xFFAEAEB2)
+    val CardBorderBottomDark = Color(0xFF636366)
+    val BadgeSurfaceLight = Color(0xFFF2F2F7)
+    val BadgeSurfaceDark = Color(0xFF1C1C1E)
+    val BadgeTextLight = Color(0xFF6C6C70)
+    val BadgeTextDark = Color(0xFF98989D)
+    val ProgressTrackLight = Color(0xFFE5E5EA)
+    val ProgressTrackDark = Color(0xFF2C2C2E)
+    val ContentWordTrackLight = NemoPrimary
+    val ContentWordTrackDark = NemoPrimaryDark
+    val ContentGrammarTrackLight = Color(0xFFB8DAFF)
+    val ContentGrammarTrackDark = Color(0xFF1F4D85)
 }
 
 // ==============================================
@@ -643,27 +658,31 @@ object ActivityRingPalette {
 
 object HeatmapPalette {
     val Level0 = Color(0xFFF1F5F9)
-    val Level1 = Color(0xFFFFD7D5)
-    val Level2 = Color(0xFFFFA39E)
-    val Level3 = Color(0xFFFF4D4F)
-    val Level4 = Color(0xFFCF1322)
+    val Level1 = Color(0xFF93C5FD)
+    val Level2 = Color(0xFF3B82F6)
+    val Level3 = Color(0xFF1D4ED8)
+    val Level4 = Color(0xFF172554)
 
     val Level0Dark = Color(0xFF1E2430)
-    val Level1Dark = Color(0xFF3F2020)
-    val Level2Dark = Color(0xFF742929)
-    val Level3Dark = Color(0xFFBD3131)
-    val Level4Dark = Color(0xFFF04A4A)
+    val Level1Dark = Color(0xFF1E3A8A)
+    val Level2Dark = Color(0xFF2563EB)
+    val Level3Dark = Color(0xFF60A5FA)
+    val Level4Dark = Color(0xFF93C5FD)
 
     val DotGlowLight = Color(0xFFFFFFFF)
-    val DotGlowDark = Color(0xFFFFECEB)
+    val DotGlowDark = Color(0xFFEFF6FF)
 }
 
 object StatisticsPalette {
     val AlertGold = Color(0xFFFFD60A)        // 系统黄关注色 (System Yellow: 深色/空间 #FFD60A)
     val CompositeOrange = Color(0xFFFF9500)  // 系统橙 (System Orange: 浅色 #FF9500)
     val EarlyRed = Color(0xFFFF3B30)         // 系统红 (System Red: 浅色 #FF3B30)
+    val EarlyRedDark = Color(0xFFFF453A)     // 系统红 (System Red: 深色 #FF453A)
+    val CompositeOrangeDark = Color(0xFFFF9F0A) // 系统橙 (System Orange: 深色 #FF9F0A)
     val DevelopingBlue = Color(0xFF007AFF)   // 系统蓝 (System Blue: 浅色 #007AFF)
+    val DevelopingBlueDark = Color(0xFF0A84FF) // 系统蓝 (System Blue: 深色 #0A84FF)
     val MatureGreen = Color(0xFF34C759)      // 系统绿 (System Green: 浅色 #34C759)
+    val MatureGreenDark = Color(0xFF30D158)  // 系统绿 (System Green: 深色 #30D158)
     val ExpertPurple = Color(0xFFAF52DE)     // 系统紫 (System Purple: 浅色 #AF52DE)
     val GrowthAccentGold = Color(0xFFFFCC00) // 系统黄 (System Yellow: 浅色 #FFCC00)
 

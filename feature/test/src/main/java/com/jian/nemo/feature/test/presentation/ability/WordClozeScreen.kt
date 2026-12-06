@@ -936,6 +936,7 @@ private fun ReadyView(
             // 底部辅助区：包含橙色大圆角“提交”主按钮的扁平三键式底栏
             Row(
                 modifier = Modifier
+                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .height(72.dp)
                     .padding(horizontal = 8.dp),

@@ -100,6 +100,7 @@ fun LiquidButton(
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val debouncedOnClick = rememberDebouncedOnClick(onClick = onClick)
     val animationScope = rememberCoroutineScope()
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -187,7 +188,7 @@ fun LiquidButton(
                 interactionSource = null,
                 indication = if (isInteractive) null else LocalIndication.current,
                 role = null,
-                onClick = onClick
+                onClick = debouncedOnClick
             ),
         contentAlignment = contentAlignment,
         content = {

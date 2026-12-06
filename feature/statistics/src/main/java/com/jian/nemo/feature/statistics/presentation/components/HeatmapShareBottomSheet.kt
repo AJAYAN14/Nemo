@@ -1,42 +1,53 @@
 package com.jian.nemo.feature.statistics.presentation.components
 
 import android.widget.Toast
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.jian.nemo.feature.statistics.R
-import com.jian.nemo.core.ui.component.sheet.NemoModalBottomSheet
+import com.jian.nemo.core.designsystem.theme.NemoPrimary
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.sheet.NemoPageBottomSheet
+import com.jian.nemo.core.ui.component.sheet.NemoSheetTopBar
 import com.jian.nemo.feature.statistics.ActivityHeatmapUiState
+import com.jian.nemo.feature.statistics.R
 import com.jian.nemo.feature.statistics.util.ShareBitmapHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /**
- * 学习成就海报分享预览底板
- *
- * 使用 NemoModalBottomSheet 展示海报缩放预览，提供「保存图片」与「分享给好友」两个操作按钮。
- * 海报通过 GraphicsLayer 捕获为高清 Bitmap。
+ * 学习成就海报分享预览抽屉
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HeatmapShareBottomSheet(
     uiState: ActivityHeatmapUiState,
@@ -45,32 +56,30 @@ fun HeatmapShareBottomSheet(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val graphicsLayer = rememberGraphicsLayer()
-    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     var isSaving by remember { mutableStateOf(false) }
     var isSharing by remember { mutableStateOf(false) }
 
-    NemoModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    ) {
+    NemoPageBottomSheet(
+        onDismissed = onDismiss,
+        wrapContentHeight = true,
+        containerColor = Color.White
+    ) { slideOut ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp),
+                .padding(top = 12.dp, bottom = navBarBottom + 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 标题
-            Text(
-                text = stringResource(R.string.stats_share_title_achievement),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(bottom = 20.dp)
+            NemoSheetTopBar(
+                title = stringResource(R.string.stats_share_title_achievement),
+                onBack = slideOut
             )
 
-            // 海报预览区（包裹在 GraphicsLayer 中用于截图）
+            Spacer(modifier = Modifier.height(12.dp))
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -80,6 +89,7 @@ fun HeatmapShareBottomSheet(
             ) {
                 Box(
                     modifier = Modifier
+                        .fillMaxWidth()
                         .drawWithContent {
                             graphicsLayer.record {
                                 this@drawWithContent.drawContent()
@@ -89,29 +99,29 @@ fun HeatmapShareBottomSheet(
                 ) {
                     HeatmapSharePoster(
                         uiState = uiState,
-                        isDarkTheme = isDarkTheme
+                        isDarkTheme = false,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // 操作按钮行
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // 保存图片
-                OutlinedButton(
+                LiquidButton(
                     onClick = {
-                        if (isSaving || isSharing) return@OutlinedButton
+                        if (isSaving || isSharing) return@LiquidButton
                         isSaving = true
                         scope.launch {
                             try {
                                 val success = ShareBitmapHelper.saveToPictures(context, graphicsLayer)
                                 Toast.makeText(
                                     context,
-                                    if (success) context.getString(R.string.stats_share_toast_save_success) else context.getString(R.string.stats_share_toast_save_failed),
+                                    if (success) context.getString(R.string.stats_share_toast_save_success)
+                                    else context.getString(R.string.stats_share_toast_save_failed),
                                     Toast.LENGTH_SHORT
                                 ).show()
                             } catch (e: CancellationException) {
@@ -130,32 +140,30 @@ fun HeatmapShareBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
-                    shape = RoundedRectangle(14.dp),
-                    enabled = !isSaving && !isSharing
+                    backgroundColor = Color(0xFFF1F5F9),
+                    shape = CircleShape,
+                    useSoftShadow = false,
+                    isInteractive = !isSaving && !isSharing
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(18.dp),
-                            strokeWidth = 2.dp
+                            strokeWidth = 2.dp,
+                            color = Color(0xFF0F172A)
                         )
                     } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                        Text(
+                            text = stringResource(R.string.stats_share_btn_save_image),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF0F172A)
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.stats_share_btn_save_image),
-                        fontWeight = FontWeight.SemiBold
-                    )
                 }
 
-                // 分享给好友
-                Button(
+                LiquidButton(
                     onClick = {
-                        if (isSharing || isSaving) return@Button
+                        if (isSharing || isSaving) return@LiquidButton
                         isSharing = true
                         scope.launch {
                             try {
@@ -163,7 +171,11 @@ fun HeatmapShareBottomSheet(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                Toast.makeText(context, context.getString(R.string.stats_share_toast_failed), Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.stats_share_toast_failed),
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             } finally {
                                 isSharing = false
                             }
@@ -172,9 +184,9 @@ fun HeatmapShareBottomSheet(
                     modifier = Modifier
                         .weight(1f)
                         .height(48.dp),
-                    shape = RoundedRectangle(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                    enabled = !isSharing && !isSaving
+                    backgroundColor = NemoPrimary,
+                    shape = CircleShape,
+                    isInteractive = !isSaving && !isSharing
                 ) {
                     if (isSharing) {
                         CircularProgressIndicator(
@@ -183,17 +195,13 @@ fun HeatmapShareBottomSheet(
                             color = Color.White
                         )
                     } else {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                        Text(
+                            text = stringResource(R.string.stats_share_btn_share_friend),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
                         )
                     }
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.stats_share_btn_share_friend),
-                        fontWeight = FontWeight.SemiBold
-                    )
                 }
             }
         }

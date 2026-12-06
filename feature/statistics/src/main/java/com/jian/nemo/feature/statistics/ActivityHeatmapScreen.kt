@@ -3,10 +3,12 @@ package com.jian.nemo.feature.statistics
 import com.jian.nemo.core.designsystem.theme.screenBackground
 
 import androidx.compose.animation.AnimatedVisibility
-
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,7 +19,6 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.*
@@ -54,9 +55,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -533,12 +538,22 @@ private fun MemoryPanoramaCard(
     modifier: Modifier = Modifier
 ) {
     val containerColor = if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainer else Color.White
+    val isInPreview = LocalInspectionMode.current
+    val haptic = LocalHapticFeedback.current
+    var selectedBucketId by remember { mutableStateOf<String?>(null) }
+    var hasEntered by remember { mutableStateOf(isInPreview) }
 
+    LaunchedEffect(Unit) {
+        hasEntered = true
+    }
+
+    val maxRatio = remember(data.buckets) {
+        data.buckets.maxOfOrNull { it.ratio }?.coerceAtLeast(0.01f) ?: 1f
+    }
 
     Surface(
         shape = RoundedRectangle(26.dp),
         color = containerColor,
-
         modifier = modifier
             .fillMaxWidth()
             .softCardShadow(borderRadius = 26.dp, isDark = isDarkTheme)
@@ -547,170 +562,150 @@ private fun MemoryPanoramaCard(
             modifier = Modifier
                 .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
                 .padding(24.dp),
-            verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.Top
+            verticalArrangement = if (fillHeight) Arrangement.SpaceBetween else Arrangement.spacedBy(20.dp)
         ) {
-            Column {
-            // Header: Icon and Title
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    val iconStyle = LocalSettingIconStyle.current
-                    val isSoftTranslucent = (iconStyle == SettingIconStyle.SOFT_TRANSLUCENT)
-                    val baseColor = SystemColors.Green
-                    val containerBg = if (isSoftTranslucent) {
-                        if (isDarkTheme) baseColor.copy(alpha = 0.20f) else StatisticsPalette.EmeraldBgLight
-                    } else {
-                        baseColor
-                    }
-                    val iconTint = if (isSoftTranslucent) {
-                        if (isDarkTheme) StatisticsPalette.EmeraldTextDark else StatisticsPalette.EmeraldTextLight
-                    } else {
-                        Color.White
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .background(
-                                color = containerBg,
-                                shape = RoundedRectangle(10.dp)
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Memory,
-                            contentDescription = null,
-                            tint = iconTint,
-                            modifier = Modifier.size(24.dp) // 严格 2:3 黄金比例 (36 * 2/3 = 24.dp)
-                        )
-                    }
-                    Text(
-                        text = stringResource(R.string.stats_heatmap_title_panorama),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-                
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    shape = RoundedRectangle(8.dp)
-                ) {
-                    EntranceCountUpText(
-                        targetValue = data.totalCount,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        suffix = stringResource(R.string.stats_heatmap_suffix_items),
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // 独立分段记忆稳定度比例条（保留 4 色清晰区隔，段内采用克制的同色系邻近微渐变）
-            val validBuckets = remember(data.buckets) {
-                data.buckets
-                    .filter { it.ratio > 0f }
-                    .map { bucket ->
-                        val color = runCatching { Color(android.graphics.Color.parseColor(bucket.color)) }
-                            .getOrDefault(NemoPrimary)
-                        bucket.ratio.coerceAtLeast(0.02f) to CleanGradientUtils.buildAnalogousHorizontalBrush(color)
-                    }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(14.dp)
-                    .clip(RoundedRectangle(7.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f))
-            ) {
-                if (validBuckets.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        validBuckets.forEach { (weight, brush) ->
-                            Box(
-                                modifier = Modifier
-                                    .weight(weight)
-                                    .fillMaxHeight()
-                                    .clip(RoundedRectangle(3.dp))
-                                    .background(brush)
-                            )
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Legend
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                data.buckets.forEach { bucket ->
-                    LegendItem(bucket)
-                }
-            }
-            }
-
-            Column {
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Divider
-                HorizontalDivider(
-                    modifier = Modifier.fillMaxWidth(),
-                    thickness = 0.5.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                Text(
+                    text = stringResource(R.string.stats_heatmap_title_panorama),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Text(
+                    text = stringResource(R.string.stats_heatmap_format_total_count, data.totalCount),
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFamily = Rubik,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                )
+            }
 
-                // Grid Stats
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    data.buckets.forEach { bucket ->
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.weight(1f)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (fillHeight) Modifier.weight(1f, fill = false) else Modifier),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                data.buckets.forEach { bucket ->
+                    val bucketColor = resolvePanoramaBucketColor(bucket.id, isDarkTheme)
+                    val slotBg = bucketColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
+                    val isSelected = selectedBucketId == bucket.id
+                    val isDimmed = selectedBucketId != null && !isSelected
+
+                    val targetAlpha = if (isDimmed) 0.35f else 1f
+                    val animatedAlpha by animateFloatAsState(
+                        targetValue = targetAlpha,
+                        animationSpec = tween(durationMillis = 200),
+                        label = "bucketAlpha"
+                    )
+                    val targetFillRatio = if (hasEntered) {
+                        (bucket.ratio / maxRatio).coerceIn(0.30f, 1f)
+                    } else {
+                        0f
+                    }
+                    val animatedFillRatio by animateFloatAsState(
+                        targetValue = targetFillRatio,
+                        animationSpec = spring(
+                            dampingRatio = 0.78f,
+                            stiffness = Spring.StiffnessLow
+                        ),
+                        label = "bucketFill"
+                    )
+                    val animatedScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.03f else 1f,
+                        animationSpec = spring(
+                            dampingRatio = 0.7f,
+                            stiffness = Spring.StiffnessMediumLow
+                        ),
+                        label = "bucketScale"
+                    )
+
+                    val percentText = "${(bucket.ratio * 100).toInt()}%"
+                    val interactionSource = remember { MutableInteractionSource() }
+
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(animatedAlpha)
+                            .scale(animatedScale)
+                            .semantics(mergeDescendants = true) {
+                                stateDescription = if (isSelected) percentText else ""
+                            }
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null
+                            ) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedBucketId = if (isSelected) null else bucket.id
+                            }
+                    ) {
+                        EntranceCountUpText(
+                            targetValue = bucket.count,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = Rubik,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(104.dp)
+                                .clip(RoundedRectangle(16.dp))
+                                .background(slotBg)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(
+                                            width = 2.dp,
+                                            color = bucketColor,
+                                            shape = RoundedRectangle(16.dp)
+                                        )
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .padding(6.dp),
+                            contentAlignment = Alignment.BottomCenter
                         ) {
-                            EntranceCountUpText(
-                                targetValue = bucket.count,
-                                style = MaterialTheme.typography.headlineSmall.copy(
-                                    fontFamily = Rubik,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = bucket.label,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                                letterSpacing = 1.sp
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "${(bucket.ratio * 100).toInt()}%",
-                                style = MaterialTheme.typography.labelMedium.copy(
-                                    fontFamily = Rubik,
-                                    fontWeight = FontWeight.Bold
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .fillMaxHeight(animatedFillRatio)
+                                    .clip(RoundedRectangle(11.dp))
+                                    .background(bucketColor)
+                                    .padding(top = 6.dp),
+                                contentAlignment = Alignment.TopCenter
+                            ) {
+                                Text(
+                                    text = percentText,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = Rubik,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = Color.White
+                                )
+                            }
                         }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Text(
+                            text = bucket.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+                        )
                     }
                 }
             }
@@ -718,23 +713,13 @@ private fun MemoryPanoramaCard(
     }
 }
 
-@Composable
-private fun LegendItem(bucket: PanoramaBucket) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .background(
-                    color = Color(android.graphics.Color.parseColor(bucket.color)),
-                    shape = RoundedRectangle(2.dp)
-                )
-        )
-        Text(
-            text = bucket.label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            fontWeight = FontWeight.Medium
-        )
+private fun resolvePanoramaBucketColor(bucketId: String, isDarkTheme: Boolean): Color {
+    return when (bucketId) {
+        "young_early" -> if (isDarkTheme) StatisticsPalette.EarlyRedDark else StatisticsPalette.EarlyRed
+        "young_developing" -> if (isDarkTheme) StatisticsPalette.CompositeOrangeDark else StatisticsPalette.CompositeOrange
+        "mature" -> if (isDarkTheme) StatisticsPalette.DevelopingBlueDark else StatisticsPalette.DevelopingBlue
+        "expert" -> if (isDarkTheme) StatisticsPalette.MatureGreenDark else StatisticsPalette.MatureGreen
+        else -> if (isDarkTheme) StatisticsPalette.DevelopingBlueDark else StatisticsPalette.DevelopingBlue
     }
 }
 

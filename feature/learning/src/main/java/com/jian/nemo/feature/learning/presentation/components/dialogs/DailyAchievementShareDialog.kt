@@ -1,11 +1,11 @@
 package com.jian.nemo.feature.learning.presentation.components.dialogs
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toArgb
@@ -37,7 +38,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jian.nemo.core.designsystem.R as DesignR
-import com.jian.nemo.core.ui.R as CoreUiR
+import com.jian.nemo.core.ui.component.dialog.NemoWindowBlurBehind
 import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.core.ui.util.PosterExportHelper
 import com.jian.nemo.feature.learning.R
@@ -121,30 +122,16 @@ fun DailyAchievementShareDialog(
             dismissOnClickOutside = true
         )
     ) {
-        // 外层：半透明全屏深色景深遮罩（点击外部可关闭）
-        Box(
+        NemoWindowBlurBehind(dimAmount = 0.45f)
+
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.58f))
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onDismissRequest
-                ),
-            contentAlignment = Alignment.Center
+                .systemBarsPadding()
+                .padding(horizontal = 24.dp)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier
-                    .padding(horizontal = 24.dp)
-                    .widthIn(max = 420.dp)
-                    .fillMaxWidth()
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {} // 消费内部点击，防止误触发关闭
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
                 // 1. 纯粹的海报卡片（包裹在 GraphicsLayer 中直角满幅录制，外层圆角展示）
                 Surface(
                     shape = RoundedRectangle(26.dp),
@@ -301,7 +288,18 @@ fun DailyAchievementShareDialog(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.Center
                             ) {
-                                val shareLogoBitmap = ImageBitmap.imageResource(id = CoreUiR.drawable.ic_nemo_splash_logo)
+                                val shareLogoBitmap = remember(context) {
+                                    val options = BitmapFactory.Options().apply {
+                                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                                    }
+                                    BitmapFactory.decodeResource(
+                                        context.resources,
+                                        R.drawable.ic_nemo_share_logo,
+                                        options
+                                    )?.apply {
+                                        setHasMipMap(true)
+                                    }?.asImageBitmap()
+                                } ?: ImageBitmap.imageResource(id = R.drawable.ic_nemo_share_logo)
                                 val shareLogoPainter = remember(shareLogoBitmap) {
                                     BitmapPainter(image = shareLogoBitmap, filterQuality = FilterQuality.High)
                                 }
@@ -484,5 +482,4 @@ fun DailyAchievementShareDialog(
             }
         }
     }
-}
 }

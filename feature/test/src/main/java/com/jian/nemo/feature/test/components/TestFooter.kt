@@ -40,6 +40,7 @@ fun TestFooter(
 
     Row(
         modifier = Modifier
+            .widthIn(max = 560.dp)
             .fillMaxWidth()
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)

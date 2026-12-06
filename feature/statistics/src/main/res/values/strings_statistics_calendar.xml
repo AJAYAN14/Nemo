@@ -11,6 +11,7 @@
     <string name="stats_heatmap_label_above_avg">超过平均</string>
     <string name="stats_heatmap_label_steady_progress">稳步前进</string>
     <string name="stats_heatmap_suffix_items"> 项</string>
+    <string name="stats_heatmap_format_total_count">共 %1$d 项</string>
 
     <string name="stats_heatmap_bucket_early">初识</string>
     <string name="stats_heatmap_bucket_developing">熟悉</string>

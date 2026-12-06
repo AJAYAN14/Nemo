@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.kyant.backdrop.Backdrop
@@ -33,14 +35,18 @@ fun UnifiedTestScreen(
     progressContent: @Composable () -> Unit,
     testContent: @Composable () -> Unit,
     footerContent: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
+    contentMaxWidth: Dp = Dp.Unspecified
 ) {
     UnifiedTestScreen(
         headerContentWithBackdrop = { _ -> headerContent() },
         progressContent = progressContent,
         testContent = testContent,
         footerContentWithBackdrop = { _ -> footerContent() },
-        modifier = modifier
+        modifier = modifier,
+        backgroundColor = backgroundColor,
+        contentMaxWidth = contentMaxWidth
     )
 }
 
@@ -50,14 +56,18 @@ fun UnifiedTestScreen(
     progressContent: @Composable () -> Unit,
     testContent: @Composable () -> Unit,
     footerContent: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
+    contentMaxWidth: Dp = Dp.Unspecified
 ) {
     UnifiedTestScreen(
         headerContentWithBackdrop = headerContentWithBackdrop,
         progressContent = progressContent,
         testContent = testContent,
         footerContentWithBackdrop = { _ -> footerContent() },
-        modifier = modifier
+        modifier = modifier,
+        backgroundColor = backgroundColor,
+        contentMaxWidth = contentMaxWidth
     )
 }
 
@@ -67,14 +77,18 @@ fun UnifiedTestScreen(
     progressContent: @Composable () -> Unit,
     testContent: @Composable () -> Unit,
     footerContentWithBackdrop: @Composable (Backdrop) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
+    contentMaxWidth: Dp = Dp.Unspecified
 ) {
     UnifiedTestScreen(
         headerContentWithBackdrop = { _ -> headerContent() },
         progressContent = progressContent,
         testContent = testContent,
         footerContentWithBackdrop = footerContentWithBackdrop,
-        modifier = modifier
+        modifier = modifier,
+        backgroundColor = backgroundColor,
+        contentMaxWidth = contentMaxWidth
     )
 }
 
@@ -84,13 +98,15 @@ fun UnifiedTestScreen(
     progressContent: @Composable () -> Unit,
     testContent: @Composable () -> Unit,
     footerContentWithBackdrop: @Composable (Backdrop) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
+    contentMaxWidth: Dp = Dp.Unspecified
 ) {
-    val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val isDark = backgroundColor.luminance() < 0.5f
 
     val menuExpandedState = remember { mutableStateOf(false) }
     val menuDataState = remember { mutableStateOf<TestMenuData?>(null) }
+    val isInspection = LocalInspectionMode.current
     val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
@@ -103,11 +119,10 @@ fun UnifiedTestScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-            // 1. 底层全量画布（滚动内容整体录入 backdrop，提供真实折射源）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
+                    .then(if (isInspection) Modifier else Modifier.layerBackdrop(backdrop))
             ) {
                 // 底层实色背景（录入 backdrop，消除空白区域透明空洞）
                 Box(
@@ -121,9 +136,20 @@ fun UnifiedTestScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = statusBarTop + 60.dp + 16.dp)
+                        .padding(top = statusBarTop + 60.dp + 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    val contentModifier = if (contentMaxWidth != Dp.Unspecified) {
+                        Modifier
+                            .fillMaxWidth()
+                            .widthIn(max = contentMaxWidth)
+                            .padding(horizontal = 16.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                    }
+                    Column(modifier = contentModifier) {
                         progressContent()
                         Spacer(modifier = Modifier.height(16.dp))
                         testContent()
@@ -156,6 +182,7 @@ fun UnifiedTestScreen(
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
+                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
                     .padding(bottom = 24.dp)
             ) {

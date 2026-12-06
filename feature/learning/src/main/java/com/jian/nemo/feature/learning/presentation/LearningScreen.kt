@@ -36,12 +36,10 @@ import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Report
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.ui.text.style.TextAlign
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import androidx.compose.material3.Text
@@ -63,7 +61,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -71,7 +68,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -180,13 +176,6 @@ fun LearningScreen(
     val learningBackdrop = rememberLayerBackdrop()
     var triggerWaitingBlast by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    // 动态高斯模糊半径 (0dp -> 18dp 平滑过渡，展示分享海报时自动触发背景模糊遮罩)
-    val animatedBlurRadius by animateDpAsState(
-        targetValue = if (showSharePosterDialog) 18.dp else 0.dp,
-        animationSpec = tween(durationMillis = 240),
-        label = "learningBlur"
-    )
-
     val remainingTaskCount = if (uiState.learningMode == LearningMode.Word)
         uiState.wordList.size
     else
@@ -227,7 +216,7 @@ fun LearningScreen(
                     .fillMaxSize()
                     .layerBackdrop(learningBackdrop)
             ) {
-                if (!isPlainCanvas) {
+                if (isWaiting) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -248,23 +237,6 @@ fun LearningScreen(
                                             Color.White.copy(alpha = 0f)
                                         )
                                     }
-                                )
-                            )
-                    )
-                }
-
-                // 当结算完成时，在最外层绘制贯穿系统状态栏的顶部主题色渐变光晕
-                if (isFinished) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(300.dp)
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        MaterialTheme.colorScheme.primary.copy(alpha = if (isDarkTheme) 0.22f else 0.14f),
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0f)
-                                    )
                                 )
                             )
                     )
@@ -297,10 +269,6 @@ fun LearningScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(
-                            if (animatedBlurRadius > 0.dp) Modifier.blur(radius = animatedBlurRadius)
-                            else Modifier
-                        )
                         .padding(bottom = navBarBottom)
                         .then(
                             if (isPlainCardActive || isFinished) Modifier else Modifier.padding(horizontal = 16.dp)
@@ -434,7 +402,7 @@ fun LearningScreen(
                     .padding(bottom = 8.dp)
             ) {
                 if (isFinished) {
-                    // 结算状态下：极简轻量化顶部导航（CommonHeader 架构，居中打卡徽章，右侧分享）
+                    // 结算状态下：极简轻量化顶部导航（仅保留返回与分享按钮）
                     CommonHeader(
                         title = "",
                         onBack = onNavigateBack,
@@ -442,27 +410,6 @@ fun LearningScreen(
                         backdrop = learningBackdrop,
                         backButtonSize = 48.dp,
                         chromaticAberration = false,
-                        centerContent = {
-                            Surface(
-                                shape = CircleShape,
-                                color = if (isDarkTheme) LearningPalette.BannerOrangeBgDark else LearningPalette.BannerOrangeBgLight,
-                                border = BorderStroke(1.dp, if (isDarkTheme) LearningPalette.BannerOrangeBorderDark else LearningPalette.BannerOrangeBorderLight)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(text = "🔥", fontSize = 13.sp)
-                                    Text(
-                                        text = stringResource(R.string.learn_screen_badge_daily_streak, uiState.dailyStreak),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isDarkTheme) LearningPalette.BannerOrangeTextDark else LearningPalette.BannerOrangeTextLight
-                                    )
-                                }
-                            }
-                        },
                         actions = {
                             FrostedLiquidGlassButton(
                                 onClick = { showSharePosterDialog = true },
@@ -920,7 +867,7 @@ fun WordLearningContent(
                 val remainingWords = (uiState.dailyGoal - uiState.completedToday).coerceAtLeast(0)
                 LearningFinishedContent(
                     title = stringResource(R.string.learn_screen_finish_micro_session_title),
-                    subtitle = stringResource(R.string.learn_screen_finish_micro_session_words_subtitle, uiState.dailyStreak, remainingWords),
+                    subtitle = stringResource(R.string.learn_screen_finish_micro_session_words_helper, remainingWords),
                     completedToday = uiState.completedToday,
                     dailyGoal = uiState.dailyGoal,
                     dailyStreak = uiState.dailyStreak,
@@ -961,6 +908,7 @@ fun WordLearningContent(
                     tomorrowReviewForecastCount = uiState.tomorrowReviewForecastCount,
                     todayDueReviewCount = uiState.todayDueReviewCount,
                     isGrandAchievement = uiState.isTodayFullyCompleted,
+                    hasSessionActivity = false,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
                     onConfirmBonus = { bonusCount, bonusMode ->
@@ -1165,7 +1113,7 @@ fun GrammarLearningContent(
                 val remainingGrammars = (uiState.dailyGoal - uiState.completedToday).coerceAtLeast(0)
                 LearningFinishedContent(
                     title = stringResource(R.string.learn_screen_finish_micro_session_title),
-                    subtitle = stringResource(R.string.learn_screen_finish_micro_session_grammars_subtitle, uiState.dailyStreak, remainingGrammars),
+                    subtitle = stringResource(R.string.learn_screen_finish_micro_session_grammars_helper, remainingGrammars),
                     completedToday = uiState.completedToday,
                     dailyGoal = uiState.dailyGoal,
                     dailyStreak = uiState.dailyStreak,
@@ -1206,6 +1154,7 @@ fun GrammarLearningContent(
                     tomorrowReviewForecastCount = uiState.tomorrowReviewForecastCount,
                     todayDueReviewCount = uiState.todayDueReviewCount,
                     isGrandAchievement = uiState.isTodayFullyCompleted,
+                    hasSessionActivity = false,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
                     onConfirmBonus = { bonusCount, bonusMode ->

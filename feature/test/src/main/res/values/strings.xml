@@ -8,6 +8,7 @@
     <string name="test_sorting_feedback_correct">回答正确！</string>
     <string name="test_sorting_feedback_wrong">回答错误</string>
     <string name="test_sorting_label_correct_answer">正确答案</string>
+    <string name="test_sorting_label_options">候选假名</string>
 
     <!-- 单词填空测验 (WordClozeScreen) -->
     <string name="test_cloze_title_level_selection">选择单词填空等级</string>
@@ -310,6 +311,20 @@
     <string name="test_result_quote_great">太棒了！继续保持！</string>
     <string name="test_result_quote_good">不错！离成功又近了一步！</string>
     <string name="test_result_quote_cheer">别灰心，温故而知新！</string>
+    <string name="test_result_badge_accuracy">本次正确率</string>
+    <string name="test_result_cd_daruma">测试结果达摩插画</string>
+    <string name="test_result_stat_correct_title">答对题数</string>
+    <string name="test_result_stat_wrong_title">答错题数</string>
+    <string name="test_result_stat_time_title">总用时</string>
+    <string name="test_result_format_total_slash">/ %1$d</string>
+    <string name="test_result_unit_question">题</string>
+    <string name="test_result_format_today_label">今日 (%1$d次)</string>
+    <string name="test_result_label_content_short">内容</string>
+    <string name="test_result_format_content_short">词%1$d%% · 语%2$d%%</string>
+    <string name="test_result_sub_cheer">本次共 %1$d 题，先巩固薄弱词汇吧</string>
+    <string name="test_result_sub_good">基础已稳，再巩固 %1$d 题会更扎实</string>
+    <string name="test_result_sub_great">发挥稳定，仅 %1$d 题出现小失误</string>
+    <string name="test_result_sub_perfect">本轮 %1$d 题全部一次命中</string>
 
     <!-- 能力工坊 (AbilityWorkshopScreen & AbilityExitDialog) -->
     <string name="test_ability_workshop_listening_title">听力挑战</string>

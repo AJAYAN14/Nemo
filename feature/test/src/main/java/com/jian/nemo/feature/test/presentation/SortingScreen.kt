@@ -1,54 +1,118 @@
 package com.jian.nemo.feature.test.presentation
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.content.Context
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.keyframes
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Cancel
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import com.jian.nemo.feature.test.R
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.kyant.backdrop.Backdrop
-import androidx.compose.foundation.BorderStroke
+import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.NemoDanger
 import com.jian.nemo.core.designsystem.theme.NemoDangerDark
-import com.jian.nemo.core.designsystem.theme.NemoNeutrals
+import com.jian.nemo.core.designsystem.theme.NemoErrorContainerDark
+import com.jian.nemo.core.designsystem.theme.NemoErrorContainerLight
+import com.jian.nemo.core.designsystem.theme.NemoInputFillDark
+import com.jian.nemo.core.designsystem.theme.NemoInputFillLight
+import com.jian.nemo.core.designsystem.theme.NemoOnErrorContainerDark
+import com.jian.nemo.core.designsystem.theme.NemoOnErrorContainerLight
+import com.jian.nemo.core.designsystem.theme.NemoOnSecondaryContainerDark
+import com.jian.nemo.core.designsystem.theme.NemoOnSecondaryContainerLight
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
+import com.jian.nemo.core.designsystem.theme.NemoPrimaryContainerDark
+import com.jian.nemo.core.designsystem.theme.NemoPrimaryContainerLight
 import com.jian.nemo.core.designsystem.theme.NemoPrimaryDark
 import com.jian.nemo.core.designsystem.theme.NemoSecondary
+import com.jian.nemo.core.designsystem.theme.NemoSecondaryContainerDark
+import com.jian.nemo.core.designsystem.theme.NemoSecondaryContainerLight
 import com.jian.nemo.core.designsystem.theme.NemoSecondaryDark
+import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackground
+import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackgroundDark
+import com.jian.nemo.core.designsystem.theme.NemoSurfaceCard
+import com.jian.nemo.core.designsystem.theme.NemoSurfaceCardDark
 import com.jian.nemo.core.designsystem.theme.NotoSerifSC
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.domain.model.ExplanationPayload
 import com.jian.nemo.core.domain.model.SortableChar
 import com.jian.nemo.core.domain.model.TestQuestion
+import com.jian.nemo.core.domain.model.Word
+import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.liquid.LiquidButton
-import com.jian.nemo.core.ui.modifier.softCardShadow
-import com.jian.nemo.feature.test.components.QuestionExplanationCard
+import com.jian.nemo.feature.test.R
 import com.jian.nemo.feature.test.TestViewModel
+import com.jian.nemo.feature.test.components.QuestionExplanationCard
+import com.jian.nemo.feature.test.components.SimpleProgressIndicator
+import com.jian.nemo.feature.test.components.TestFooter
+import com.jian.nemo.feature.test.components.TestHeaderActions
+import com.jian.nemo.feature.test.components.TestHeaderCenterContent
+import com.jian.nemo.feature.test.components.UnifiedTestScreen
+import com.kyant.backdrop.Backdrop
 import kotlin.math.abs
 
 private fun getSystemAccentColor(charId: String, isDark: Boolean): Color {
@@ -77,56 +141,112 @@ private fun getSystemAccentColor(charId: String, isDark: Boolean): Color {
 
 enum class ChipStatus { NORMAL, CORRECT, WRONG }
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalAnimationApi::class)
 @Composable
 fun SortingScreen(
     viewModel: TestViewModel
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val questions = uiState.questions
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
     val currentQuestion = questions.getOrNull(uiState.currentIndex) as? TestQuestion.Sorting ?: return
 
-    Box(
+    SortingScreenContent(
+        currentQuestion = currentQuestion,
+        questions = questions,
+        currentIndex = uiState.currentIndex,
+        userAnswerChars = uiState.userAnswerChars,
+        answeredCount = uiState.questions.count { it.isAnswered },
+        totalCount = uiState.questions.size,
+        timeLimitSeconds = uiState.timeLimitSeconds,
+        timeRemainingSeconds = uiState.timeRemainingSeconds,
+        isAutoAdvancing = uiState.isAutoAdvancing,
+        onBack = { viewModel.confirmExitTest() },
+        onToggleFavorite = { wordId, isFavorite -> viewModel.toggleFavorite(wordId, isFavorite) },
+        onPause = { viewModel.pauseTest() },
+        onSelectChar = { char -> viewModel.selectSortableChar(char) },
+        onDeselectChar = { char -> viewModel.deselectSortableChar(char) },
+        onPrev = { viewModel.previousQuestion() },
+        onNext = { viewModel.nextQuestion() },
+        onSubmit = { viewModel.submitAnswer() },
+        onFinish = { viewModel.finishTest() }
+    )
+}
+
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+fun SortingScreenContent(
+    currentQuestion: TestQuestion.Sorting,
+    questions: List<TestQuestion>,
+    currentIndex: Int,
+    userAnswerChars: List<SortableChar>,
+    answeredCount: Int,
+    totalCount: Int,
+    timeLimitSeconds: Int,
+    timeRemainingSeconds: Int,
+    isAutoAdvancing: Boolean,
+    onBack: () -> Unit,
+    onToggleFavorite: (Int, Boolean) -> Unit,
+    onPause: () -> Unit,
+    onSelectChar: (SortableChar) -> Unit,
+    onDeselectChar: (SortableChar) -> Unit,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onSubmit: () -> Unit,
+    onFinish: () -> Unit
+) {
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isInspection = LocalInspectionMode.current
+    val windowBackgroundColor = if (isDark) NemoSurfaceBackgroundDark else NemoSurfaceCard
+
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(windowBackgroundColor)
     ) {
-        com.jian.nemo.feature.test.components.UnifiedTestScreen(
+        val isTabletLandscape = maxWidth >= 840.dp
+        val isTabletPortrait = maxWidth in 600.dp..<840.dp
+        val contentMaxWidth = when {
+            isTabletLandscape -> 900.dp
+            isTabletPortrait -> 600.dp
+            else -> Dp.Unspecified
+        }
+
+        UnifiedTestScreen(
+            backgroundColor = windowBackgroundColor,
+            contentMaxWidth = contentMaxWidth,
             headerContentWithBackdrop = { backdrop: Backdrop ->
-                com.jian.nemo.core.ui.component.common.CommonHeader(
+                val effectiveBackdrop = if (isInspection) null else backdrop
+                CommonHeader(
                     title = "",
-                    onBack = { viewModel.confirmExitTest() },
+                    onBack = onBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
+                    backdrop = effectiveBackdrop,
                     backButtonSize = 48.dp,
                     centerContent = {
-                        com.jian.nemo.feature.test.components.TestHeaderCenterContent(
-                            timeLimitSeconds = uiState.timeLimitSeconds,
-                            timeRemainingSeconds = uiState.timeRemainingSeconds,
-                            backdrop = backdrop
+                        TestHeaderCenterContent(
+                            timeLimitSeconds = timeLimitSeconds,
+                            timeRemainingSeconds = timeRemainingSeconds,
+                            backdrop = effectiveBackdrop
                         )
                     },
                     actions = {
-                        com.jian.nemo.feature.test.components.TestHeaderActions(
+                        TestHeaderActions(
                             word = currentQuestion.word,
-                            onToggleFavorite = { wordId, isFavorite -> viewModel.toggleFavorite(wordId, isFavorite) },
-                            onPause = { viewModel.pauseTest() },
-                            backdrop = backdrop
+                            onToggleFavorite = onToggleFavorite,
+                            onPause = onPause,
+                            backdrop = effectiveBackdrop
                         )
                     }
                 )
             },
             progressContent = {
-                com.jian.nemo.feature.test.components.SimpleProgressIndicator(
-                    current = uiState.questions.count { it.isAnswered },
-                    total = uiState.questions.size
+                SimpleProgressIndicator(
+                    current = answeredCount,
+                    total = totalCount
                 )
             },
             testContent = {
                 AnimatedContent(
-                    targetState = uiState.currentIndex,
+                    targetState = currentIndex,
                     transitionSpec = {
                         if (targetState > initialState) {
                             slideInHorizontally(animationSpec = tween(300)) { width -> width } togetherWith
@@ -139,126 +259,191 @@ fun SortingScreen(
                     label = "sorting_question_transition"
                 ) { targetIndex ->
                     val questionAtTarget = questions.getOrNull(targetIndex) as? TestQuestion.Sorting ?: return@AnimatedContent
-                    val shakeOffset = remember { androidx.compose.animation.core.Animatable(0f) }
+                    val shakeOffset = remember { Animatable(0f) }
+                    val userAnswer = if (targetIndex == currentIndex) userAnswerChars else questionAtTarget.userAnswer
 
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Card(
+                    if (isTabletLandscape) {
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 8.dp, bottom = 20.dp)
-                                .softCardShadow(borderRadius = 20.dp, isDark = isDark),
-                            colors = CardDefaults.cardColors(
-                                containerColor = if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f) else Color.White
-                            ),
-                            shape = RoundedRectangle(20.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                            )
+                                .padding(top = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(32.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
                             Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 26.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
+                                modifier = Modifier.weight(0.95f),
+                                horizontalAlignment = Alignment.Start
                             ) {
-                                Surface(
-                                    shape = RoundedRectangle(8.dp),
-                                    color = if (isDark) SystemColors.BlueDark.copy(alpha = 0.15f) else SystemColors.Blue.copy(alpha = 0.10f)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.test_sorting_tag_word),
-                                        color = if (isDark) SystemColors.BlueDark else SystemColors.Blue,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(14.dp))
-                                Text(
-                                    text = questionAtTarget.word.chinese,
-                                    style = MaterialTheme.typography.headlineLarge.copy(
-                                        fontFamily = NotoSerifSC,
-                                        fontSize = 32.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 0.5.sp,
-                                        lineHeight = 42.sp
-                                    ),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                SortingPromptSection(
+                                    chinese = questionAtTarget.word.chinese,
+                                    isDark = isDark,
+                                    showInstruction = false
                                 )
-                                Spacer(modifier = Modifier.height(10.dp))
+                                if (questionAtTarget.isAnswered) {
+                                    Spacer(modifier = Modifier.height(16.dp))
+                                }
+                                SortingFeedback(
+                                    question = questionAtTarget,
+                                    shakeOffset = shakeOffset
+                                )
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1.05f),
+                                horizontalAlignment = Alignment.Start
+                            ) {
                                 Text(
                                     text = stringResource(R.string.test_sorting_instruction_word),
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                                     ),
-                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                    modifier = Modifier.padding(start = 2.dp, bottom = 10.dp)
                                 )
+                                AnswerContainer(
+                                    question = questionAtTarget,
+                                    userAnswer = userAnswer,
+                                    shakeOffset = shakeOffset.value,
+                                    minHeight = 128.dp,
+                                    onDeselect = onDeselectChar
+                                )
+                                Spacer(modifier = Modifier.height(20.dp))
+                                if (!questionAtTarget.isAnswered) {
+                                    OptionsSection(
+                                        options = questionAtTarget.options,
+                                        isLandscapeContainer = true,
+                                        isDark = isDark,
+                                        onSelect = onSelectChar
+                                    )
+                                } else {
+                                    QuestionExplanationCard(
+                                        payload = ExplanationPayload.WordSummary(
+                                            japanese = questionAtTarget.word.japanese,
+                                            hiragana = questionAtTarget.word.hiragana,
+                                            meaning = questionAtTarget.word.chinese
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
                             }
                         }
-
-                        AnswerContainer(
-                            question = questionAtTarget,
-                            userAnswer = if (targetIndex == uiState.currentIndex) uiState.userAnswerChars else questionAtTarget.userAnswer,
-                            shakeOffset = shakeOffset.value,
-                            onDeselect = { char -> viewModel.deselectSortableChar(char) }
-                        )
-
-                        Spacer(modifier = Modifier.height(24.dp))
-
-                        SortingFeedback(
-                            question = questionAtTarget,
-                            shakeOffset = shakeOffset
-                        )
-
-                        if (questionAtTarget.isAnswered) {
-                            Spacer(modifier = Modifier.height(16.dp))
-                            QuestionExplanationCard(
-                                payload = ExplanationPayload.WordSummary(
-                                    japanese = questionAtTarget.word.japanese,
-                                    hiragana = questionAtTarget.word.hiragana,
-                                    meaning = questionAtTarget.word.chinese
-                                ),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-
-                        AnimatedVisibility(
-                            visible = !questionAtTarget.isAnswered,
-                            enter = expandVertically() + fadeIn(),
-                            exit = shrinkVertically() + fadeOut(),
-                            label = "options_visibility"
+                    } else {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.Start
                         ) {
-                            Column {
-                                Spacer(modifier = Modifier.height(16.dp))
-                                OptionsContainer(
-                                    options = questionAtTarget.options,
-                                    onSelect = { char -> viewModel.selectSortableChar(char) }
+                            SortingPromptSection(
+                                chinese = questionAtTarget.word.chinese,
+                                isDark = isDark
+                            )
+                            Spacer(modifier = Modifier.height(18.dp))
+                            AnswerContainer(
+                                question = questionAtTarget,
+                                userAnswer = userAnswer,
+                                shakeOffset = shakeOffset.value,
+                                minHeight = 108.dp,
+                                onDeselect = onDeselectChar
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            SortingFeedback(
+                                question = questionAtTarget,
+                                shakeOffset = shakeOffset
+                            )
+                            if (questionAtTarget.isAnswered) {
+                                Spacer(modifier = Modifier.height(12.dp))
+                                QuestionExplanationCard(
+                                    payload = ExplanationPayload.WordSummary(
+                                        japanese = questionAtTarget.word.japanese,
+                                        hiragana = questionAtTarget.word.hiragana,
+                                        meaning = questionAtTarget.word.chinese
+                                    ),
+                                    modifier = Modifier.fillMaxWidth()
                                 )
+                            }
+                            AnimatedVisibility(
+                                visible = !questionAtTarget.isAnswered,
+                                enter = expandVertically() + fadeIn(),
+                                exit = shrinkVertically() + fadeOut(),
+                                label = "options_visibility"
+                            ) {
+                                Column(modifier = Modifier.padding(top = 6.dp)) {
+                                    OptionsSection(
+                                        options = questionAtTarget.options,
+                                        isLandscapeContainer = false,
+                                        isDark = isDark,
+                                        onSelect = onSelectChar
+                                    )
+                                }
                             }
                         }
                     }
                 }
             },
             footerContentWithBackdrop = { backdrop: Backdrop ->
-                com.jian.nemo.feature.test.components.TestFooter(
-                    onPrev = { viewModel.previousQuestion() },
-                    onNext = { viewModel.nextQuestion() },
-                    onSubmit = { viewModel.submitAnswer() },
-                    onFinish = { viewModel.finishTest() },
-                    canGoPrev = uiState.currentIndex > 0,
-                    canSubmit = uiState.userAnswerChars.isNotEmpty(),
+                val effectiveBackdrop = if (isInspection) null else backdrop
+                TestFooter(
+                    onPrev = onPrev,
+                    onNext = onNext,
+                    onSubmit = onSubmit,
+                    onFinish = onFinish,
+                    canGoPrev = currentIndex > 0,
+                    canSubmit = userAnswerChars.isNotEmpty(),
                     isAnswered = currentQuestion.isAnswered,
-                    isLastQuestion = uiState.currentIndex == uiState.questions.size - 1,
+                    isLastQuestion = currentIndex == questions.size - 1,
                     submitText = stringResource(R.string.test_sorting_btn_check),
-                    isAutoAdvancing = uiState.isAutoAdvancing,
-                    backdrop = backdrop
+                    isAutoAdvancing = isAutoAdvancing,
+                    backdrop = effectiveBackdrop
                 )
             }
         )
+    }
+}
+
+@Composable
+private fun SortingPromptSection(
+    chinese: String,
+    isDark: Boolean,
+    showInstruction: Boolean = true
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 2.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.Start
+    ) {
+        Surface(
+            shape = RoundedRectangle(8.dp),
+            color = if (isDark) NemoPrimaryContainerDark else NemoPrimaryContainerLight
+        ) {
+            Text(
+                text = stringResource(R.string.test_sorting_tag_word),
+                color = if (isDark) NemoPrimaryDark else NemoPrimary,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        Text(
+            text = chinese,
+            style = MaterialTheme.typography.headlineLarge.copy(
+                fontFamily = NotoSerifSC,
+                fontSize = 34.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.4.sp,
+                lineHeight = 44.sp
+            ),
+            textAlign = TextAlign.Start,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        if (showInstruction) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = stringResource(R.string.test_sorting_instruction_word),
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                ),
+                textAlign = TextAlign.Start
+            )
+        }
     }
 }
 
@@ -268,14 +453,15 @@ private fun AnswerContainer(
     question: TestQuestion.Sorting,
     userAnswer: List<SortableChar>,
     shakeOffset: Float,
+    minHeight: Dp,
     onDeselect: (SortableChar) -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val containerColor by animateColorAsState(
         targetValue = when {
-            question.isAnswered && question.isCorrect -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-            question.isAnswered && !question.isCorrect -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-            else -> if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f) else Color.White
+            question.isAnswered && question.isCorrect -> if (isDark) NemoSecondaryContainerDark else NemoSecondaryContainerLight
+            question.isAnswered && !question.isCorrect -> if (isDark) NemoErrorContainerDark else NemoErrorContainerLight
+            else -> if (isDark) NemoSurfaceCardDark else NemoSurfaceBackground
         },
         label = "answerContainerColor"
     )
@@ -284,38 +470,40 @@ private fun AnswerContainer(
         modifier = Modifier
             .fillMaxWidth()
             .offset(x = shakeOffset.dp)
-            .softCardShadow(borderRadius = 24.dp, isDark = isDark)
-            .background(containerColor, RoundedRectangle(24.dp))
-            .border(
-                1.dp,
-                if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedRectangle(24.dp)
-            )
-            .padding(20.dp)
-            .heightIn(min = 100.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically)
+            .background(containerColor, RoundedRectangle(22.dp))
+            .padding(18.dp)
+            .heightIn(min = minHeight),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.Start),
+        verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically)
     ) {
         if (userAnswer.isEmpty()) {
-            Box(modifier = Modifier.fillMaxWidth().height(60.dp), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
                 Text(
                     text = stringResource(R.string.test_sorting_placeholder_build_answer),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f),
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
         } else {
-            userAnswer.forEachIndexed { index, char ->
+            val isInspection = LocalInspectionMode.current
+            userAnswer.forEach { char ->
                 key(char.id) {
-                    val animProgress = remember { androidx.compose.animation.core.Animatable(0f) }
+                    val animProgress = remember { Animatable(if (isInspection) 1f else 0f) }
                     LaunchedEffect(char.id) {
-                        animProgress.animateTo(
-                            targetValue = 1f,
-                            animationSpec = spring(
-                                dampingRatio = 0.5f,
-                                stiffness = 300f
+                        if (!isInspection) {
+                            animProgress.animateTo(
+                                targetValue = 1f,
+                                animationSpec = spring(
+                                    dampingRatio = 0.5f,
+                                    stiffness = 300f
+                                )
                             )
-                        )
+                        }
                     }
                     val rotation = remember(char.id) { ((-8..8).random()).toFloat() }
 
@@ -344,34 +532,36 @@ private fun AnswerContainer(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OptionsContainer(
+private fun OptionsSection(
     options: List<SortableChar>,
+    isLandscapeContainer: Boolean,
+    isDark: Boolean,
     onSelect: (SortableChar) -> Unit
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
-    Box(
-        modifier = Modifier
+    val ghostColor = if (isDark) NemoInputFillDark.copy(alpha = 0.19f) else NemoInputFillLight.copy(alpha = 0.08f)
+    val poolModifier = if (isLandscapeContainer) {
+        Modifier
             .fillMaxWidth()
-            .softCardShadow(borderRadius = 24.dp, isDark = isDark)
-            .background(
-                if (isDark) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                else Color.White,
-                RoundedRectangle(24.dp)
-            )
-            .border(
-                1.dp,
-                if (isDark) Color.White.copy(alpha = 0.08f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                RoundedRectangle(24.dp)
-            )
-            .padding(vertical = 20.dp, horizontal = 16.dp)
-    ) {
+            .background(ghostColor, RoundedRectangle(24.dp))
+            .padding(18.dp)
+    } else {
+        Modifier.fillMaxWidth()
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(R.string.test_sorting_label_options),
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+            modifier = Modifier.padding(start = 4.dp, bottom = 12.dp)
+        )
+
         FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            modifier = poolModifier,
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.Start),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            options.forEachIndexed { index, char ->
+            options.forEach { char ->
                 val animProgress by animateFloatAsState(
                     targetValue = if (char.isSelected) 0f else 1f,
                     animationSpec = spring(
@@ -381,17 +571,24 @@ private fun OptionsContainer(
                     label = "optionLiquidAnim_${char.id}"
                 )
 
-                Box {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 62.dp, height = 56.dp)
+                            .background(ghostColor, RoundedRectangle(16.dp))
+                    )
                     SortableChip(
                         char = char,
                         isSelected = false,
                         backgroundColor = null,
                         enabled = !char.isSelected,
-                        modifier = Modifier.graphicsLayer {
-                            alpha = animProgress
-                            scaleX = 0.5f + animProgress * 0.5f
-                            scaleY = 0.5f + animProgress * 0.5f
-                        },
+                        modifier = Modifier
+                            .size(width = 62.dp, height = 56.dp)
+                            .graphicsLayer {
+                                alpha = animProgress
+                                scaleX = 0.5f + animProgress * 0.5f
+                                scaleY = 0.5f + animProgress * 0.5f
+                            },
                         onClick = { if (!char.isSelected) onSelect(char) }
                     )
                 }
@@ -417,7 +614,7 @@ private fun SortableChip(
         status == ChipStatus.CORRECT -> if (isDark) NemoSecondaryDark else NemoSecondary
         status == ChipStatus.WRONG -> if (isDark) NemoDangerDark else NemoDanger
         isSelected -> backgroundColor ?: (if (isDark) NemoPrimaryDark else NemoPrimary)
-        else -> if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color.White
+        else -> if (isDark) NemoInputFillDark else NemoInputFillLight
     }
 
     val chipColor by animateColorAsState(
@@ -427,44 +624,53 @@ private fun SortableChip(
     )
 
     val textColor = if (isSelected || status != ChipStatus.NORMAL) Color.White else MaterialTheme.colorScheme.onSurface
-    val borderColor = if (isSelected || status != ChipStatus.NORMAL) {
-        Color.Transparent
-    } else if (isDark) {
-        Color.White.copy(alpha = 0.12f)
-    } else {
-        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-    }
-
     val chipShape = RoundedRectangle(16.dp)
-    val borderStroke = if (status == ChipStatus.NORMAL && !isSelected) {
-        BorderStroke(1.dp, borderColor)
-    } else null
 
-    LiquidButton(
-        onClick = {
-            if (enabled) {
-                hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            }
-        },
-        modifier = modifier,
-        backgroundColor = chipColor,
-        shape = chipShape,
-        border = borderStroke,
-        useSoftShadow = true,
-        isInteractive = true,
-        contentAlignment = Alignment.Center
-    ) {
+    if (LocalInspectionMode.current) {
         Box(
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+            modifier = modifier.background(chipColor, chipShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(
-                text = char.char.toString(),
-                color = textColor,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Box(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = char.char.toString(),
+                    color = textColor,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    } else {
+        LiquidButton(
+            onClick = {
+                if (enabled) {
+                    hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onClick()
+                }
+            },
+            modifier = modifier,
+            backgroundColor = chipColor,
+            shape = chipShape,
+            border = null,
+            elevation = 0.dp,
+            useSoftShadow = false,
+            isInteractive = true,
+            contentAlignment = Alignment.Center
+        ) {
+            Box(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = char.char.toString(),
+                    color = textColor,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
@@ -472,7 +678,7 @@ private fun SortableChip(
 @Composable
 private fun SortingFeedback(
     question: TestQuestion.Sorting,
-    shakeOffset: androidx.compose.animation.core.Animatable<Float, *>
+    shakeOffset: Animatable<Float, AnimationVector1D>
 ) {
     val context = LocalContext.current
     LaunchedEffect(question.isAnswered, question.isCorrect) {
@@ -501,31 +707,253 @@ private fun SortingFeedback(
         exit = slideOutVertically(targetOffsetY = { it / 2 }) + fadeOut()
     ) {
         val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        Card(
+        val bannerBg = when {
+            question.isCorrect -> if (isDark) NemoSecondaryContainerDark else NemoSecondaryContainerLight
+            else -> if (isDark) NemoErrorContainerDark else NemoErrorContainerLight
+        }
+        val contentTint = when {
+            question.isCorrect -> if (isDark) NemoOnSecondaryContainerDark else NemoOnSecondaryContainerLight
+            else -> if (isDark) NemoOnErrorContainerDark else NemoOnErrorContainerLight
+        }
+        val iconTint = when {
+            question.isCorrect -> if (isDark) NemoSecondaryDark else NemoSecondary
+            else -> if (isDark) NemoDangerDark else NemoDanger
+        }
+
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .softCardShadow(borderRadius = 24.dp, isDark = isDark),
-            colors = CardDefaults.cardColors(
-                containerColor = if (question.isCorrect) MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-            ),
-            shape = RoundedRectangle(24.dp)
+                .background(bannerBg, RoundedRectangle(20.dp))
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp, horizontal = 16.dp)
-            ) {
-                if (question.isCorrect) {
-                    Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(48.dp))
-                    Text(stringResource(R.string.test_sorting_feedback_correct), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.titleLarge)
-                } else {
-                    Icon(Icons.Filled.Cancel, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
-                    Text(stringResource(R.string.test_sorting_feedback_wrong), fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleLarge)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(stringResource(R.string.test_sorting_label_correct_answer), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
-                    Text(question.word.hiragana, color = MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black))
+            Icon(
+                imageVector = if (question.isCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(32.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(
+                        if (question.isCorrect) R.string.test_sorting_feedback_correct
+                        else R.string.test_sorting_feedback_wrong
+                    ),
+                    fontWeight = FontWeight.Black,
+                    color = contentTint,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                if (!question.isCorrect) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "${stringResource(R.string.test_sorting_label_correct_answer)}：${question.word.hiragana}",
+                        color = contentTint.copy(alpha = 0.88f),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
+                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SortingScreenPreviewHost() {
+    val sampleWord = Word(
+        id = 1,
+        rawId = "preview_1",
+        japanese = "図書館",
+        hiragana = "としょかん",
+        chinese = "图书馆",
+        level = "N5"
+    )
+    val charTo = SortableChar(char = 'と', id = "c1", isSelected = true)
+    val charSho = SortableChar(char = 'し', id = "c2", isSelected = true)
+    val charKa = SortableChar(char = 'か', id = "c3", isSelected = false)
+    val charN = SortableChar(char = 'ん', id = "c4", isSelected = false)
+    val question = TestQuestion.Sorting(
+        id = 1,
+        word = sampleWord,
+        options = listOf(charKa, charTo, charN, charSho),
+        userAnswer = listOf(charTo, charSho)
+    )
+    val userAnswerChars = listOf(charTo, charSho)
+
+    NemoTheme(darkTheme = false) {
+        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+        val windowBackgroundColor = if (isDark) NemoSurfaceBackgroundDark else NemoSurfaceCard
+
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(windowBackgroundColor)
+        ) {
+            val isTabletLandscape = maxWidth >= 840.dp
+            val isTabletPortrait = maxWidth in 600.dp..<840.dp
+            val contentMaxWidth = when {
+                isTabletLandscape -> 900.dp
+                isTabletPortrait -> 600.dp
+                else -> Dp.Unspecified
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                val containerModifier = if (contentMaxWidth != Dp.Unspecified) {
+                    Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                } else {
+                    Modifier.fillMaxWidth()
+                }
+                Column(
+                    modifier = containerModifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(48.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(NemoSurfaceBackground, RoundedRectangle(24.dp))
+                        )
+                        Box(
+                            modifier = Modifier
+                                .background(NemoSurfaceBackground, RoundedRectangle(20.dp))
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "02:45",
+                                style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .background(NemoSurfaceBackground, RoundedRectangle(24.dp))
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    SimpleProgressIndicator(current = 2, total = 5)
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    if (isTabletLandscape) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(32.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(0.95f)) {
+                                SortingPromptSection(
+                                    chinese = question.word.chinese,
+                                    isDark = isDark,
+                                    showInstruction = false
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1.05f)) {
+                                Text(
+                                    text = stringResource(R.string.test_sorting_instruction_word),
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                                    ),
+                                    modifier = Modifier.padding(start = 2.dp, bottom = 10.dp)
+                                )
+                                AnswerContainer(
+                                    question = question,
+                                    userAnswer = userAnswerChars,
+                                    shakeOffset = 0f,
+                                    minHeight = 128.dp,
+                                    onDeselect = {}
+                                )
+                                Spacer(modifier = Modifier.height(20.dp))
+                                OptionsSection(
+                                    options = question.options,
+                                    isLandscapeContainer = true,
+                                    isDark = isDark,
+                                    onSelect = {}
+                                )
+                            }
+                        }
+                    } else {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            SortingPromptSection(chinese = question.word.chinese, isDark = isDark)
+                            Spacer(modifier = Modifier.height(18.dp))
+                            AnswerContainer(
+                                question = question,
+                                userAnswer = userAnswerChars,
+                                shakeOffset = 0f,
+                                minHeight = 108.dp,
+                                onDeselect = {}
+                            )
+                            Spacer(modifier = Modifier.height(22.dp))
+                            OptionsSection(
+                                options = question.options,
+                                isLandscapeContainer = false,
+                                isDark = isDark,
+                                onSelect = {}
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .weight(0.38f)
+                            .height(52.dp)
+                            .background(NemoSurfaceBackground, RoundedRectangle(26.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.test_footer_btn_prev),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(0.62f)
+                            .height(52.dp)
+                            .background(NemoPrimary, RoundedRectangle(26.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = stringResource(R.string.test_sorting_btn_check),
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Preview(name = "Phone", widthDp = 390, heightDp = 844, showBackground = true)
+@Composable
+private fun SortingScreenPhonePreview() {
+    SortingScreenPreviewHost()
+}
+
+@Preview(name = "TabletPortrait", widthDp = 700, heightDp = 960, showBackground = true)
+@Composable
+private fun SortingScreenTabletPortraitPreview() {
+    SortingScreenPreviewHost()
+}
+
+@Preview(name = "TabletLandscape", widthDp = 1024, heightDp = 640, showBackground = true)
+@Composable
+private fun SortingScreenTabletLandscapePreview() {
+    SortingScreenPreviewHost()
 }

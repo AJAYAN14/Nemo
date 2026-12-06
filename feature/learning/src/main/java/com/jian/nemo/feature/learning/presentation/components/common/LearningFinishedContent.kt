@@ -13,7 +13,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +46,6 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +84,7 @@ import com.jian.nemo.core.designsystem.theme.BentoColors
 import com.jian.nemo.core.designsystem.theme.LearningPalette
 import com.jian.nemo.core.designsystem.theme.NemoKonfettiColors
 import com.jian.nemo.core.designsystem.theme.NemoTheme
+import com.jian.nemo.core.designsystem.theme.NemoVibrantThemeColors
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.dialog.BonusMode
 import com.jian.nemo.core.ui.component.dialog.BonusStudyDialog
@@ -101,6 +100,7 @@ import nl.dionsegijn.konfetti.compose.KonfettiView
 import nl.dionsegijn.konfetti.core.Party
 import nl.dionsegijn.konfetti.core.Position
 import nl.dionsegijn.konfetti.core.emitter.Emitter
+import java.time.LocalDate
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
@@ -125,6 +125,7 @@ fun LearningFinishedContent(
     todayDueReviewCount: Int = 0,
     dailyStreak: Int = 1,
     isGrandAchievement: Boolean = false,
+    hasSessionActivity: Boolean = true,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
     onConfirmBonus: (Int, BonusMode) -> Unit = { _, _ -> },
@@ -164,6 +165,9 @@ fun LearningFinishedContent(
 
     val digitFontFamily = remember {
         FontFamily(Font(DesignR.font.sf_text_medium, FontWeight.Medium))
+    }
+    val streakMarkerFontFamily = remember {
+        FontFamily(Font(DesignR.font.bebas_neue, FontWeight.Normal))
     }
 
     // 互斥三分类计算：旧词总数拆解为「顺畅巩固」与「反复攻克」，杜绝一词两算
@@ -245,6 +249,15 @@ fun LearningFinishedContent(
     } else {
         subtitle
     }
+    val dayEpoch = remember(isInspection) {
+        if (isInspection) 0 else LocalDate.now().toEpochDay().toInt()
+    }
+    val encouragementText = rememberDynamicEncouragement(
+        dailyStreak = dailyStreak,
+        isGrandAchievement = isGrandAchievement,
+        hasSessionActivity = hasSessionActivity,
+        daySeed = dayEpoch
+    )
 
     Box(
         modifier = modifier
@@ -301,15 +314,33 @@ fun LearningFinishedContent(
                         horizontalArrangement = Arrangement.spacedBy(28.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .weight(5f)
-                                .fillMaxHeight()
-                                .heightIn(min = 420.dp)
-                                .onGloballyPositioned { coords ->
-                                    botSlotBounds = coords.boundsInRoot()
-                                }
-                        )
+                                .fillMaxHeight(),
+                            horizontalAlignment = Alignment.Start
+                        ) {
+                            FinishedEditorialHeader(
+                                dailyStreak = dailyStreak,
+                                encouragementText = encouragementText,
+                                subtitle = subtitle,
+                                themePrimary = themePrimary,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                markerFontFamily = streakMarkerFontFamily,
+                                isExpanded = true
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .heightIn(min = 240.dp)
+                                    .onGloballyPositioned { coords ->
+                                        botSlotBounds = coords.boundsInRoot()
+                                    }
+                            )
+                        }
 
                         Column(
                             modifier = Modifier
@@ -417,7 +448,22 @@ fun LearningFinishedContent(
                             .heightIn(min = viewportMinHeight),
                         verticalArrangement = settledVerticalArrangement
                     ) {
-                        Spacer(modifier = Modifier.height(effectiveTopPadding.coerceAtLeast(0.dp)))
+                        Column(
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Spacer(modifier = Modifier.height((effectiveTopPadding + 14.dp).coerceAtLeast(0.dp)))
+                            FinishedEditorialHeader(
+                                dailyStreak = dailyStreak,
+                                encouragementText = encouragementText,
+                                subtitle = subtitle,
+                                themePrimary = themePrimary,
+                                textPrimary = textPrimary,
+                                textSecondary = textSecondary,
+                                markerFontFamily = streakMarkerFontFamily,
+                                isExpanded = false
+                            )
+                            Spacer(modifier = Modifier.height(26.dp))
+                        }
 
                         Column(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -1040,7 +1086,7 @@ private fun FinishedActionButtons(
                     useSoftShadow = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(54.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1073,7 +1119,7 @@ private fun FinishedActionButtons(
                     highlight = false,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(50.dp)
+                        .height(54.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1112,7 +1158,7 @@ private fun FinishedActionButtons(
                     highlight = false,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(54.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1144,7 +1190,7 @@ private fun FinishedActionButtons(
                     useSoftShadow = false,
                     modifier = Modifier
                         .weight(1f)
-                        .height(50.dp)
+                        .height(54.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -1203,12 +1249,163 @@ private fun FinishedActionButtons(
 }
 
 @Composable
+private fun rememberDynamicEncouragement(
+    dailyStreak: Int,
+    isGrandAchievement: Boolean,
+    hasSessionActivity: Boolean,
+    daySeed: Int
+): String {
+    val resIds = when {
+        !hasSessionActivity -> intArrayOf(
+            R.string.learn_finish_encourage_empty,
+            R.string.learn_finish_encourage_empty_b,
+            R.string.learn_finish_encourage_empty_c
+        )
+        isGrandAchievement && dailyStreak <= 1 -> intArrayOf(
+            R.string.learn_finish_encourage_day1_a,
+            R.string.learn_finish_encourage_day1_b,
+            R.string.learn_finish_encourage_day1_c
+        )
+        isGrandAchievement -> intArrayOf(
+            R.string.learn_finish_encourage_early_a,
+            R.string.learn_finish_encourage_early_b,
+            R.string.learn_finish_encourage_steady_a,
+            R.string.learn_finish_encourage_steady_b,
+            R.string.learn_finish_encourage_master_a,
+            R.string.learn_finish_encourage_master_b,
+            R.string.learn_finish_encourage_daily_01,
+            R.string.learn_finish_encourage_daily_02,
+            R.string.learn_finish_encourage_daily_03,
+            R.string.learn_finish_encourage_daily_04,
+            R.string.learn_finish_encourage_daily_05,
+            R.string.learn_finish_encourage_daily_06,
+            R.string.learn_finish_encourage_daily_07,
+            R.string.learn_finish_encourage_daily_08,
+            R.string.learn_finish_encourage_daily_09,
+            R.string.learn_finish_encourage_daily_10,
+            R.string.learn_finish_encourage_daily_11,
+            R.string.learn_finish_encourage_daily_12,
+            R.string.learn_finish_encourage_daily_13,
+            R.string.learn_finish_encourage_daily_14,
+            R.string.learn_finish_encourage_daily_15,
+            R.string.learn_finish_encourage_daily_16,
+            R.string.learn_finish_encourage_daily_17,
+            R.string.learn_finish_encourage_daily_18
+        )
+        else -> intArrayOf(
+            R.string.learn_finish_encourage_progress_a,
+            R.string.learn_finish_encourage_progress_b,
+            R.string.learn_finish_encourage_progress_c,
+            R.string.learn_finish_encourage_progress_d,
+            R.string.learn_finish_encourage_progress_e,
+            R.string.learn_finish_encourage_progress_f
+        )
+    }
+    val index = ((daySeed % resIds.size) + resIds.size) % resIds.size
+    return stringResource(resIds[index])
+}
+
+@Composable
+private fun FinishedEditorialHeader(
+    dailyStreak: Int,
+    encouragementText: String,
+    subtitle: String,
+    themePrimary: Color,
+    textPrimary: Color,
+    textSecondary: Color,
+    markerFontFamily: FontFamily,
+    isExpanded: Boolean = false,
+    modifier: Modifier = Modifier
+) {
+    val quoteFontSize = 24.sp
+    val quoteLineHeight = 32.sp
+    val subtitleFontSize = 15.sp
+    val subtitleLineHeight = 21.sp
+    val kickerFontSize = if (isExpanded) 11.5.sp else 11.sp
+    val kickerLetterSpacing = if (isExpanded) 2.2.sp else 2.sp
+    val numberFontSize = if (isExpanded) 72.sp else 64.sp
+    val unitFontSize = if (isExpanded) 15.sp else 14.sp
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = encouragementText,
+                fontSize = quoteFontSize,
+                fontFamily = FontFamily.Serif,
+                fontWeight = FontWeight.Medium,
+                lineHeight = quoteLineHeight,
+                letterSpacing = 0.2.sp,
+                color = textPrimary
+            )
+
+            if (subtitle.isNotBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = subtitleFontSize,
+                    fontWeight = FontWeight.Normal,
+                    lineHeight = subtitleLineHeight,
+                    letterSpacing = 0.2.sp,
+                    color = textSecondary
+                )
+            }
+        }
+
+        Column(
+            horizontalAlignment = Alignment.End
+        ) {
+            Text(
+                text = stringResource(R.string.learn_finish_editorial_kicker),
+                fontSize = kickerFontSize,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = kickerLetterSpacing,
+                color = themePrimary,
+                maxLines = 1
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            Row(
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Text(
+                    text = "${dailyStreak.coerceAtLeast(0)}",
+                    fontSize = numberFontSize,
+                    fontFamily = markerFontFamily,
+                    fontWeight = FontWeight.Normal,
+                    letterSpacing = 1.sp,
+                    lineHeight = numberFontSize * 0.9f,
+                    color = textPrimary
+                )
+                Text(
+                    text = stringResource(R.string.learn_finish_streak_unit_day),
+                    fontSize = unitFontSize,
+                    fontWeight = FontWeight.Normal,
+                    color = textSecondary,
+                    modifier = Modifier.padding(start = 5.dp, bottom = 7.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun FinishedPreviewScaffold(
     isDark: Boolean,
     showBonusCard: Boolean = true,
     showNextGroupButton: Boolean = !showBonusCard
 ) {
-    NemoTheme(darkTheme = isDark) {
+    NemoTheme(
+        darkTheme = isDark,
+        themeColor = NemoVibrantThemeColors.DragonFruitPink
+    ) {
         val backdrop = rememberLayerBackdrop()
         val bgColor = if (isDark) LearningPalette.WaitingBgDark else LearningPalette.WaitingBgLight
 
@@ -1234,7 +1431,7 @@ private fun FinishedPreviewScaffold(
                     sessionRelearnCount = 3,
                     tomorrowReviewForecastCount = 24,
                     todayDueReviewCount = 8,
-                    dailyStreak = 12,
+                    dailyStreak = 365,
                     showNextGroupButton = showNextGroupButton,
                     showBonusCard = showBonusCard,
                     topContentPadding = 68.dp
@@ -1248,29 +1445,6 @@ private fun FinishedPreviewScaffold(
                 backdrop = backdrop,
                 backButtonSize = 48.dp,
                 chromaticAberration = false,
-                centerContent = {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (isDark) LearningPalette.BannerOrangeBgDark else LearningPalette.BannerOrangeBgLight,
-                        border = BorderStroke(
-                            1.dp,
-                            if (isDark) LearningPalette.BannerOrangeBorderDark else LearningPalette.BannerOrangeBorderLight
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.learn_screen_badge_daily_streak, 12),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) LearningPalette.BannerOrangeTextDark else LearningPalette.BannerOrangeTextLight
-                            )
-                        }
-                    }
-                },
                 actions = {
                     FrostedLiquidGlassButton(
                         onClick = {},

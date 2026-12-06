@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
+import androidx.lifecycle.Lifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
@@ -360,39 +361,39 @@ fun NemoNavHost(
                     HomeScreen(
                 onNavigateToLearning = { mode ->
                     when (mode) {
-                        LearningMode.Word -> navController.navigate(NavDestination.wordLearning("GLOBAL"))
-                        LearningMode.Grammar -> navController.navigate(NavDestination.grammarLearning("GLOBAL"))
+                        LearningMode.Word -> navController.safeNavigate(NavDestination.wordLearning("GLOBAL"))
+                        LearningMode.Grammar -> navController.safeNavigate(NavDestination.grammarLearning("GLOBAL"))
                     }
                 },
                 onNavigateToKanaChart = {
-                    navController.navigate(NavDestination.KANA_CHART)
+                    navController.safeNavigate(NavDestination.KANA_CHART)
                 },
                 onNavigateToGrammarList = {
-                    navController.navigate(NavDestination.GRAMMAR_LIST)
+                    navController.safeNavigate(NavDestination.GRAMMAR_LIST)
                 },
                 onNavigateToHeatmap = {
-                    navController.navigate(NavDestination.ACTIVITY_HEATMAP)
+                    navController.safeNavigate(NavDestination.ACTIVITY_HEATMAP)
                 },
                 onNavigateToAIWorkshop = {
-                    navController.navigate(NavDestination.AI_WORKSHOP)
+                    navController.safeNavigate(NavDestination.AI_WORKSHOP)
                 },
                 onNavigateToAIReading = {
-                    navController.navigate(NavDestination.AI_READING)
+                    navController.safeNavigate(NavDestination.AI_READING)
                 },
                 onNavigateToProfile = {
                     if (!authUiState.isLoggedIn) {
-                        navController.navigate(ROUTE_LOGIN)
+                        navController.safeNavigate(ROUTE_LOGIN)
                     } else if (isTablet) {
                         showAccountDialog = true
                     } else {
-                        navController.navigate(NavDestination.PROFILE)
+                        navController.safeNavigate(NavDestination.PROFILE)
                     }
                 },
                 onNavigateToVerbHandbook = {
-                    navController.navigate(NavDestination.VERB_CONJUGATION_HANDBOOK)
+                    navController.safeNavigate(NavDestination.VERB_CONJUGATION_HANDBOOK)
                 },
                 onNavigateToReLogin = {
-                    navController.navigate(ROUTE_LOGIN)
+                    navController.safeNavigate(ROUTE_LOGIN)
                 }
             )
                 }
@@ -404,7 +405,7 @@ fun NemoNavHost(
                     onLogoutSuccess = navigateToLoginClearingBackStack,
                     onNavigateToReLogin = {
                         showAccountDialog = false
-                        navController.navigate(ROUTE_LOGIN)
+                        navController.safeNavigate(ROUTE_LOGIN)
                     },
                     viewModel = authViewModel
                 )
@@ -414,9 +415,9 @@ fun NemoNavHost(
         composable(NavDestination.AI_WORKSHOP) {
             SubScreenContainer {
                 AIWorkshopScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                    onNavigateToHistory = { navController.navigate(NavDestination.AI_HISTORY) },
-                    onNavigateToSettings = { navController.navigate(NavDestination.AI_SETTINGS) }
+                    onNavigateBack = { navController.safePopBackStack() },
+                    onNavigateToHistory = { navController.safeNavigate(NavDestination.AI_HISTORY) },
+                    onNavigateToSettings = { navController.safeNavigate(NavDestination.AI_SETTINGS) }
                 )
             }
         }
@@ -424,9 +425,9 @@ fun NemoNavHost(
         composable(NavDestination.AI_READING) { backStackEntry ->
             SubScreenContainer {
                 AIReadingScreen(
-                    onNavigateBack = { navController.popBackStack() },
-                    onNavigateToSettings = { navController.navigate(NavDestination.AI_SETTINGS) },
-                    onNavigateToHistory = { navController.navigate(NavDestination.AI_READING_HISTORY) }
+                    onNavigateBack = { navController.safePopBackStack() },
+                    onNavigateToSettings = { navController.safeNavigate(NavDestination.AI_SETTINGS) },
+                    onNavigateToHistory = { navController.safeNavigate(NavDestination.AI_READING_HISTORY) }
                 )
             }
         }
@@ -439,8 +440,8 @@ fun NemoNavHost(
             SubScreenContainer {
                 AIReadingHistoryScreen(
                     viewModel = viewModel,
-                    onNavigateBack = { navController.popBackStack() },
-                    onHistorySelected = { navController.popBackStack() }
+                    onNavigateBack = { navController.safePopBackStack() },
+                    onHistorySelected = { navController.safePopBackStack() }
                 )
             }
         }
@@ -448,7 +449,7 @@ fun NemoNavHost(
         composable(NavDestination.AI_HISTORY) {
             SubScreenContainer {
                 AIHistoryScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.safePopBackStack() }
                 )
             }
         }
@@ -456,7 +457,7 @@ fun NemoNavHost(
         composable(NavDestination.AI_SETTINGS) {
             SubScreenContainer {
                 AISettingsScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.safePopBackStack() }
                 )
             }
         }
@@ -482,42 +483,42 @@ fun NemoNavHost(
                         }
                 ) {
                     com.jian.nemo.feature.statistics.presentation.dashboard.ProgressDashboardScreen(
-                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateBack = { navController.safePopBackStack() },
                         onNavigateToCategoryPractice = {
-                            navController.navigate(NavDestination.categoryClassification("practice"))
+                            navController.safeNavigate(NavDestination.categoryClassification("practice"))
                         },
                         onNavigateToLearningCalendar = {
-                            navController.navigate(NavDestination.LEARNING_CALENDAR)
+                            navController.safeNavigate(NavDestination.LEARNING_CALENDAR)
                         },
                         onNavigateToStatistics = {
-                            navController.navigate(NavDestination.STATISTICS)
+                            navController.safeNavigate(NavDestination.STATISTICS)
                         },
                         onNavigateToHistoricalStatistics = {
-                            navController.navigate(NavDestination.HISTORICAL_STATISTICS)
+                            navController.safeNavigate(NavDestination.HISTORICAL_STATISTICS)
                         },
                         onNavigateToWordList = {
-                            navController.navigate(NavDestination.WORD_LIST)
+                            navController.safeNavigate(NavDestination.WORD_LIST)
                         },
                         onNavigateToGrammarList = {
-                            navController.navigate(NavDestination.GRAMMAR_LIST)
+                            navController.safeNavigate(NavDestination.GRAMMAR_LIST)
                         },
                         onNavigateToLibrary = {
-                            navController.navigate(NavDestination.LIBRARY)
+                            navController.safeNavigate(NavDestination.LIBRARY)
                         },
                         onNavigateToCategoryVocabulary = {
-                            navController.navigate(NavDestination.categoryClassification("vocabulary"))
+                            navController.safeNavigate(NavDestination.categoryClassification("vocabulary"))
                         },
                         onNavigateToLeechManagement = {
-                            navController.navigate(NavDestination.LEECH_MANAGEMENT)
+                            navController.safeNavigate(NavDestination.LEECH_MANAGEMENT)
                         },
                         onNavigateToForgettingCurve = {
-                            navController.navigate(NavDestination.FORGETTING_CURVE)
+                            navController.safeNavigate(NavDestination.FORGETTING_CURVE)
                         },
                         onNavigateToWordDetail = { wordId ->
-                            navController.navigate(NavDestination.wordDetail(wordId))
+                            navController.safeNavigate(NavDestination.wordDetail(wordId))
                         },
                         onNavigateToGrammarDetail = { grammarId ->
-                            navController.navigate(NavDestination.grammarDetail(grammarId))
+                            navController.safeNavigate(NavDestination.grammarDetail(grammarId))
                         },
                         externalDetailContent = { destination ->
                             when (destination) {
@@ -525,7 +526,7 @@ fun NemoNavHost(
                                     com.jian.nemo.feature.library.presentation.list.WordListScreen(
                                         onNavigateBack = {},
                                         onNavigateToWordDetail = { wordId ->
-                                            navController.navigate(NavDestination.wordDetail(wordId))
+                                            navController.safeNavigate(NavDestination.wordDetail(wordId))
                                         },
                                         isEmbedded = true
                                     )
@@ -534,7 +535,7 @@ fun NemoNavHost(
                                     com.jian.nemo.feature.library.presentation.list.GrammarListScreen(
                                         onNavigateBack = {},
                                         onNavigateToGrammarDetail = { grammarId ->
-                                            navController.navigate(NavDestination.grammarDetail(grammarId))
+                                            navController.safeNavigate(NavDestination.grammarDetail(grammarId))
                                         },
                                         isEmbedded = true
                                     )
@@ -544,7 +545,7 @@ fun NemoNavHost(
                                         source = "vocabulary",
                                         onNavigateBack = {},
                                         onCategorySelected = { categoryId, categoryTitle ->
-                                            navController.navigate(
+                                            navController.safeNavigate(
                                                 NavDestination.categoryWords(categoryId, categoryTitle)
                                             )
                                         },
@@ -562,7 +563,7 @@ fun NemoNavHost(
                                         source = "practice",
                                         onNavigateBack = {},
                                         onCategorySelected = { categoryId, categoryTitle ->
-                                            navController.navigate(
+                                            navController.safeNavigate(
                                                 NavDestination.categoryCardBrowse(categoryId, categoryTitle)
                                             )
                                         },
@@ -587,18 +588,18 @@ fun NemoNavHost(
         ) {
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 com.jian.nemo.feature.test.presentation.dashboard.TestDashboardScreen(
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navController.safePopBackStack() },
                     onNavigateToTestSettings = { testModeId ->
                         navController.navigateToTestSettings(testModeId)
                     },
                     onNavigateToMistakes = {
-                        navController.navigate(NavDestination.MISTAKES)
+                        navController.safeNavigate(NavDestination.MISTAKES)
                     },
                     onNavigateToFavorites = {
-                        navController.navigate(NavDestination.FAVORITES)
+                        navController.safeNavigate(NavDestination.FAVORITES)
                     },
                     onNavigateToAbilityWorkshop = {
-                        navController.navigate(NavDestination.ABILITY_WORKSHOP)
+                        navController.safeNavigate(NavDestination.ABILITY_WORKSHOP)
                     },
                     onNavigateToTestExecution = { event ->
                         when (event) {
@@ -618,9 +619,9 @@ fun NemoNavHost(
                     },
                     onNavigateToAbilityGame = { gameType ->
                         when (gameType) {
-                            "verb_conjugation" -> navController.navigate(NavDestination.VERB_CONJUGATION)
-                            "listening_comprehension" -> navController.navigate(NavDestination.LISTENING_COMPREHENSION)
-                            "word_cloze" -> navController.navigate(NavDestination.WORD_CLOZE)
+                            "verb_conjugation" -> navController.safeNavigate(NavDestination.VERB_CONJUGATION)
+                            "listening_comprehension" -> navController.safeNavigate(NavDestination.LISTENING_COMPREHENSION)
+                            "word_cloze" -> navController.safeNavigate(NavDestination.WORD_CLOZE)
                         }
                     },
                     externalDetailContent = { destination ->
@@ -628,10 +629,10 @@ fun NemoNavHost(
                             com.jian.nemo.feature.test.presentation.dashboard.TestDetailDestination.MISTAKES -> {
                                 com.jian.nemo.feature.collection.mistakes.MistakesScreen(
                                     onNavigateToWordMistakes = {
-                                        navController.navigate(WRONG_WORDS_ROUTE)
+                                        navController.safeNavigate(WRONG_WORDS_ROUTE)
                                     },
                                     onNavigateToGrammarMistakes = {
-                                        navController.navigate(WRONG_GRAMMARS_ROUTE)
+                                        navController.safeNavigate(WRONG_GRAMMARS_ROUTE)
                                     },
                                     onNavigateBack = {},
                                     isEmbedded = true
@@ -640,13 +641,13 @@ fun NemoNavHost(
                             com.jian.nemo.feature.test.presentation.dashboard.TestDetailDestination.FAVORITES -> {
                                 com.jian.nemo.feature.collection.favorites.FavoritesScreen(
                                     onNavigateToWordFavorites = {
-                                        navController.navigate(FAVORITE_WORDS_ROUTE)
+                                        navController.safeNavigate(FAVORITE_WORDS_ROUTE)
                                     },
                                     onNavigateToGrammarFavorites = {
-                                        navController.navigate(FAVORITE_QUESTIONS_ROUTE)
+                                        navController.safeNavigate(FAVORITE_QUESTIONS_ROUTE)
                                     },
                                     onWordClick = { wordId ->
-                                        navController.navigate(NavDestination.wordDetail(wordId))
+                                        navController.safeNavigate(NavDestination.wordDetail(wordId))
                                     },
                                     onNavigateBack = {},
                                     isEmbedded = true
@@ -662,12 +663,12 @@ fun NemoNavHost(
         composable(route = NavDestination.ABILITY_WORKSHOP) {
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 AbilityWorkshopScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.safePopBackStack() },
                     onNavigateToGame = { gameType ->
                         when (gameType) {
-                            "verb_conjugation" -> navController.navigate(NavDestination.VERB_CONJUGATION)
-                            "listening_comprehension" -> navController.navigate(NavDestination.LISTENING_COMPREHENSION)
-                            "word_cloze" -> navController.navigate(NavDestination.WORD_CLOZE)
+                            "verb_conjugation" -> navController.safeNavigate(NavDestination.VERB_CONJUGATION)
+                            "listening_comprehension" -> navController.safeNavigate(NavDestination.LISTENING_COMPREHENSION)
+                            "word_cloze" -> navController.safeNavigate(NavDestination.WORD_CLOZE)
                             // 其他游戏后续接入
                         }
                     }
@@ -677,25 +678,25 @@ fun NemoNavHost(
 
         composable(NavDestination.VERB_CONJUGATION) {
             com.jian.nemo.feature.test.presentation.ability.VerbConjugationScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.safePopBackStack() }
             )
         }
 
         composable(NavDestination.VERB_CONJUGATION_HANDBOOK) {
             com.jian.nemo.feature.learning.presentation.verb.VerbConjugationHandbookScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.safePopBackStack() }
             )
         }
 
         composable(NavDestination.LISTENING_COMPREHENSION) {
             com.jian.nemo.feature.test.presentation.ability.ListeningComprehensionScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.safePopBackStack() }
             )
         }
 
         composable(NavDestination.WORD_CLOZE) {
             com.jian.nemo.feature.test.presentation.ability.WordClozeScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.safePopBackStack() }
             )
         }
 
@@ -704,7 +705,7 @@ fun NemoNavHost(
         composable(route = NavDestination.LIBRARY) {
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 com.jian.nemo.feature.library.presentation.expression.ExpressionScreen(
-                    onNavigateBack = { navController.navigateUp() }
+                    onNavigateBack = { navController.safeNavigateUp() }
                 )
             }
         }
@@ -715,7 +716,7 @@ fun NemoNavHost(
         ) { backStackEntry ->
             LearningScreen(
                 initialMode = LearningMode.Word,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.safePopBackStack() }
             )
         }
 
@@ -725,7 +726,7 @@ fun NemoNavHost(
         ) { backStackEntry ->
             LearningScreen(
                 initialMode = LearningMode.Grammar,  // 初始化为语法模式
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.safePopBackStack() }
             )
         }
 
@@ -734,63 +735,63 @@ fun NemoNavHost(
         // If it uses default composable, it will inherit NavHost's defaults (Secondary transition), which is correct.
         favoritesScreen(
             onNavigateToWordFavorites = {
-                navController.navigate(FAVORITE_WORDS_ROUTE)
+                navController.safeNavigate(FAVORITE_WORDS_ROUTE)
             },
             onNavigateToGrammarFavorites = {
-                navController.navigate(FAVORITE_QUESTIONS_ROUTE)
+                navController.safeNavigate(FAVORITE_QUESTIONS_ROUTE)
             },
             onWordClick = { wordId ->
-                navController.navigate(NavDestination.wordDetail(wordId))
+                navController.safeNavigate(NavDestination.wordDetail(wordId))
             },
-            onNavigateBack = { navController.popBackStack() }
+            onNavigateBack = { navController.safePopBackStack() }
         )
 
         // 收藏单词列表
         favoriteWordsScreen(
             onWordClick = { wordId ->
-                navController.navigate(NavDestination.wordDetail(wordId))
+                navController.safeNavigate(NavDestination.wordDetail(wordId))
             },
-            onNavigateBack = { navController.popBackStack() }
+            onNavigateBack = { navController.safePopBackStack() }
         )
 
         // 收藏语法列表
         favoriteGrammarsScreen(
             onGrammarClick = { grammarId ->
-                navController.navigate(NavDestination.grammarDetail(grammarId))
+                navController.safeNavigate(NavDestination.grammarDetail(grammarId))
             },
-            onNavigateBack = { navController.popBackStack() }
+            onNavigateBack = { navController.safePopBackStack() }
         )
 
         // 收藏题目列表
         favoriteQuestionsScreen(
-            onNavigateBack = { navController.popBackStack() }
+            onNavigateBack = { navController.safePopBackStack() }
         )
 
         // 错题本 - Note: mistakesScreen is an extension function.
         mistakesScreen(
             onNavigateToWordMistakes = {
-                navController.navigate(WRONG_WORDS_ROUTE)
+                navController.safeNavigate(WRONG_WORDS_ROUTE)
             },
             onNavigateToGrammarMistakes = {
-                navController.navigate(WRONG_GRAMMARS_ROUTE)
+                navController.safeNavigate(WRONG_GRAMMARS_ROUTE)
             },
-            onNavigateBack = { navController.popBackStack() }
+            onNavigateBack = { navController.safePopBackStack() }
         )
 
         // 错误单词列表
         wrongWordsScreen(
             onWordClick = { wordId ->
-                navController.navigate(NavDestination.wordDetail(wordId))
+                navController.safeNavigate(NavDestination.wordDetail(wordId))
             },
-            onNavigateBack = { navController.popBackStack() }
+            onNavigateBack = { navController.safePopBackStack() }
         )
 
         // 错误语法列表
         wrongGrammarsScreen(
             onGrammarClick = { grammarId ->
-                navController.navigate(NavDestination.grammarDetail(grammarId))
+                navController.safeNavigate(NavDestination.grammarDetail(grammarId))
             },
-            onNavigateBack = { navController.popBackStack() }
+            onNavigateBack = { navController.safePopBackStack() }
         )
 
         // 统计 - Note: statisticsScreen is an extension function.
@@ -816,40 +817,40 @@ fun NemoNavHost(
             SettingsScreen(
                 onNavigateToLogin = {
                     if (authUiState.isLoggedIn) {
-                        navController.navigate(NavDestination.PROFILE)
+                        navController.safeNavigate(NavDestination.PROFILE)
                     } else {
-                        navController.navigate(ROUTE_LOGIN)
+                        navController.safeNavigate(ROUTE_LOGIN)
                     }
                 },
                 onNavigateToTtsSettings = {
-                    navController.navigate(NavDestination.TTS_SETTINGS)
+                    navController.safeNavigate(NavDestination.TTS_SETTINGS)
                 },
                 onNavigateToLearningDisplay = {
-                    navController.navigate(NavDestination.LEARNING_DISPLAY_SETTINGS)
+                    navController.safeNavigate(NavDestination.LEARNING_DISPLAY_SETTINGS)
                 },
                 onNavigateToAdvancedLearning = {
-                    navController.navigate(NavDestination.ADVANCED_LEARNING)
+                    navController.safeNavigate(NavDestination.ADVANCED_LEARNING)
                 },
                 onNavigateToAiSettings = {
-                    navController.navigate(NavDestination.AI_SETTINGS)
+                    navController.safeNavigate(NavDestination.AI_SETTINGS)
                 },
                 onNavigateToThemeSettings = {
-                    navController.navigate(NavDestination.THEME_SETTINGS)
+                    navController.safeNavigate(NavDestination.THEME_SETTINGS)
                 },
                 onNavigateToCloudBackupHistory = {
-                    navController.navigate(NavDestination.cloudBackupHistory(isFromLogin = false))
+                    navController.safeNavigate(NavDestination.cloudBackupHistory(isFromLogin = false))
                 },
                 onNavigateToLiquidLab = {
-                    navController.navigate(NavDestination.LIQUID_GLASS_LAB)
+                    navController.safeNavigate(NavDestination.LIQUID_GLASS_LAB)
                 },
                 onNavigateToCornerLab = {
-                    navController.navigate(NavDestination.CORNER_LAB)
+                    navController.safeNavigate(NavDestination.CORNER_LAB)
                 },
                 onNavigateToStorageManagement = {
-                    navController.navigate(NavDestination.STORAGE_MANAGEMENT)
+                    navController.safeNavigate(NavDestination.STORAGE_MANAGEMENT)
                 },
                 onNavigateToAbout = {
-                    navController.navigate(NavDestination.ABOUT)
+                    navController.safeNavigate(NavDestination.ABOUT)
                 },
                 onCheckUpdate = onCheckUpdate,
                 accountDetailContent = {
@@ -857,7 +858,7 @@ fun NemoNavHost(
                         onNavigateBack = {},
                         onLogoutSuccess = navigateToLoginClearingBackStack,
                         onNavigateToReLogin = {
-                            navController.navigate(ROUTE_LOGIN)
+                            navController.safeNavigate(ROUTE_LOGIN)
                         },
                         viewModel = authViewModel,
                         isEmbedded = true
@@ -881,7 +882,7 @@ fun NemoNavHost(
                         }
                 ) {
                     AboutScreen(
-                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateBack = { navController.safePopBackStack() },
                         onCheckUpdate = onCheckUpdate
                     )
                 }
@@ -892,7 +893,7 @@ fun NemoNavHost(
         composable(NavDestination.LIQUID_GLASS_LAB) {
             SubScreenContainer {
                 LiquidGlassLabScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.safePopBackStack() }
                 )
             }
         }
@@ -901,7 +902,7 @@ fun NemoNavHost(
         composable(NavDestination.CORNER_LAB) {
             SubScreenContainer {
                 CornerLabScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.safePopBackStack() }
                 )
             }
         }
@@ -910,7 +911,7 @@ fun NemoNavHost(
         composable(NavDestination.STORAGE_MANAGEMENT) {
             SubScreenContainer {
                 StorageManagementScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.safePopBackStack() }
                 )
             }
         }
@@ -919,7 +920,7 @@ fun NemoNavHost(
         composable(NavDestination.TTS_SETTINGS) {
             SubScreenContainer {
                 TtsSettingsScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.safePopBackStack() }
                 )
             }
         }
@@ -938,7 +939,7 @@ fun NemoNavHost(
             SubScreenContainer {
                 com.jian.nemo.feature.settings.CloudBackupHistoryScreen(
                     isFromLogin = isFromLogin,
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navController.safePopBackStack() },
                     onSkipRestore = {
                         navController.navigate(NavDestination.LEARNING) {
                             popUpTo(NavDestination.CLOUD_BACKUP_HISTORY_ROUTE) { inclusive = true }
@@ -971,7 +972,7 @@ fun NemoNavHost(
             }
             SubScreenContainer {
                 ThemeSettingsScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.safePopBackStack() },
                     viewModel = viewModel
                 )
             }
@@ -993,7 +994,7 @@ fun NemoNavHost(
             }
             SubScreenContainer {
                 LearningDisplaySettingsScreen(
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navController.safePopBackStack() },
                     viewModel = viewModel
                 )
             }
@@ -1014,7 +1015,7 @@ fun NemoNavHost(
                 hiltViewModel()
             }
             com.jian.nemo.feature.settings.AdvancedLearningSettingsScreen(
-                onNavigateBack = { navController.popBackStack() },
+                onNavigateBack = { navController.safePopBackStack() },
                 viewModel = viewModel
             )
         }
@@ -1031,14 +1032,14 @@ fun NemoNavHost(
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 com.jian.nemo.feature.library.presentation.category.CategoryClassificationScreen(
                     source = source,
-                    onNavigateBack = { navController.popBackStack() },
+                    onNavigateBack = { navController.safePopBackStack() },
                     onCategorySelected = { categoryId, categoryTitle ->
                         if (source == "practice") {
-                            navController.navigate(
+                            navController.safeNavigate(
                                 NavDestination.categoryCardBrowse(categoryId, categoryTitle)
                             )
                         } else {
-                            navController.navigate(
+                            navController.safeNavigate(
                                 NavDestination.categoryWords(categoryId, categoryTitle)
                             )
                         }
@@ -1061,7 +1062,7 @@ fun NemoNavHost(
             com.jian.nemo.feature.learning.presentation.category.CategoryCardBrowseScreen(
                 category = category,
                 categoryTitle = categoryTitle,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.safePopBackStack() }
             )
         }
 
@@ -1090,9 +1091,9 @@ fun NemoNavHost(
                     com.jian.nemo.feature.library.presentation.category.CategoryWordsScreen(
                         category = category,
                         categoryTitle = categoryTitle,
-                        onNavigateBack = { navController.popBackStack() },
+                        onNavigateBack = { navController.safePopBackStack() },
                         onNavigateToWordDetail = { wordId ->
-                            navController.navigate(NavDestination.wordDetail(wordId))
+                            navController.safeNavigate(NavDestination.wordDetail(wordId))
                         }
                     )
                 }
@@ -1103,7 +1104,7 @@ fun NemoNavHost(
         // 学习日历
         composable(NavDestination.LEARNING_CALENDAR) {
             com.jian.nemo.feature.statistics.calendar.LearningCalendarScreen(
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.safePopBackStack() }
             )
         }
 
@@ -1113,7 +1114,7 @@ fun NemoNavHost(
         // 学习热力图
         composable(NavDestination.ACTIVITY_HEATMAP) {
             com.jian.nemo.feature.statistics.ActivityHeatmapScreen(
-                onBack = { navController.popBackStack() }
+                onBack = { navController.safePopBackStack() }
             )
         }
 
@@ -1121,7 +1122,7 @@ fun NemoNavHost(
         composable(NavDestination.KANA_CHART) {
             SubScreenContainer(backgroundColor = Color.Transparent) {
                 KanaChartScreen(
-                    onNavigateBack = { navController.popBackStack() }
+                    onNavigateBack = { navController.safePopBackStack() }
                 )
             }
         }
@@ -1141,9 +1142,9 @@ fun NemoNavHost(
                         }
                 ) {
                     com.jian.nemo.feature.library.presentation.list.WordListScreen(
-                        onNavigateBack = { navController.navigateUp() },
+                        onNavigateBack = { navController.safeNavigateUp() },
                         onNavigateToWordDetail = { wordId ->
-                            navController.navigate(NavDestination.wordDetail(wordId))
+                            navController.safeNavigate(NavDestination.wordDetail(wordId))
                         }
                     )
                 }
@@ -1165,9 +1166,9 @@ fun NemoNavHost(
                         }
                 ) {
                     com.jian.nemo.feature.library.presentation.list.GrammarListScreen(
-                        onNavigateBack = { navController.navigateUp() },
+                        onNavigateBack = { navController.safeNavigateUp() },
                         onNavigateToGrammarDetail = { grammarId ->
-                            navController.navigate(NavDestination.grammarDetail(grammarId))
+                            navController.safeNavigate(NavDestination.grammarDetail(grammarId))
                         }
                     )
                 }
@@ -1179,8 +1180,8 @@ fun NemoNavHost(
             arguments = listOf(navArgument("wordId") { type = NavType.IntType })
         ) {
             com.jian.nemo.feature.library.presentation.detail.WordDetailScreen(
-                onNavigateBack = { navController.navigateUp() },
-                onNavigateToWordDetail = { wordId -> navController.navigate(NavDestination.wordDetail(wordId)) }
+                onNavigateBack = { navController.safeNavigateUp() },
+                onNavigateToWordDetail = { wordId -> navController.safeNavigate(NavDestination.wordDetail(wordId)) }
             )
         }
 
@@ -1190,7 +1191,7 @@ fun NemoNavHost(
             arguments = listOf(navArgument("grammarId") { type = NavType.IntType })
         ) {
             com.jian.nemo.feature.library.presentation.detail.GrammarDetailScreen(
-                onNavigateBack = { navController.navigateUp() }
+                onNavigateBack = { navController.safeNavigateUp() }
             )
         }
 
@@ -1228,12 +1229,55 @@ fun NemoNavHost(
             },
             onInitialSyncLogout = navigateToLoginClearingBackStack,
             onNavigateToReLogin = {
-                navController.navigate(ROUTE_LOGIN)
+                navController.safeNavigate(ROUTE_LOGIN)
             }
         )
     }
 }
 }
+}
+
+private var lastNavActionTimeMs = 0L
+
+private fun NavHostController.safeNavigate(
+    route: String,
+    debounceMs: Long = 350L
+) {
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (now - lastNavActionTimeMs < debounceMs) return
+    val currentEntry = currentBackStackEntry
+    if (currentEntry != null && currentEntry.lifecycle.currentState != Lifecycle.State.RESUMED) {
+        return
+    }
+    if (currentEntry?.destination?.route == route) return
+    lastNavActionTimeMs = now
+    navigate(route) {
+        launchSingleTop = true
+    }
+}
+
+private fun NavHostController.safePopBackStack(debounceMs: Long = 350L) {
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (now - lastNavActionTimeMs < debounceMs) return
+    val currentEntry = currentBackStackEntry
+    if (currentEntry != null && currentEntry.lifecycle.currentState != Lifecycle.State.RESUMED) {
+        return
+    }
+    if (previousBackStackEntry == null) return
+    lastNavActionTimeMs = now
+    popBackStack()
+}
+
+private fun NavHostController.safeNavigateUp(debounceMs: Long = 350L) {
+    val now = android.os.SystemClock.elapsedRealtime()
+    if (now - lastNavActionTimeMs < debounceMs) return
+    val currentEntry = currentBackStackEntry
+    if (currentEntry != null && currentEntry.lifecycle.currentState != Lifecycle.State.RESUMED) {
+        return
+    }
+    if (previousBackStackEntry == null) return
+    lastNavActionTimeMs = now
+    navigateUp()
 }
 
 /**
