@@ -4,6 +4,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +34,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -43,6 +46,7 @@ import androidx.compose.ui.util.lerp
 import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.theme.UiPalette
 import com.jian.nemo.core.ui.component.liquid.utils.DampedDragAnimation
+import com.jian.nemo.core.ui.component.liquid.utils.DampedDragMotionSpec
 import com.jian.nemo.core.ui.component.liquid.utils.InteractiveHighlight
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -94,9 +98,10 @@ fun LiquidBottomTabs(
         val offsetAnimation = remember { Animatable(0f) }
         val panelOffset by remember(density) {
             derivedStateOf {
-                val fraction = (offsetAnimation.value / constraints.maxWidth).fastCoerceIn(-1f, 1f)
+                val saturationWidth = (constraints.maxWidth * 0.55f).coerceAtLeast(1f)
+                val fraction = (offsetAnimation.value / saturationWidth).fastCoerceIn(-1f, 1f)
                 with(density) {
-                    4f.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
+                    11f.dp.toPx() * fraction.sign * EaseOut.transform(abs(fraction))
                 }
             }
         }
@@ -106,7 +111,7 @@ fun LiquidBottomTabs(
         var currentIndex by remember(selectedTabIndex) {
             mutableIntStateOf(selectedTabIndex())
         }
-        val dampedDragAnimation = remember(animationScope) {
+        val dampedDragAnimation = remember(animationScope, tabWidth, isLtr) {
             DampedDragAnimation(
                 animationScope = animationScope,
                 initialValue = selectedTabIndex().toFloat(),
@@ -122,19 +127,37 @@ fun LiquidBottomTabs(
                     animationScope.launch {
                         offsetAnimation.animateTo(
                             0f,
-                            spring(1f, 300f, 0.5f)
+                            spring(dampingRatio = 0.82f, stiffness = 240f, visibilityThreshold = 0.5f)
                         )
                     }
                 },
                 onDrag = { _, dragAmount ->
                     updateValue(
                         (targetValue + dragAmount.x / tabWidth * if (isLtr) 1f else -1f)
-                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
+                            .fastCoerceIn(0f, (tabsCount - 1).toFloat()),
+                        isDragging = true
                     )
                     animationScope.launch {
-                        offsetAnimation.snapTo(offsetAnimation.value + dragAmount.x)
+                        val saturationWidth = (constraints.maxWidth * 0.55f).coerceAtLeast(1f)
+                        offsetAnimation.snapTo(
+                            (offsetAnimation.value + dragAmount.x).coerceIn(-saturationWidth, saturationWidth)
+                        )
                     }
-                }
+                },
+                motionSpec = DampedDragMotionSpec(
+                    valueAnimationSpec = spring(dampingRatio = 0.88f, stiffness = 420f, visibilityThreshold = 0.001f),
+                    dragFollowAnimationSpec = spring(dampingRatio = 0.84f, stiffness = 750f, visibilityThreshold = 0.001f),
+                    velocityAnimationSpec = spring(dampingRatio = 0.30f, stiffness = 160f, visibilityThreshold = 0.002f),
+                    velocityVisibilityThreshold = 0.002f,
+                    pressProgressEnterSpec = spring(dampingRatio = 0.90f, stiffness = 1200f, visibilityThreshold = 0.001f),
+                    pressProgressExitSpec = spring(dampingRatio = 0.95f, stiffness = 480f, visibilityThreshold = 0.001f),
+                    scaleXAnimationSpec = spring(dampingRatio = 0.58f, stiffness = 440f, visibilityThreshold = 0.001f),
+                    scaleYAnimationSpec = spring(dampingRatio = 0.68f, stiffness = 680f, visibilityThreshold = 0.001f),
+                    minPressHoldMs = 220L,
+                    extraStepHoldMs = 30L,
+                    useUnsignedStrain = true,
+                    strainGain = 0.24f
+                )
             )
         }
         LaunchedEffect(selectedTabIndex) {
@@ -183,6 +206,68 @@ fun LiquidBottomTabs(
             if (isLightTheme) UiPalette.LiquidTabsBgLight.copy(0.88f)
             else UiPalette.LiquidTabsBgDark.copy(0.88f)
 
+        val barGesture = Modifier.pointerInput(tabsCount, tabWidth, isLtr, dampedDragAnimation) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                dampedDragAnimation.press()
+                val blobHalf = constraints.maxWidth / (tabsCount * 2f)
+                val paddingPx = 4f.dp.toPx()
+                val saturationWidth = (constraints.maxWidth * 0.55f).coerceAtLeast(1f)
+                val pressValue = ((down.position.x - paddingPx - blobHalf) / tabWidth)
+                    .fastCoerceIn(0f, (tabsCount - 1).toFloat())
+                val mappedPressValue = if (isLtr) pressValue else (tabsCount - 1f) - pressValue
+                dampedDragAnimation.updateValue(mappedPressValue, isDragging = false)
+                var prevX = down.position.x
+                var hasDragged = false
+                var lastMappedValue = mappedPressValue
+                val touchSlopPx = 3f.dp.toPx()
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val c = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!c.pressed) break
+                    val deltaX = c.position.x - prevX
+                    prevX = c.position.x
+                    if (!hasDragged && abs(c.position.x - down.position.x) > touchSlopPx) {
+                        hasDragged = true
+                    }
+                    if (hasDragged) {
+                        val value = ((c.position.x - paddingPx - blobHalf) / tabWidth)
+                            .fastCoerceIn(0f, (tabsCount - 1).toFloat())
+                        lastMappedValue = if (isLtr) value else (tabsCount - 1f) - value
+                        dampedDragAnimation.updateValue(
+                            lastMappedValue,
+                            isDragging = true
+                        )
+                        if (deltaX != 0f) {
+                            animationScope.launch {
+                                offsetAnimation.snapTo(
+                                    (offsetAnimation.value + deltaX).coerceIn(-saturationWidth, saturationWidth)
+                                )
+                            }
+                        }
+                    }
+                    c.consume()
+                }
+                animationScope.launch {
+                    offsetAnimation.animateTo(
+                        0f,
+                        spring(dampingRatio = 0.82f, stiffness = 240f, visibilityThreshold = 0.5f)
+                    )
+                }
+                val endIndex = (if (hasDragged) lastMappedValue else mappedPressValue)
+                    .fastRoundToInt()
+                    .coerceIn(0, tabsCount - 1)
+                if (endIndex != currentIndex) {
+                    currentIndex = endIndex
+                } else if (hasDragged || abs(dampedDragAnimation.value - endIndex.toFloat()) > 0.01f) {
+                    dampedDragAnimation.animateToValue(endIndex.toFloat())
+                } else {
+                    dampedDragAnimation.release()
+                }
+                down.consume()
+            }
+        }
+
         val panelModifier = Modifier
             .graphicsLayer {
                 translationX = panelOffset
@@ -211,6 +296,8 @@ fun LiquidBottomTabs(
                 }
             }
             .then(interactiveHighlight.modifier)
+            .then(interactiveHighlight.gestureModifier)
+            .then(barGesture)
             .height(64f.dp)
             .fillMaxWidth()
             .padding(4f.dp)
@@ -276,8 +363,6 @@ fun LiquidBottomTabs(
                         if (isLtr) dampedDragAnimation.value * tabWidth + panelOffset
                         else size.width - (dampedDragAnimation.value + 1f) * tabWidth + panelOffset
                 }
-                .then(interactiveHighlight.gestureModifier)
-                .then(dampedDragAnimation.modifier)
                 .let { mod ->
                     if (enableBackdrop) {
                         mod.drawBackdrop(
@@ -311,11 +396,9 @@ fun LiquidBottomTabs(
                                 }
                             },
                             layerBlock = {
-                                scaleX = dampedDragAnimation.scaleX
-                                scaleY = dampedDragAnimation.scaleY
-                                val velocity = dampedDragAnimation.velocity / 10f
-                                scaleX /= 1f - (velocity * 0.75f).fastCoerceIn(-0.2f, 0.2f)
-                                scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
+                                val strain = dampedDragAnimation.velocity.fastCoerceIn(-0.45f, 1.0f)
+                                scaleX = dampedDragAnimation.scaleX * (1f + strain * 0.26f)
+                                scaleY = dampedDragAnimation.scaleY * (1f - strain * 0.16f)
                             },
                             onDrawSurface = {
                                 val progress = dampedDragAnimation.visiblePressProgress

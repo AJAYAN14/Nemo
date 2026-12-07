@@ -5,6 +5,7 @@
     <string name="core_bottombar_tab_progress">进度</string>
     <string name="core_bottombar_tab_test">测试</string>
     <string name="core_bottombar_tab_settings">个人</string>
+    <string name="core_bottombar_a11y_select_tab">选择标签页</string>
 
     <!-- 通用操作与无障碍描述 -->
     <string name="core_common_btn_back">返回</string>

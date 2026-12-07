@@ -4,7 +4,7 @@ import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shader
-import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import org.intellij.lang.annotations.Language
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -79,6 +79,14 @@ internal class AndroidRuntimeShader(val shader: android.graphics.RuntimeShader) 
     }
 
     override fun setColorUniform(name: String, color: Color) {
-        shader.setColorUniform(name, color.toArgb())
+        val srgb = color.convert(ColorSpaces.ExtendedSrgb)
+        val colorLong = android.graphics.Color.pack(
+            srgb.red,
+            srgb.green,
+            srgb.blue,
+            srgb.alpha,
+            android.graphics.ColorSpace.get(android.graphics.ColorSpace.Named.EXTENDED_SRGB)
+        )
+        shader.setColorUniform(name, colorLong)
     }
 }

@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.util.lerp
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.tanh
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
@@ -230,10 +231,11 @@ fun NemoBottomBar(
             val panelOffset = remember(density, innerWidth) {
                 derivedStateOf<Float> {
                     if (innerWidth <= 0f) 0f else {
-                        val fraction = (offsetAnimation.value / innerWidth).coerceIn(-1f, 1f)
+                        val saturationWidth = (innerWidth * 0.55f).coerceAtLeast(1f)
+                        val fraction = (offsetAnimation.value / saturationWidth).coerceIn(-1f, 1f)
                         with(density) {
                             val directionSign = if (fraction > 0f) 1f else if (fraction < 0f) -1f else 0f
-                            4.dp.toPx() * directionSign * EaseOut.transform(abs(fraction))
+                            11.dp.toPx() * directionSign * EaseOut.transform(abs(fraction))
                         }
                     }
                 }
@@ -244,13 +246,16 @@ fun NemoBottomBar(
                     offsetIndex.animateTo(
                         targetValue = selectedIndex.toFloat(),
                         animationSpec = spring(
-                            dampingRatio = 1f,
-                            stiffness = 300f
+                            dampingRatio = 0.88f,
+                            stiffness = 420f
                         )
                     )
                     offsetIndex.snapTo(selectedIndex.toFloat())
                     if (offsetAnimation.value != 0f) {
-                        offsetAnimation.animateTo(0f, spring(1f, 300f, 0.5f))
+                        offsetAnimation.animateTo(
+                            0f,
+                            spring(dampingRatio = 0.82f, stiffness = 240f, visibilityThreshold = 0.5f)
+                        )
                     }
                     if (innerWidth > 0f) {
                         val tabWidth = innerWidth / tabsCount
@@ -333,19 +338,15 @@ fun NemoBottomBar(
                                     // 核心性能优化：位移完全移入 graphicsLayer
                                     translationX = (offsetIndex.value * tabWidth)
                                     
-                                    scaleX = scaleXAnim.value
-                                    scaleY = scaleYAnim.value
-                                    
-                                    // 阻尼动态形变
-                                    // smoothedVelocity 已是归一化值(index空间/range)，直接 /10f
-                                    // 非拖动时 offsetIndex.velocity 是 index/s，除以 range 再 /10f
-                                    val velocity = if (isDragging) {
-                                        smoothedVelocity.value / 10f
+                                    // 阻尼动态挤压形变
+                                    val rawSpeed = if (isDragging) {
+                                        smoothedVelocity.value
                                     } else {
-                                        offsetIndex.velocity / (tabsCount - 1).toFloat() / 10f
+                                        tanh((abs(offsetIndex.velocity) / (tabsCount - 1).toFloat()) * 0.24f)
                                     }
-                                    scaleX /= 1f - (velocity * 0.75f).coerceIn(-0.2f, 0.2f)
-                                    scaleY *= 1f - (velocity * 0.25f).coerceIn(-0.2f, 0.2f)
+                                    val strain = rawSpeed.coerceIn(-0.45f, 1.0f)
+                                    scaleX = scaleXAnim.value * (1f + strain * 0.26f)
+                                    scaleY = scaleYAnim.value * (1f - strain * 0.16f)
                                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin.Center
                                 }
                                 .clip(Capsule())
@@ -375,13 +376,13 @@ fun NemoBottomBar(
 
                                             // 按下时立刻膨胀
                                             launch {
-                                                pressProgress.animateTo(1f, spring(dampingRatio = 1f, stiffness = 1000f))
+                                                pressProgress.animateTo(1f, spring(dampingRatio = 0.90f, stiffness = 1200f))
                                             }
                                             launch {
-                                                scaleXAnim.animateTo(78f / 56f, spring(dampingRatio = 0.6f, stiffness = 250f))
+                                                scaleXAnim.animateTo(78f / 56f, spring(dampingRatio = 0.58f, stiffness = 440f))
                                             }
                                             launch {
-                                                scaleYAnim.animateTo(78f / 56f, spring(dampingRatio = 0.7f, stiffness = 250f))
+                                                scaleYAnim.animateTo(78f / 56f, spring(dampingRatio = 0.68f, stiffness = 680f))
                                             }
                                             launch {
                                                 touchX.snapTo(startX)
@@ -397,12 +398,15 @@ fun NemoBottomBar(
                                                     // 手指抬起（释放手势）
                                                     isDragging = false
                                                     launch {
-                                                        // 手势平滑速度阻尼归 0
-                                                        smoothedVelocity.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = 300f))
+                                                        // 手势平滑速度阻尼归 0（低阻尼果冻收敛）
+                                                        smoothedVelocity.animateTo(0f, spring(dampingRatio = 0.30f, stiffness = 160f))
                                                     }
                                                     // 整体容器阻尼复位
                                                     launch {
-                                                        offsetAnimation.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f, visibilityThreshold = 0.5f))
+                                                        offsetAnimation.animateTo(
+                                                            0f,
+                                                            spring(dampingRatio = 0.82f, stiffness = 240f, visibilityThreshold = 0.5f)
+                                                        )
                                                     }
 
                                                     val dragVelocity = velocityTracker.calculateVelocity().x
@@ -418,7 +422,7 @@ fun NemoBottomBar(
                                                         launch {
                                                             offsetIndex.animateTo(
                                                                 targetIndex.toFloat(),
-                                                                spring(dampingRatio = 1f, stiffness = 300f)
+                                                                spring(dampingRatio = 0.88f, stiffness = 420f)
                                                             )
                                                         }
                                                         // 高光流光向选中的 Tab 中心平滑流淌
@@ -445,7 +449,7 @@ fun NemoBottomBar(
                                                             launch {
                                                                 offsetIndex.animateTo(
                                                                     clickedIndex.toFloat(),
-                                                                    spring(dampingRatio = 1f, stiffness = 300f)
+                                                                    spring(dampingRatio = 0.88f, stiffness = 420f)
                                                                 )
                                                             }
                                                             // 点击处高光流淌
@@ -469,9 +473,9 @@ fun NemoBottomBar(
                                                                 .filter { abs(it - offsetIndex.targetValue) < threshold }
                                                                 .first()
                                                         }
-                                                        launch { pressProgress.animateTo(0f, spring(dampingRatio = 1f, stiffness = 1000f)) }
-                                                        launch { scaleXAnim.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 250f)) }
-                                                        launch { scaleYAnim.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 250f)) }
+                                                        launch { pressProgress.animateTo(0f, spring(dampingRatio = 0.95f, stiffness = 480f)) }
+                                                        launch { scaleXAnim.animateTo(1f, spring(dampingRatio = 0.58f, stiffness = 440f)) }
+                                                        launch { scaleYAnim.animateTo(1f, spring(dampingRatio = 0.68f, stiffness = 680f)) }
                                                     }
                                                     break
                                                 }
@@ -491,8 +495,13 @@ fun NemoBottomBar(
                                                 }
 
                                                 // 实时更新容器弹性位移
-                                                launch {
-                                                    offsetAnimation.snapTo(offsetAnimation.value + dragAmountX)
+                                                if (innerWidth > 0f) {
+                                                    val saturationWidth = (innerWidth * 0.55f).coerceAtLeast(1f)
+                                                    launch {
+                                                        offsetAnimation.snapTo(
+                                                            (offsetAnimation.value + dragAmountX).coerceIn(-saturationWidth, saturationWidth)
+                                                        )
+                                                    }
                                                 }
 
                                                 if (isDragging && innerWidth > 0f) {
@@ -506,9 +515,10 @@ fun NemoBottomBar(
 
                                                     // 在 index 空间追踪速度并归一化
                                                     velocityTracker.addPosition(change.uptimeMillis, Offset(offsetIndex.value, 0f))
-                                                    val rawVelocity = velocityTracker.calculateVelocity().x / (tabsCount - 1).toFloat()
+                                                    val rawVelocity = abs(velocityTracker.calculateVelocity().x) / (tabsCount - 1).toFloat()
+                                                    val targetStrain = tanh(rawVelocity * 0.24f)
                                                     launch {
-                                                        smoothedVelocity.animateTo(rawVelocity, spring(dampingRatio = 0.5f, stiffness = 300f))
+                                                        smoothedVelocity.animateTo(targetStrain, spring(dampingRatio = 0.30f, stiffness = 160f))
                                                     }
                                                 }
                                                 lastX = currentX
