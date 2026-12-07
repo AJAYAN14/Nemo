@@ -51,7 +51,6 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
 import com.kyant.backdrop.shadow.InnerShadow
 import com.kyant.backdrop.shadow.Shadow
@@ -60,6 +59,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.sign
 
 @Composable
@@ -77,8 +77,8 @@ fun LiquidBottomTabs(
 ) {
     val isLightTheme = !isDarkTheme
     val containerColor =
-        if (isLightTheme) UiPalette.LiquidTabsBgLight.copy(0.4f)
-        else Color.White.copy(alpha = 0.12f)
+        if (isLightTheme) Color.White.copy(alpha = 0.3f)
+        else Color.White.copy(alpha = 0.15f)
 
     val tabsBackdrop = rememberLayerBackdrop()
 
@@ -162,6 +162,10 @@ fun LiquidBottomTabs(
             }
         }
 
+        val lensProgress by remember(dampedDragAnimation) {
+            derivedStateOf { ceil(dampedDragAnimation.visiblePressProgress * 8f) / 8f }
+        }
+
         val interactiveHighlight = remember(animationScope) {
             InteractiveHighlight(
                 animationScope = animationScope,
@@ -189,9 +193,8 @@ fun LiquidBottomTabs(
                         backdrop = backdrop,
                         shape = { Capsule() },
                         effects = {
-                            vibrancy()
-                            blur(8f.dp.toPx())
-                            lens(24f.dp.toPx(), 24f.dp.toPx())
+                            blur(2f.dp.toPx())
+                            lens(12f.dp.toPx(), 24f.dp.toPx(), saturation = 1.5f)
                         },
                         layerBlock = {
                             val progress = dampedDragAnimation.pressProgress
@@ -241,17 +244,17 @@ fun LiquidBottomTabs(
                             backdrop = backdrop,
                             shape = { Capsule() },
                             effects = {
-                                val progress = dampedDragAnimation.pressProgress
-                                vibrancy()
-                                blur(8f.dp.toPx())
+                                val progress = lensProgress
+                                blur(2f.dp.toPx())
                                 lens(
+                                    12f.dp.toPx() * progress,
                                     24f.dp.toPx() * progress,
-                                    24f.dp.toPx() * progress
+                                    saturation = 1.5f
                                 )
                             },
                             highlight = {
-                                val progress = dampedDragAnimation.pressProgress
-                                Highlight.Default.copy(alpha = progress)
+                                val progress = dampedDragAnimation.visiblePressProgress
+                                if (progress > 0f) Highlight.Default.copy(alpha = progress) else null
                             },
                             onDrawSurface = { drawRect(containerColor) }
                         )
@@ -281,7 +284,7 @@ fun LiquidBottomTabs(
                             backdrop = rememberCombinedBackdrop(backdrop, tabsBackdrop),
                             shape = { Capsule() },
                             effects = {
-                                val progress = dampedDragAnimation.pressProgress
+                                val progress = lensProgress
                                 lens(
                                     10f.dp.toPx() * progress,
                                     14f.dp.toPx() * progress,
@@ -289,19 +292,23 @@ fun LiquidBottomTabs(
                                 )
                             },
                             highlight = {
-                                val progress = dampedDragAnimation.pressProgress
-                                Highlight.Default.copy(alpha = progress)
+                                val progress = dampedDragAnimation.visiblePressProgress
+                                if (progress > 0f) Highlight.Default.copy(alpha = progress) else null
                             },
                             shadow = {
-                                val progress = dampedDragAnimation.pressProgress
-                                Shadow(alpha = progress)
+                                val progress = dampedDragAnimation.visiblePressProgress
+                                if (progress > 0f) Shadow(alpha = progress) else null
                             },
                             innerShadow = {
-                                val progress = dampedDragAnimation.pressProgress
-                                InnerShadow(
-                                    radius = 8f.dp * progress,
-                                    alpha = progress
-                                )
+                                val progress = dampedDragAnimation.visiblePressProgress
+                                if (progress > 0f) {
+                                    InnerShadow(
+                                        radius = 8f.dp,
+                                        alpha = progress
+                                    )
+                                } else {
+                                    null
+                                }
                             },
                             layerBlock = {
                                 scaleX = dampedDragAnimation.scaleX
@@ -311,7 +318,7 @@ fun LiquidBottomTabs(
                                 scaleY *= 1f - (velocity * 0.25f).fastCoerceIn(-0.2f, 0.2f)
                             },
                             onDrawSurface = {
-                                val progress = dampedDragAnimation.pressProgress
+                                val progress = dampedDragAnimation.visiblePressProgress
                                 drawRect(
                                     if (isLightTheme) Color.Black.copy(0.1f)
                                     else Color.White.copy(0.16f),

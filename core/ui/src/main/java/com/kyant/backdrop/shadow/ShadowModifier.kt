@@ -89,14 +89,19 @@ internal class ShadowNode(
         val shadowLayer = shadowLayer
         if (shadowLayer != null) {
             val size = size
-            val shape = shapeProvider.shape
+            val innerShape = shapeProvider.innerShape
             val layoutDir = layoutDirection
+            val normalizedShadow = if (shadow.alpha == 1f) shadow else shadow.copy(alpha = 1f)
+
+            shadowLayer.alpha = shadow.alpha
+            shadowLayer.blendMode = shadow.blendMode
+
             if (size != cachedSize ||
                 density != cachedDensity ||
                 fontScale != cachedFontScale ||
                 layoutDir != cachedLayoutDirection ||
-                shape != cachedShape ||
-                shadow != cachedShadow
+                innerShape != cachedShape ||
+                normalizedShadow != cachedShadow
             ) {
                 val densityObj: Density = this
                 val radius = shadow.radius.toPx()
@@ -106,12 +111,10 @@ internal class ShadowNode(
                     ceil(size.width + radius * 4f + offsetX).toInt(),
                     ceil(size.height + radius * 4f + offsetY).toInt()
                 )
-                val outline = shape.createOutline(size, layoutDir, densityObj)
+                val outline = shapeProvider.shape.createOutline(size, layoutDir, densityObj)
 
                 configurePaint(shadow)
 
-                shadowLayer.alpha = shadow.alpha
-                shadowLayer.blendMode = shadow.blendMode
                 shadowLayer.record(shadowSize) {
                     translate(radius * 2f + offsetX, radius * 2f + offsetY) {
                         val canvas = drawContext.canvas
@@ -126,8 +129,8 @@ internal class ShadowNode(
                 cachedDensity = density
                 cachedFontScale = fontScale
                 cachedLayoutDirection = layoutDir
-                cachedShape = shape
-                cachedShadow = shadow
+                cachedShape = innerShape
+                cachedShadow = normalizedShadow
                 cachedRadiusPx = radius
             }
 

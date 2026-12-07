@@ -60,6 +60,7 @@ class DampedDragAnimation(
     val progress: Float get() = (value - valueRange.start) / (valueRange.endInclusive - valueRange.start)
     val targetValue: Float get() = valueAnimation.targetValue
     val pressProgress: Float get() = pressProgressAnimation.value
+    val visiblePressProgress: Float get() = pressProgress.let { if (it < 0.02f) 0f else it }
     val scaleX: Float get() = scaleXAnimation.value
     val scaleY: Float get() = scaleYAnimation.value
     val velocity: Float get() = velocityAnimation.value

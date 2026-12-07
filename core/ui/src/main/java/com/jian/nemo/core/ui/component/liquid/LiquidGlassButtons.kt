@@ -166,13 +166,14 @@ fun LiquidGlassButton(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                vibrancy()
+                if (!hasLens) vibrancy()
                 blur(2f.dp.toPx())
                 if (hasLens) {
                     lens(
                         12f.dp.toPx(),
                         24f.dp.toPx(),
-                        chromaticAberration = chromaticAberration
+                        chromaticAberration = chromaticAberration,
+                        saturation = 1.5f
                     )
                 }
             },

@@ -40,6 +40,9 @@ fun BackdropEffectScope.colorControls(
 
 private val VibrantColorFilter = colorControlsColorFilter(saturation = 1.5f)
 
+/**
+ * 提升 1.5 倍色彩饱和度。若紧随 [lens] 调用，推荐直接使用 `lens(..., saturation = 1.5f)` 省去额外的滤镜通道。
+ */
 fun BackdropEffectScope.vibrancy() {
     colorFilter(VibrantColorFilter)
 }

@@ -31,7 +31,6 @@ import com.kyant.backdrop.backdrops.emptyBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -1174,9 +1173,8 @@ fun FloatingLiquidIsland(
                     backdrop = effectiveBackdrop,
                     shape = { islandShape },
                     effects = {
-                        vibrancy()
                         blur(2f.dp.toPx())
-                        lens(12f.dp.toPx(), 24f.dp.toPx())
+                        lens(12f.dp.toPx(), 24f.dp.toPx(), saturation = 1.5f)
                     }
                 )
                 .border(

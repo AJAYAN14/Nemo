@@ -7,15 +7,19 @@ sealed interface RuntimeShaderCache {
     fun obtainRuntimeShader(key: String, @Language("AGSL") string: String): RuntimeShader
 }
 
-internal class RuntimeShaderCacheImpl : RuntimeShaderCache {
+/**
+ * 进程级共享 RuntimeShader 编译缓存，避免相同 key 与源码的着色器在每个控件实例重复编译。
+ */
+internal object RuntimeShaderCacheImpl : RuntimeShaderCache {
 
-    private val runtimeShaders = mutableMapOf<String, RuntimeShader>()
+    private val runtimeShaders = mutableMapOf<String, Pair<String, RuntimeShader>>()
 
+    @Synchronized
     override fun obtainRuntimeShader(key: String, string: String): RuntimeShader {
-        return runtimeShaders.getOrPut(key) { RuntimeShader(string) }
-    }
-
-    fun clear() {
-        runtimeShaders.clear()
+        val cached = runtimeShaders[key]
+        if (cached != null && cached.first == string) {
+            return cached.second
+        }
+        return RuntimeShader(string).also { runtimeShaders[key] = string to it }
     }
 }

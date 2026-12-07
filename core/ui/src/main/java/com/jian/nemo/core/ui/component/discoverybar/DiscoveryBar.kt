@@ -64,7 +64,6 @@ import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.jian.nemo.core.ui.R
 
 /**
@@ -335,12 +334,12 @@ private fun MorphingContainer(
             backdrop = backdrop,
             shape = { shape },
             effects = {
-                vibrancy()
                 blur(2f.dp.toPx())
                 lens(
                     12f.dp.toPx(),
                     24f.dp.toPx(),
-                    chromaticAberration = false
+                    chromaticAberration = false,
+                    saturation = 1.5f
                 )
             },
             onDrawSurface = {

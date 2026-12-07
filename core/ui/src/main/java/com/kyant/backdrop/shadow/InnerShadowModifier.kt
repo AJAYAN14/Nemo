@@ -96,14 +96,19 @@ internal class InnerShadowNode(
         val shadowLayer = shadowLayer
         if (shadowLayer != null) {
             val size = size
-            val shape = shapeProvider.shape
+            val innerShape = shapeProvider.innerShape
             val layoutDir = layoutDirection
+            val normalizedShadow = if (shadow.alpha == 1f) shadow else shadow.copy(alpha = 1f)
+
+            shadowLayer.alpha = shadow.alpha
+            shadowLayer.blendMode = shadow.blendMode
+
             if (size != cachedSize ||
                 density != cachedDensity ||
                 fontScale != cachedFontScale ||
                 layoutDir != cachedLayoutDirection ||
-                shape != cachedShape ||
-                shadow != cachedShadow ||
+                innerShape != cachedShape ||
+                normalizedShadow != cachedShadow ||
                 cachedOutline == null
             ) {
                 val densityObj: Density = this
@@ -111,7 +116,7 @@ internal class InnerShadowNode(
                 val offsetX = shadow.offset.x.toPx()
                 val offsetY = shadow.offset.y.toPx()
 
-                val outline = shape.createOutline(size, layoutDir, densityObj)
+                val outline = shapeProvider.shape.createOutline(size, layoutDir, densityObj)
                 val targetClipPath =
                     if (outline is Outline.Rounded) {
                         clipPath ?: Path().also { clipPath = it }
@@ -121,8 +126,6 @@ internal class InnerShadowNode(
 
                 configurePaint(shadow)
 
-                shadowLayer.alpha = shadow.alpha
-                shadowLayer.blendMode = shadow.blendMode
                 if (prevRadius != radius) {
                     shadowLayer.renderEffect =
                         if (radius > 0f) {
@@ -147,8 +150,8 @@ internal class InnerShadowNode(
                 cachedDensity = density
                 cachedFontScale = fontScale
                 cachedLayoutDirection = layoutDir
-                cachedShape = shape
-                cachedShadow = shadow
+                cachedShape = innerShape
+                cachedShadow = normalizedShadow
                 cachedOutline = outline
             }
 
