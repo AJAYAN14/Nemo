@@ -235,7 +235,6 @@ class SettingsRepositoryImpl @Inject constructor(
             } else {
                 preferences[PreferencesKeys.IS_DARK_MODE] = enabled
             }
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
     }
 
@@ -246,7 +245,6 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setDarkModeStrategy(strategy: String) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.DARK_MODE_STRATEGY] = strategy
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
     }
 
@@ -257,7 +255,6 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setDarkModeStartTime(time: String) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.DARK_MODE_START_TIME] = time
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
     }
 
@@ -268,7 +265,6 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun setDarkModeEndTime(time: String) {
         dataStore.edit { preferences ->
             preferences[PreferencesKeys.DARK_MODE_END_TIME] = time
-            preferences[PreferencesKeys.LAST_SETTINGS_MODIFIED_TIME] = System.currentTimeMillis()
         }
     }
 

@@ -63,7 +63,9 @@ import com.jian.nemo.core.designsystem.theme.PlusJakartaSans
 import com.jian.nemo.core.designsystem.theme.Rubik
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.feature.settings.R
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.absoluteValue
 import kotlin.math.sin
@@ -196,12 +198,17 @@ fun ThemeTimePickerDialog(
     val currentRealHour by remember { derivedStateOf { centerHourVirtualIndex % 24 } }
     val currentRealMinute by remember { derivedStateOf { centerMinuteVirtualIndex % 60 } }
 
+    var isHourPresetScrolling by remember { mutableStateOf(false) }
+    var isMinutePresetScrolling by remember { mutableStateOf(false) }
+    var presetScrollSeq by remember { mutableIntStateOf(0) }
+    var presetScrollJob by remember { mutableStateOf<Job?>(null) }
+
     var hasEmittedInitialHour by remember { mutableStateOf(false) }
     var hasEmittedInitialMinute by remember { mutableStateOf(false) }
 
     LaunchedEffect(currentRealHour) {
         if (hasEmittedInitialHour) {
-            if (selectedHour != currentRealHour) {
+            if (!isHourPresetScrolling && selectedHour != currentRealHour) {
                 selectedHour = currentRealHour
                 performHapticTick()
             }
@@ -212,7 +219,7 @@ fun ThemeTimePickerDialog(
 
     LaunchedEffect(currentRealMinute) {
         if (hasEmittedInitialMinute) {
-            if (selectedMinute != currentRealMinute) {
+            if (!isMinutePresetScrolling && selectedMinute != currentRealMinute) {
                 selectedMinute = currentRealMinute
                 performHapticTick()
             }
@@ -231,7 +238,7 @@ fun ThemeTimePickerDialog(
         confirmText = stringResource(com.jian.nemo.core.ui.R.string.core_common_btn_confirm),
         dismissText = stringResource(com.jian.nemo.core.ui.R.string.core_common_btn_cancel),
         onConfirm = {
-            val formattedTime = String.format("%02d:%02d", selectedHour, selectedMinute)
+            val formattedTime = String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)
             onTimeSelected(formattedTime)
         },
         content = {
@@ -333,21 +340,43 @@ fun ThemeTimePickerDialog(
                                 .background(presetBg)
                                 .clickable {
                                     performHapticTick()
-                                    coroutineScope.launch {
+                                    selectedHour = preset.hour
+                                    selectedMinute = preset.minute
+                                    val seq = ++presetScrollSeq
+                                    presetScrollJob?.cancel()
+                                    isHourPresetScrolling = true
+                                    isMinutePresetScrolling = true
+                                    presetScrollJob = coroutineScope.launch {
                                         val currentHourCycle = centerHourVirtualIndex / 24
                                         val targetHourIndex = currentHourCycle * 24 + preset.hour
                                         val currentMinuteCycle = centerMinuteVirtualIndex / 60
                                         val targetMinuteIndex = currentMinuteCycle * 60 + preset.minute
 
-                                        hourListState.animateScrollToItem(targetHourIndex)
-                                        minuteListState.animateScrollToItem(targetMinuteIndex)
+                                        launch {
+                                            try {
+                                                hourListState.animateScrollToItem(targetHourIndex)
+                                            } finally {
+                                                if (presetScrollSeq == seq) {
+                                                    isHourPresetScrolling = false
+                                                }
+                                            }
+                                        }
+                                        launch {
+                                            try {
+                                                minuteListState.animateScrollToItem(targetMinuteIndex)
+                                            } finally {
+                                                if (presetScrollSeq == seq) {
+                                                    isMinutePresetScrolling = false
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 .padding(vertical = 10.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = String.format("%02d:%02d", preset.hour, preset.minute),
+                                text = String.format(Locale.US, "%02d:%02d", preset.hour, preset.minute),
                                 style = TextStyle(
                                     fontFamily = PlusJakartaSans,
                                     fontSize = 15.sp,

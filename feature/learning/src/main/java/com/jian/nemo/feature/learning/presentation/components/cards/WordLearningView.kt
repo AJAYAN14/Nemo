@@ -259,10 +259,10 @@ fun WordLearningView(
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f)) {
                             val answerWordBaseSize = when {
                                 word.japanese.length > 9 -> 36f
                                 word.japanese.length > 6 -> 40f
@@ -292,6 +292,20 @@ fun WordLearningView(
                                     }
                                 )
                             )
+
+                            Spacer(modifier = Modifier.height(6.dp))
+
+                            Text(
+                                text = word.hiragana,
+                                color = pronunciationColor,
+                                fontSize = (22f * readingScale).sp,
+                                fontWeight = displaySettings.resolvedReadingFontWeight,
+                                fontFamily = japaneseFontFamily,
+                                letterSpacing = displaySettings.resolvedLetterSpacing(),
+                                style = TextStyle(
+                                    localeList = LocaleList("ja")
+                                )
+                            )
                         }
 
                         if (onSpeakWord != null) {
@@ -301,26 +315,12 @@ fun WordLearningView(
                                 isPlaying = isWordAudioPlaying,
                                 onClick = onSpeakWord,
                                 tint = pronunciationColor,
-                                size = 38.dp,
-                                iconSize = 20.dp,
+                                size = 56.dp,
+                                iconSize = 28.dp,
                                 backgroundColor = pronunciationColor.copy(alpha = if (isDarkTheme) 0.18f else 0.10f)
                             )
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = word.hiragana,
-                        color = pronunciationColor,
-                        fontSize = (22f * readingScale).sp,
-                        fontWeight = displaySettings.resolvedReadingFontWeight,
-                        fontFamily = japaneseFontFamily,
-                        letterSpacing = displaySettings.resolvedLetterSpacing(),
-                        style = TextStyle(
-                            localeList = LocaleList("ja")
-                        )
-                    )
 
                     Spacer(modifier = Modifier.height(10.dp))
 

@@ -20,8 +20,8 @@ data class SettingsUiState(
     val darkMode: DarkModeOption = DarkModeOption.AUTO,
     val themeColor: Long? = null,  // null = 默认品牌蓝
     val darkModeStrategy: DarkModeStrategy = DarkModeStrategy.FOLLOW_SYSTEM,
-    val darkModeStartTime: String = "07:00",
-    val darkModeEndTime: String = "19:00",
+    val darkModeStartTime: String = "22:00",
+    val darkModeEndTime: String = "07:00",
     val isDynamicColorEnabled: Boolean = false,
     val toggleStyle: com.jian.nemo.core.domain.repository.ToggleStyle = com.jian.nemo.core.domain.repository.ToggleStyle.LIQUID_GLASS, // 开关控件风格
     val settingIconStyle: com.jian.nemo.core.domain.repository.SettingIconStyle = com.jian.nemo.core.domain.repository.SettingIconStyle.SOFT_TRANSLUCENT, // 设置图标风格 (默认 MD3)

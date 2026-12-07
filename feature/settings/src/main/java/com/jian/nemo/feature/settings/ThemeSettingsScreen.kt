@@ -94,18 +94,11 @@ fun ThemeSettingsScreen(
             if (uiState.darkModeStrategy == DarkModeStrategy.FOLLOW_SYSTEM) {
                 isSystemInDark
             } else {
-                try {
-                    val now = LocalTime.now()
-                    val start = LocalTime.parse(uiState.darkModeStartTime)
-                    val end = LocalTime.parse(uiState.darkModeEndTime)
-                    if (start.isBefore(end)) {
-                        now.isAfter(start) && now.isBefore(end)
-                    } else {
-                        now.isAfter(start) || now.isBefore(end)
-                    }
-                } catch (_: Exception) {
-                    isSystemInDark
-                }
+                isWithinScheduledDarkWindow(
+                    startTime = uiState.darkModeStartTime,
+                    endTime = uiState.darkModeEndTime,
+                    fallback = isSystemInDark
+                )
             }
         }
     }
@@ -180,18 +173,11 @@ fun ThemeSettingsScreen(
                         val autoWillBeDark = if (uiState.darkModeStrategy == DarkModeStrategy.FOLLOW_SYSTEM) {
                             isSystemInDark
                         } else {
-                            try {
-                                val now = LocalTime.now()
-                                val start = LocalTime.parse(uiState.darkModeStartTime)
-                                val end = LocalTime.parse(uiState.darkModeEndTime)
-                                if (start.isBefore(end)) {
-                                    now.isAfter(start) && now.isBefore(end)
-                                } else {
-                                    now.isAfter(start) || now.isBefore(end)
-                                }
-                            } catch (_: Exception) {
-                                isSystemInDark
-                            }
+                            isWithinScheduledDarkWindow(
+                                startTime = uiState.darkModeStartTime,
+                                endTime = uiState.darkModeEndTime,
+                                fallback = isSystemInDark
+                            )
                         }
 
                         Row(
@@ -499,6 +485,25 @@ fun ThemeSettingsScreen(
                 showEndTimePicker = false
             }
         )
+    }
+}
+
+private fun isWithinScheduledDarkWindow(
+    startTime: String,
+    endTime: String,
+    fallback: Boolean
+): Boolean {
+    return try {
+        val now = LocalTime.now()
+        val start = LocalTime.parse(startTime)
+        val end = LocalTime.parse(endTime)
+        if (start.isBefore(end)) {
+            !now.isBefore(start) && now.isBefore(end)
+        } else {
+            !now.isBefore(start) || now.isBefore(end)
+        }
+    } catch (_: Exception) {
+        fallback
     }
 }
 
