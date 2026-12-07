@@ -133,7 +133,6 @@ fun StatisticsScreen(
             item {
                 Column {
                     StatisticsSectionTitle(stringResource(R.string.stats_screen_words_count_format, words.size))
-                    Spacer(modifier = Modifier.height(8.dp))
                     if (words.isNotEmpty()) {
                         StatisticsListCard(
                             items = words,
@@ -160,7 +159,6 @@ fun StatisticsScreen(
             item {
                 Column {
                     StatisticsSectionTitle(stringResource(R.string.stats_screen_grammars_count_format, grammars.size))
-                    Spacer(modifier = Modifier.height(8.dp))
                     if (grammars.isNotEmpty()) {
                         StatisticsListCard(
                             items = grammars,
@@ -236,15 +234,16 @@ private val AvatarColors = listOf(
 @Composable
 fun StatisticsSectionTitle(
     text: String,
-    modifier: Modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
 ) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium.copy(
-            lineHeight = 24.sp,
-            letterSpacing = 0.15.sp
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.1.sp
         ),
-        fontWeight = FontWeight.ExtraBold,
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
     )

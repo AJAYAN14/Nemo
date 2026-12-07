@@ -155,8 +155,7 @@ fun CornerLabScreen(
 
             // 1. 画布检视区域
             SettingsSectionTitle(
-                text = stringResource(R.string.corner_lab_section_canvas),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                text = stringResource(R.string.corner_lab_section_canvas)
             )
 
             Surface(
@@ -223,8 +222,7 @@ fun CornerLabScreen(
 
             // 2. 交互控制参数面板
             SettingsSectionTitle(
-                text = stringResource(R.string.corner_lab_section_controls),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                text = stringResource(R.string.corner_lab_section_controls)
             )
 
             Surface(
@@ -470,8 +468,7 @@ fun CornerLabScreen(
 
             // 3. 几何原理与技术说明卡片
             SettingsSectionTitle(
-                text = stringResource(R.string.corner_lab_section_continuity_spec),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                text = stringResource(R.string.corner_lab_section_continuity_spec)
             )
 
             Surface(

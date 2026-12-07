@@ -195,19 +195,23 @@ fun LearningCalendarScreen(
 /**
  * 分组标题标准组件
  *
- * 遵循 Nemo Design 规范：
- * 水平边距 0.dp（外层 LazyColumn 已有 16.dp padding，首字在 16.dp 处与卡片完全左对齐）；
+ * 遵循 Nemo Design iOS 26 .insetGrouped 规范：
+ * 水平边距 16.dp（外层 LazyColumn 已有 16.dp padding，首字在 32.dp 处与卡片内部内容左缘垂直对齐）；
  * 纵向边距 8.dp，与下方卡片紧密连接。
  */
 @Composable
 fun CalendarSectionTitle(
     text: String,
-    modifier: Modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
 ) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.1.sp
+        ),
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
     )

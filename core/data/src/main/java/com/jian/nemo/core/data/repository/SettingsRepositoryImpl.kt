@@ -2299,12 +2299,12 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
-    /** 设置项图标视觉风格 Flow (默认 SOFT_TRANSLUCENT) */
+    /** 设置项图标视觉风格 Flow (默认 VIBRANT_SOLID) */
     override val settingIconStyleFlow: Flow<SettingIconStyle> = dataStore.data.map { preferences ->
         val styleStr = preferences[PreferencesKeys.SETTING_ICON_STYLE]
         when (styleStr) {
-            SettingIconStyle.VIBRANT_SOLID.name -> SettingIconStyle.VIBRANT_SOLID
-            else -> SettingIconStyle.SOFT_TRANSLUCENT
+            SettingIconStyle.SOFT_TRANSLUCENT.name -> SettingIconStyle.SOFT_TRANSLUCENT
+            else -> SettingIconStyle.VIBRANT_SOLID
         }
     }
 

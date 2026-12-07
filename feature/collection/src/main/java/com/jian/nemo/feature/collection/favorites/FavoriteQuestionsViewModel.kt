@@ -40,7 +40,7 @@ class FavoriteQuestionsViewModel @Inject constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = SettingIconStyle.SOFT_TRANSLUCENT
+            initialValue = SettingIconStyle.VIBRANT_SOLID
         )
 
     init {

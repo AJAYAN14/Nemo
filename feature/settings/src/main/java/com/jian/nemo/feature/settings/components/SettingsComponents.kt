@@ -46,7 +46,9 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -60,7 +62,13 @@ private const val PRESS_SCALE = 0.98f
 @Composable
 fun ImmersiveSettingsHeader(
     title: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    titleStyle: TextStyle = MaterialTheme.typography.displaySmall.copy(
+        fontSize = 34.sp,
+        lineHeight = 40.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = (-0.5).sp
+    )
 ) {
     Column(
         modifier = modifier
@@ -69,10 +77,7 @@ fun ImmersiveSettingsHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.displaySmall.copy(
-                fontWeight = FontWeight.Black,
-                letterSpacing = (-1).sp
-            ),
+            style = titleStyle,
             color = MaterialTheme.colorScheme.onBackground
         )
     }
@@ -103,9 +108,9 @@ fun PremiumCard(
 }
 
 /**
- * 当前设置界面全局图标视觉风格 CompositionLocal (默认 SOFT_TRANSLUCENT)
+ * 当前设置界面全局图标视觉风格 CompositionLocal (默认 VIBRANT_SOLID)
  */
-val LocalSettingIconStyle = compositionLocalOf { SettingIconStyle.SOFT_TRANSLUCENT }
+val LocalSettingIconStyle = compositionLocalOf { SettingIconStyle.VIBRANT_SOLID }
 
 /**
  * 设置列表项组件 (支持传统单 ImageVector)
@@ -122,6 +127,12 @@ fun SquircleSettingItem(
     onClickWithBounds: ((Rect) -> Unit)? = null,
     clickable: Boolean = true,
     showDivider: Boolean = true,
+    iconContainerSize: Dp = 42.dp,
+    iconSize: Dp = 28.dp,
+    iconCornerRadius: Dp = 12.dp,
+    verticalPadding: Dp = 12.dp,
+    iconTextSpacing: Dp = 16.dp,
+    titleStyle: TextStyle = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
     trailing: (@Composable () -> Unit)? = null // 用于 Switch 或 TextArrow
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -162,7 +173,7 @@ fun SquircleSettingItem(
                         Modifier
                     }
                 )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = verticalPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
             // 双轨风格支持 (单容器纯复用架构)：
@@ -174,8 +185,8 @@ fun SquircleSettingItem(
 
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .background(containerBgColor, RoundedRectangle(12.dp)),
+                    .size(iconContainerSize)
+                    .background(containerBgColor, RoundedRectangle(iconCornerRadius)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -183,17 +194,17 @@ fun SquircleSettingItem(
                     contentDescription = null,
                     tint = iconTint,
                     modifier = Modifier
-                        .size(28.dp)
+                        .size(iconSize)
                         .graphicsLayer { rotationZ = iconRotation }
                 )
             }
 
-            Spacer(modifier = Modifier.width(16.dp))
+            Spacer(modifier = Modifier.width(iconTextSpacing))
 
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                    style = titleStyle,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (subtitle != null) {
@@ -221,7 +232,7 @@ fun SquircleSettingItem(
 
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = 74.dp), // Align with text start
+                modifier = Modifier.padding(start = 16.dp + iconContainerSize + iconTextSpacing), // Align with text start
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
                 thickness = 0.5.dp
             )
@@ -230,17 +241,23 @@ fun SquircleSettingItem(
 }
 
 /**
- * 分组标题 (V2)
+ * 分组标题 (iOS 26 .insetGrouped 标准)
  */
 @Composable
 fun SettingsSectionTitle(
     text: String,
-    modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    modifier: Modifier = Modifier.padding(horizontal = 32.dp, vertical = 8.dp),
+    style: TextStyle = MaterialTheme.typography.labelLarge.copy(
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.1.sp
+    ),
+    fontWeight: FontWeight = FontWeight.SemiBold
 ) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
+        style = style,
+        fontWeight = fontWeight,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
     )
@@ -654,8 +671,7 @@ fun VoiceSelectionBottomSheet(
                         groupedVoices.forEach { (groupName, groupVoices) ->
                             item(key = groupName) {
                                 SettingsSectionTitle(
-                                    text = "$groupName (${groupVoices.size})",
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    text = "$groupName (${groupVoices.size})"
                                 )
                             }
                             itemsIndexed(

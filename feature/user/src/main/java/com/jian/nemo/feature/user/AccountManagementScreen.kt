@@ -45,6 +45,7 @@ import com.jian.nemo.core.ui.component.avatar.AvatarEditDialog
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.core.ui.util.toUserMessage
@@ -435,7 +436,7 @@ private fun AccountManagementSettingsGroups(
             )
             if (uiState.user?.isOnlyGoogleIdentity != true) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(start = 74.dp),
+                    modifier = Modifier.padding(start = 68.dp),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
                     thickness = 0.5.dp
                 )
@@ -488,13 +489,12 @@ private fun AccountManagementSettingsGroups(
 
         Spacer(modifier = Modifier.height(28.dp))
 
-        ColoredLiquidGlassButton(
+        LiquidButton(
             onClick = { viewModel.showDialog(UserDialogType.LOGOUT_CONFIRM) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp),
-            tint = if (useDarkTheme) SystemColors.RedDark else SystemColors.Red,
-            backdrop = null,
+            backgroundColor = if (useDarkTheme) SystemColors.RedDark else SystemColors.Red,
             shape = Capsule()
         ) {
             Text(
@@ -721,10 +721,14 @@ fun PremiumSettingsGroup(
     Column {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontSize = 13.sp,
+                lineHeight = 18.sp,
+                letterSpacing = 0.1.sp
+            ),
+            fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
         )
 
         val useDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
@@ -781,20 +785,20 @@ fun PremiumSettingsItem(
                 scaleX = scale
                 scaleY = scale
             }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
-                .background(containerBgColor, RoundedRectangle(12.dp)),
+                .size(36.dp)
+                .background(containerBgColor, RoundedRectangle(10.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = actualTint,
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.size(24.dp)
             )
         }
 
@@ -803,7 +807,12 @@ fun PremiumSettingsItem(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.sp
+                ),
                 color = titleColor
             )
             if (subtitle != null) {

@@ -117,7 +117,7 @@ data class LearningUiState(
     val maxDailyReviews: Int = 0,
     val todayReviewedCount: Int = 0,
     val dailyStreak: Int = 1,
-    val settingIconStyle: com.jian.nemo.core.domain.repository.SettingIconStyle = com.jian.nemo.core.domain.repository.SettingIconStyle.SOFT_TRANSLUCENT,
+    val settingIconStyle: com.jian.nemo.core.domain.repository.SettingIconStyle = com.jian.nemo.core.domain.repository.SettingIconStyle.VIBRANT_SOLID,
     val displaySettings: LearningDisplaySettings = LearningDisplaySettings()
 ) {
     val hasPendingItems: Boolean

@@ -33,13 +33,17 @@ import com.jian.nemo.core.ui.modifier.softCardShadow
 @Composable
 fun SectionTitle(
     text: String,
-    modifier: Modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+    modifier: Modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
 ) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, // Standard Grey Title
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.1.sp
+        ),
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
     )
 }

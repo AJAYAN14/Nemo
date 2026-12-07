@@ -106,8 +106,7 @@ fun ChineseVoiceSelectionBottomSheet(
                         groupedVoices.forEach { (groupName, groupVoices) ->
                             item(key = groupName) {
                                 SettingsSectionTitle(
-                                    text = "$groupName (${groupVoices.size})",
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    text = "$groupName (${groupVoices.size})"
                                 )
                             }
                             itemsIndexed(

@@ -122,7 +122,6 @@ fun HistoricalStatisticsScreen(
             item {
                 Column {
                     StatisticsSectionTitle(stringResource(R.string.stats_history_title_cumulative_learning))
-                    Spacer(modifier = Modifier.height(8.dp))
                     HistoricalSummaryCard(
                         totalWords = words.size,
                         totalGrammars = grammars.size,
@@ -136,7 +135,6 @@ fun HistoricalStatisticsScreen(
             item {
                 Column {
                     StatisticsSectionTitle(stringResource(R.string.stats_history_format_words_learned_count, words.size))
-                    Spacer(modifier = Modifier.height(8.dp))
                     if (words.isNotEmpty()) {
                         StatisticsListCard(
                             items = words,
@@ -164,7 +162,6 @@ fun HistoricalStatisticsScreen(
             item {
                 Column {
                     StatisticsSectionTitle(stringResource(R.string.stats_history_format_grammars_learned_count, grammars.size))
-                    Spacer(modifier = Modifier.height(8.dp))
                     if (grammars.isNotEmpty()) {
                         StatisticsListCard(
                             items = grammars,

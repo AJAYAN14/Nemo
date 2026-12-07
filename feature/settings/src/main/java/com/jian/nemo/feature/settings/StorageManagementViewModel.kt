@@ -67,7 +67,7 @@ data class StorageManagementUiState(
     val isRefreshing: Boolean = false,
     val isClearingCache: Boolean = false,
     val snapshot: StorageMemorySnapshot = StorageMemorySnapshot(),
-    val settingIconStyle: SettingIconStyle = SettingIconStyle.SOFT_TRANSLUCENT,
+    val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID,
     val feedbackMessage: String? = null,
     val isFeedbackError: Boolean = false
 )

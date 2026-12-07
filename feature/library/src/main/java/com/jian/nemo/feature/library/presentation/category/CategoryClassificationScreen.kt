@@ -279,7 +279,7 @@ internal fun CategoryClassificationContent(
 private fun SectionHeader(
     title: String,
     delay: Int = 0,
-    modifier: Modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
 ) {
     val alphaAnim = remember { Animatable(0f) }
 
@@ -292,8 +292,12 @@ private fun SectionHeader(
 
     Text(
         text = title,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.1.sp
+        ),
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
             .fillMaxWidth()

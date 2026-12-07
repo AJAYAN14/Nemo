@@ -141,7 +141,7 @@ fun ThemeSettingsScreen(
 
                 SettingsSectionTitle(
                     text = stringResource(R.string.settings_theme_title_display_mode),
-                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
                 PremiumCard {
                     Column {
@@ -260,7 +260,7 @@ fun ThemeSettingsScreen(
                         Spacer(modifier = Modifier.height(20.dp))
                         SettingsSectionTitle(
                             text = stringResource(R.string.settings_theme_title_auto_switch_mode),
-                            modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                         )
                         PremiumCard {
                             StrategyOptionItem(
@@ -287,7 +287,7 @@ fun ThemeSettingsScreen(
                                 Spacer(modifier = Modifier.height(20.dp))
                                 SettingsSectionTitle(
                                     text = stringResource(R.string.settings_theme_section_scheduled_time),
-                                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                                 )
                                 PremiumCard {
                                     SquircleSettingItem(
@@ -331,7 +331,7 @@ fun ThemeSettingsScreen(
 
                 SettingsSectionTitle(
                     text = stringResource(R.string.settings_section_title_customization),
-                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
                 PremiumCard {
                     SquircleSettingItem(
@@ -359,7 +359,7 @@ fun ThemeSettingsScreen(
 
                 SettingsSectionTitle(
                     text = stringResource(R.string.settings_theme_section_app_icon),
-                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
                 PremiumCard {
                     AppIconSelectionGrid(
@@ -842,16 +842,16 @@ private fun IconStyleSelectionDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 IconStyleOptionRow(
-                    title = stringResource(R.string.settings_theme_icon_style_soft_translucent_short),
-                    description = stringResource(R.string.settings_theme_icon_style_desc_soft_translucent),
-                    isSelected = selectedStyle == SettingIconStyle.SOFT_TRANSLUCENT,
-                    onClick = { selectedStyle = SettingIconStyle.SOFT_TRANSLUCENT }
-                )
-                IconStyleOptionRow(
                     title = stringResource(R.string.settings_theme_icon_style_vibrant_solid_short),
                     description = stringResource(R.string.settings_theme_icon_style_desc_vibrant_solid),
                     isSelected = selectedStyle == SettingIconStyle.VIBRANT_SOLID,
                     onClick = { selectedStyle = SettingIconStyle.VIBRANT_SOLID }
+                )
+                IconStyleOptionRow(
+                    title = stringResource(R.string.settings_theme_icon_style_soft_translucent_short),
+                    description = stringResource(R.string.settings_theme_icon_style_desc_soft_translucent),
+                    isSelected = selectedStyle == SettingIconStyle.SOFT_TRANSLUCENT,
+                    onClick = { selectedStyle = SettingIconStyle.SOFT_TRANSLUCENT }
                 )
             }
         }
@@ -945,15 +945,15 @@ private fun IconStyleOptionRowPreview() {
     MaterialTheme {
         Column(modifier = Modifier.padding(16.dp)) {
             IconStyleOptionRow(
-                title = stringResource(R.string.settings_theme_icon_style_soft_translucent_short),
-                description = stringResource(R.string.settings_theme_icon_style_soft_translucent_desc),
+                title = stringResource(R.string.settings_theme_icon_style_vibrant_solid_short),
+                description = stringResource(R.string.settings_theme_icon_style_vibrant_solid_desc),
                 isSelected = true,
                 onClick = {}
             )
             Spacer(modifier = Modifier.height(8.dp))
             IconStyleOptionRow(
-                title = stringResource(R.string.settings_theme_icon_style_vibrant_solid_short),
-                description = stringResource(R.string.settings_theme_icon_style_vibrant_solid_desc),
+                title = stringResource(R.string.settings_theme_icon_style_soft_translucent_short),
+                description = stringResource(R.string.settings_theme_icon_style_soft_translucent_desc),
                 isSelected = false,
                 onClick = {}
             )
@@ -968,15 +968,15 @@ private fun IconStyleOptionRowDarkPreview() {
         Surface {
             Column(modifier = Modifier.padding(16.dp)) {
                 IconStyleOptionRow(
-                    title = stringResource(R.string.settings_theme_icon_style_soft_translucent_short),
-                    description = stringResource(R.string.settings_theme_icon_style_soft_translucent_desc),
+                    title = stringResource(R.string.settings_theme_icon_style_vibrant_solid_short),
+                    description = stringResource(R.string.settings_theme_icon_style_vibrant_solid_desc),
                     isSelected = true,
                     onClick = {}
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 IconStyleOptionRow(
-                    title = stringResource(R.string.settings_theme_icon_style_vibrant_solid_short),
-                    description = stringResource(R.string.settings_theme_icon_style_vibrant_solid_desc),
+                    title = stringResource(R.string.settings_theme_icon_style_soft_translucent_short),
+                    description = stringResource(R.string.settings_theme_icon_style_soft_translucent_desc),
                     isSelected = false,
                     onClick = {}
                 )

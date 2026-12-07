@@ -87,7 +87,7 @@ class DefaultLibraryPreloadCache internal constructor(
     private val _grammarListSnapshot = MutableStateFlow(GrammarListSnapshot())
     override val grammarListSnapshot: StateFlow<GrammarListSnapshot> = _grammarListSnapshot.asStateFlow()
 
-    private val _settingIconStyleState = MutableStateFlow(SettingIconStyle.SOFT_TRANSLUCENT)
+    private val _settingIconStyleState = MutableStateFlow(SettingIconStyle.VIBRANT_SOLID)
     override val settingIconStyleState: StateFlow<SettingIconStyle> = _settingIconStyleState.asStateFlow()
 
     private val isCollectingStarted = AtomicBoolean(false)

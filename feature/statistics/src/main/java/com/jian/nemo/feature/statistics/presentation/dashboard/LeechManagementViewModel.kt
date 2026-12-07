@@ -26,7 +26,7 @@ data class LeechManagementUiState(
     val selectedTab: LeechTab = LeechTab.Word,
     val error: String? = null,
     val successMessage: String? = null,
-    val settingIconStyle: SettingIconStyle = SettingIconStyle.SOFT_TRANSLUCENT
+    val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID
 )
 
 enum class LeechTab { Word, Grammar }

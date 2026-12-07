@@ -180,7 +180,7 @@ fun StorageManagementScreen(
                 item {
                     SettingsSectionTitle(
                         text = stringResource(R.string.settings_storage_section_overview),
-                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                     StorageOverviewCard(
                         totalSizeText = formatBytes(snapshot.totalStorageBytes),
@@ -206,7 +206,7 @@ fun StorageManagementScreen(
                 item {
                     SettingsSectionTitle(
                         text = stringResource(R.string.settings_storage_section_breakdown),
-                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
 
                     // 主操作焦点卡：可清理缓存（含三列胶囊明细与一键清除按钮）
@@ -254,7 +254,7 @@ fun StorageManagementScreen(
                 item {
                     SettingsSectionTitle(
                         text = stringResource(R.string.settings_storage_section_memory),
-                        modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
                     MemoryMonitorCard(
                         snapshot = snapshot,

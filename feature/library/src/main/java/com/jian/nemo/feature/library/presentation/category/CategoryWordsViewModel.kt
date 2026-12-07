@@ -77,7 +77,7 @@ class CategoryWordsViewModel internal constructor(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
-            initialValue = SettingIconStyle.SOFT_TRANSLUCENT
+            initialValue = SettingIconStyle.VIBRANT_SOLID
         )
 
     private val rawDataState = MutableStateFlow(CategoryRawDataState(isLoading = true))

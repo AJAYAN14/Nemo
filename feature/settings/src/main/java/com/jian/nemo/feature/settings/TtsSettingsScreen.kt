@@ -114,7 +114,7 @@ fun TtsSettingsScreen(
                 // =====================
                 SettingsSectionTitle(
                     text = stringResource(R.string.settings_tts_section_source),
-                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
 
                 PremiumCard {
@@ -145,7 +145,7 @@ fun TtsSettingsScreen(
                 // =====================
                 SettingsSectionTitle(
                     text = stringResource(R.string.settings_tts_section_speed),
-                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
 
                 PremiumCard {
@@ -178,7 +178,7 @@ fun TtsSettingsScreen(
                 // =====================
                 SettingsSectionTitle(
                     text = stringResource(R.string.settings_tts_section_pitch),
-                    modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                 )
 
                 PremiumCard {
@@ -211,7 +211,7 @@ fun TtsSettingsScreen(
             // =====================
             SettingsSectionTitle(
                 text = stringResource(R.string.settings_tts_section_preview_reset),
-                modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
             )
 
             PremiumCard {

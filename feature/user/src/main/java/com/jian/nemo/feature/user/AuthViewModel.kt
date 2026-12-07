@@ -790,7 +790,7 @@ data class AuthUiState(
     val successMessage: String? = null,
     val avatarPath: String = "",
     val isAuthChecked: Boolean = false,
-    val settingIconStyle: SettingIconStyle = SettingIconStyle.SOFT_TRANSLUCENT,
+    val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID,
 
     // Form States
     val email: String = "",

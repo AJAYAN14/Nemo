@@ -821,8 +821,8 @@ enum class ToggleStyle {
  * 设置项图标视觉风格
  */
 enum class SettingIconStyle {
-    SOFT_TRANSLUCENT, // 柔和微透风格（带 15% 半透明圆角底框）
-    VIBRANT_SOLID     // 活力纯色风格（100% 实心底框与纯白反白图标）
+    VIBRANT_SOLID,    // 活力纯色风格（100% 实心底框与纯白反白图标）
+    SOFT_TRANSLUCENT  // 柔和微透风格（带 15% 半透明圆角底框）
 }
 
 /**

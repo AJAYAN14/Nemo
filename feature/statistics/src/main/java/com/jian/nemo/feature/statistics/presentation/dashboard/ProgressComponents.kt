@@ -710,7 +710,6 @@ fun DataAndResourcesSection(
                     icon = Icons.Rounded.SportsEsports,
                     color = SystemColors.Cyan,
                     title = stringResource(R.string.stats_dashboard_item_practice_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_practice_desc),
                     onClick = onCategoryPracticeClick,
                     showDivider = true,
                     isSelected = selectedDestination == ProgressDetailDestination.CATEGORY_PRACTICE
@@ -719,7 +718,6 @@ fun DataAndResourcesSection(
                     icon = Icons.Rounded.Whatshot,
                     color = SystemColors.Red,
                     title = stringResource(R.string.stats_dashboard_item_leech_title),
-                    subtitle = stringResource(R.string.stats_dashboard_item_leech_desc),
                     onClick = onLeechManagementClick,
                     showDivider = false,
                     isSelected = selectedDestination == ProgressDetailDestination.LEECH_MANAGEMENT
@@ -800,7 +798,6 @@ fun TabletPortraitDataAndResourcesSection(
                         icon = Icons.Rounded.SportsEsports,
                         color = SystemColors.Cyan,
                         title = stringResource(R.string.stats_dashboard_item_practice_title),
-                        subtitle = stringResource(R.string.stats_dashboard_item_practice_desc),
                         onClick = onCategoryPracticeClick,
                         showDivider = false
                     )
@@ -812,7 +809,6 @@ fun TabletPortraitDataAndResourcesSection(
                         icon = Icons.Rounded.Whatshot,
                         color = SystemColors.Red,
                         title = stringResource(R.string.stats_dashboard_item_leech_title),
-                        subtitle = stringResource(R.string.stats_dashboard_item_leech_desc),
                         onClick = onLeechManagementClick,
                         showDivider = false
                     )
@@ -835,7 +831,6 @@ private fun StatsAnalysisCardContent(
             icon = Icons.Rounded.QueryStats,
             color = SystemColors.Red,
             title = stringResource(R.string.stats_dashboard_item_today_stats_title),
-            subtitle = stringResource(R.string.stats_dashboard_item_today_stats_desc),
             onClick = onStatisticsClick,
             showDivider = true,
             isSelected = selectedDestination == ProgressDetailDestination.TODAY_STATS
@@ -844,7 +839,6 @@ private fun StatsAnalysisCardContent(
             icon = Icons.Rounded.Insights,
             color = SystemColors.Purple,
             title = stringResource(R.string.stats_dashboard_item_history_stats_title),
-            subtitle = stringResource(R.string.stats_dashboard_item_history_stats_desc),
             onClick = onHistoricalStatisticsClick,
             showDivider = true,
             isSelected = selectedDestination == ProgressDetailDestination.HISTORICAL_STATISTICS
@@ -853,7 +847,6 @@ private fun StatsAnalysisCardContent(
             icon = Icons.AutoMirrored.Rounded.ShowChart,
             color = SystemColors.Green,
             title = stringResource(R.string.stats_dashboard_item_curve_title),
-            subtitle = stringResource(R.string.stats_dashboard_item_curve_desc),
             onClick = onForgettingCurveClick,
             showDivider = true,
             isSelected = selectedDestination == ProgressDetailDestination.FORGETTING_CURVE
@@ -862,7 +855,6 @@ private fun StatsAnalysisCardContent(
             icon = Icons.Rounded.CalendarMonth,
             color = SystemColors.Blue,
             title = stringResource(R.string.stats_dashboard_item_calendar_title),
-            subtitle = stringResource(R.string.stats_dashboard_item_calendar_desc),
             onClick = onLearningCalendarClick,
             showDivider = false,
             isSelected = selectedDestination == ProgressDetailDestination.LEARNING_CALENDAR
@@ -883,7 +875,6 @@ private fun MaterialsLexiconCardContent(
             icon = Icons.Rounded.SortByAlpha,
             color = SystemColors.Orange,
             title = stringResource(R.string.stats_dashboard_item_word_list_title),
-            subtitle = stringResource(R.string.stats_dashboard_item_word_list_desc),
             onClick = onWordListClick,
             showDivider = true,
             isSelected = selectedDestination == ProgressDetailDestination.WORD_LIST
@@ -892,7 +883,6 @@ private fun MaterialsLexiconCardContent(
             icon = Icons.AutoMirrored.Rounded.MenuBook,
             color = SystemColors.Indigo,
             title = stringResource(R.string.stats_dashboard_item_grammar_list_title),
-            subtitle = stringResource(R.string.stats_dashboard_item_grammar_list_desc),
             onClick = onGrammarListClick,
             showDivider = true,
             isSelected = selectedDestination == ProgressDetailDestination.GRAMMAR_LIST
@@ -901,7 +891,6 @@ private fun MaterialsLexiconCardContent(
             icon = Icons.Rounded.Category,
             color = SystemColors.Teal,
             title = stringResource(R.string.stats_dashboard_item_category_vocab_title),
-            subtitle = stringResource(R.string.stats_dashboard_item_category_vocab_desc),
             onClick = onCategoryClassificationClick,
             showDivider = true,
             isSelected = selectedDestination == ProgressDetailDestination.CATEGORY_VOCABULARY
@@ -910,7 +899,6 @@ private fun MaterialsLexiconCardContent(
             icon = Icons.Rounded.AutoAwesome,
             color = SystemColors.Mint,
             title = stringResource(R.string.stats_dashboard_item_authentic_title),
-            subtitle = stringResource(R.string.stats_dashboard_item_authentic_desc),
             onClick = onLibraryClick,
             showDivider = false,
             isSelected = selectedDestination == ProgressDetailDestination.LIBRARY
@@ -921,12 +909,16 @@ private fun MaterialsLexiconCardContent(
 @Composable
 fun SectionTitle(
     text: String,
-    modifier: Modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp)
+    modifier: Modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
 ) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleMedium,
-        fontWeight = FontWeight.ExtraBold,
+        style = MaterialTheme.typography.labelLarge.copy(
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            letterSpacing = 0.1.sp
+        ),
+        fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier
     )
@@ -941,7 +933,6 @@ fun SquircleListItem(
     icon: ImageVector,
     color: Color,
     title: String,
-    subtitle: String,
     onClick: () -> Unit,
     showDivider: Boolean = true,
     isSelected: Boolean = false
@@ -979,41 +970,38 @@ fun SquircleListItem(
                     scaleX = scale
                     scaleY = scale
                 }
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = 16.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .background(containerBgColor, RoundedRectangle(12.dp)),
+                    .size(36.dp)
+                    .background(containerBgColor, RoundedRectangle(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = iconTint,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(24.dp)
                 )
             }
 
             Spacer(modifier = Modifier.width(16.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontSize = 17.sp,
+                    lineHeight = 24.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.sp
+                ),
+                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
 
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
@@ -1029,7 +1017,7 @@ fun SquircleListItem(
 
         if (showDivider) {
             HorizontalDivider(
-                modifier = Modifier.padding(start = 74.dp),
+                modifier = Modifier.padding(start = 68.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
                 thickness = 0.5.dp
             )

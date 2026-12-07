@@ -72,7 +72,7 @@ class MainViewModel @Inject constructor(
             startTime = (args[2] as? String) ?: "22:00",
             endTime = (args[3] as? String) ?: "07:00",
             themeColor = args[4] as? Long,
-            settingIconStyle = (args[5] as? SettingIconStyle) ?: SettingIconStyle.SOFT_TRANSLUCENT
+            settingIconStyle = (args[5] as? SettingIconStyle) ?: SettingIconStyle.VIBRANT_SOLID
         )
     }.stateIn(
         scope = viewModelScope,
@@ -333,7 +333,7 @@ data class ThemeState(
     val startTime: String = "22:00",
     val endTime: String = "07:00",
     val themeColor: Long? = null,
-    val settingIconStyle: SettingIconStyle = SettingIconStyle.SOFT_TRANSLUCENT
+    val settingIconStyle: SettingIconStyle = SettingIconStyle.VIBRANT_SOLID
 )
 
 data class MainUiState(

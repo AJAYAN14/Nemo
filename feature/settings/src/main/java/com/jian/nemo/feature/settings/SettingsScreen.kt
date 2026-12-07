@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -211,383 +212,40 @@ fun SettingsScreen(
     }
 
     val listContent: LazyListScope.() -> Unit = {
-        // 大标题
-        item {
-            ImmersiveSettingsHeader(title = stringResource(R.string.settings_title_screen))
-        }
-
-        // 账号与同步
-        item {
-            SettingsSectionTitle(stringResource(R.string.settings_section_title_account), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-            PremiumCard {
-                if (isLoggedIn && currentUser != null) {
-                    UserProfileRow(
-                        username = currentUser.username,
-                        email = currentUser.email,
-                        avatarPath = avatarPath,
-                        isSelected = isSplitLayout && selectedDetail == SettingsDetailDestination.ACCOUNT,
-                        onClick = openAccountOrLogin
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = 74.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
-                        thickness = 0.5.dp
-                    )
-                } else {
-                    SquircleSettingItem(
-                        icon = Icons.Rounded.Person,
-                        iconColor = SystemColors.Blue,
-                        title = stringResource(R.string.settings_item_title_login),
-                        subtitle = stringResource(R.string.settings_item_subtitle_login),
-                        onClick = onNavigateToLogin,
-                        showDivider = true
-                    )
+        settingsListItems(
+            uiState = uiState,
+            useDarkTheme = useDarkTheme,
+            isSplitLayout = isSplitLayout,
+            selectedDetail = selectedDetail,
+            onOpenAccountOrLogin = openAccountOrLogin,
+            onNavigateToLogin = onNavigateToLogin,
+            onBackupToCloud = { viewModel.onEvent(SettingsEvent.BackupToCloud) },
+            onSelectDestination = navigateOrSelect,
+            onNavigateToCloudBackupHistory = onNavigateToCloudBackupHistory,
+            onNavigateToThemeSettings = onNavigateToThemeSettings,
+            onSetDailyGoal = { viewModel.onEvent(SettingsEvent.SetDailyGoal(it)) },
+            onSetGrammarDailyGoal = { viewModel.onEvent(SettingsEvent.SetGrammarDailyGoal(it)) },
+            onSetLearningDayResetHour = { viewModel.onEvent(SettingsEvent.SetLearningDayResetHour(it)) },
+            onRequestToggleRandomNewContent = { next ->
+                if (next != uiState.isRandomNewContentEnabled) {
+                    showRandomNewContentConfirmDialog = true
                 }
-
-                SquircleSettingItem(
-                    icon = Icons.Rounded.CloudUpload,
-                    iconColor = SystemColors.Cyan,
-                    title = stringResource(R.string.settings_item_title_backup),
-                    subtitle = stringResource(R.string.settings_item_subtitle_backup),
-                    onClick = { viewModel.onEvent(SettingsEvent.BackupToCloud) },
-                    showDivider = true
-                )
-                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.CLOUD_BACKUP_HISTORY) {
-                    SquircleSettingItem(
-                        icon = Icons.Rounded.History,
-                        iconColor = SystemColors.Indigo,
-                        title = stringResource(R.string.settings_item_title_backup_history),
-                        subtitle = stringResource(R.string.settings_item_subtitle_backup_history),
-                        onClick = { navigateOrSelect(SettingsDetailDestination.CLOUD_BACKUP_HISTORY, onNavigateToCloudBackupHistory) },
-                        showDivider = false
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        // 外观
-        item {
-            SettingsSectionTitle(stringResource(R.string.settings_section_title_appearance), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-            PremiumCard {
-                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.THEME) {
-                    SquircleSettingItem(
-                        icon = Icons.Rounded.Palette,
-                        iconColor = SystemColors.Purple,
-                        title = stringResource(R.string.settings_theme_title_screen),
-                        subtitle = when (uiState.darkMode) {
-                            DarkModeOption.LIGHT -> stringResource(R.string.settings_theme_label_light)
-                            DarkModeOption.DARK -> stringResource(R.string.settings_theme_label_dark)
-                            DarkModeOption.AUTO -> stringResource(R.string.settings_theme_label_auto)
-                        },
-                        onClick = { navigateOrSelect(SettingsDetailDestination.THEME, onNavigateToThemeSettings) },
-                        showDivider = false
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        // 学习
-        item {
-            SettingsSectionTitle(stringResource(R.string.settings_section_title_learning), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-            PremiumCard {
-                val dailyGoalItems = listOf(5, 10, 20, 30, 50).map { goal ->
-                    GlassMenuItemRecord(
-                        id = goal.toString(),
-                        title = stringResource(R.string.settings_components_format_word_goal, goal),
-                        checked = uiState.dailyGoal == goal
-                    )
-                }
-                SquircleSettingItem(
-                    icon = Icons.Rounded.TrackChanges,
-                    iconColor = SystemColors.Orange,
-                    title = stringResource(R.string.settings_item_title_daily_word_goal),
-                    subtitle = stringResource(R.string.settings_item_subtitle_daily_word_goal),
-                    clickable = false,
-                    showDivider = true,
-                    trailing = {
-                        SettingsCapsuleMenuButton(
-                            label = stringResource(R.string.settings_format_count_piece, uiState.dailyGoal),
-                            items = dailyGoalItems,
-                            useDarkTheme = useDarkTheme,
-                            onSelect = { item ->
-                                item.id.toIntOrNull()?.let { viewModel.onEvent(SettingsEvent.SetDailyGoal(it)) }
-                            }
-                        )
-                    }
-                )
-
-                val grammarGoalItems = listOf(5, 10, 15, 20, 25).map { goal ->
-                    GlassMenuItemRecord(
-                        id = goal.toString(),
-                        title = stringResource(R.string.settings_components_format_grammar_goal, goal),
-                        checked = uiState.grammarDailyGoal == goal
-                    )
-                }
-                SquircleSettingItem(
-                    icon = Icons.AutoMirrored.Rounded.MenuBook,
-                    iconColor = SystemColors.Green,
-                    title = stringResource(R.string.settings_item_title_daily_grammar_goal),
-                    subtitle = stringResource(R.string.settings_item_subtitle_daily_grammar_goal),
-                    clickable = false,
-                    showDivider = true,
-                    trailing = {
-                        SettingsCapsuleMenuButton(
-                            label = stringResource(R.string.settings_format_count_item, uiState.grammarDailyGoal),
-                            items = grammarGoalItems,
-                            useDarkTheme = useDarkTheme,
-                            onSelect = { item ->
-                                item.id.toIntOrNull()?.let { viewModel.onEvent(SettingsEvent.SetGrammarDailyGoal(it)) }
-                            }
-                        )
-                    }
-                )
-
-                val resetHourItems = listOf(0, 2, 4, 5, 6).map { hour ->
-                    val label = when (hour) {
-                        0 -> stringResource(R.string.settings_components_reset_hour_midnight)
-                        2 -> stringResource(R.string.settings_components_reset_hour_2am)
-                        4 -> stringResource(R.string.settings_components_reset_hour_4am_recommended)
-                        5 -> stringResource(R.string.settings_components_reset_hour_5am)
-                        6 -> stringResource(R.string.settings_components_reset_hour_6am)
-                        else -> "${hour}:00"
-                    }
-                    GlassMenuItemRecord(
-                        id = hour.toString(),
-                        title = label,
-                        checked = uiState.learningDayResetHour == hour
-                    )
-                }
-                SquircleSettingItem(
-                    icon = Icons.Rounded.Timer,
-                    iconColor = SystemColors.Mint,
-                    title = stringResource(R.string.settings_item_title_day_reset),
-                    subtitle = stringResource(R.string.settings_item_subtitle_day_reset),
-                    clickable = false,
-                    showDivider = true,
-                    trailing = {
-                        SettingsCapsuleMenuButton(
-                            label = "${uiState.learningDayResetHour}:00",
-                            items = resetHourItems,
-                            useDarkTheme = useDarkTheme,
-                            onSelect = { item ->
-                                item.id.toIntOrNull()?.let { viewModel.onEvent(SettingsEvent.SetLearningDayResetHour(it)) }
-                            }
-                        )
-                    }
-                )
-
-                SquircleSettingItem(
-                    icon = Icons.Rounded.Shuffle,
-                    iconColor = SystemColors.Teal,
-                    title = stringResource(R.string.settings_item_title_random_extract),
-                    subtitle = if (uiState.isRandomNewContentEnabled) stringResource(R.string.settings_item_subtitle_random_extract_on) else stringResource(R.string.settings_item_subtitle_random_extract_off),
-                    clickable = false,
-                    showDivider = true,
-                    trailing = {
-                        LiquidToggle(
-                            checked = uiState.isRandomNewContentEnabled,
-                            onCheckedChange = { next ->
-                                if (next != uiState.isRandomNewContentEnabled) {
-                                    showRandomNewContentConfirmDialog = true
-                                }
-                            },
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            optimisticToggle = false
-                        )
-                    }
-                )
-
-                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.LEARNING_DISPLAY) {
-                    val displaySettings = uiState.learningDisplaySettings
-                    SquircleSettingItem(
-                        icon = Icons.Rounded.FormatSize,
-                        iconColor = SystemColors.Blue,
-                        title = stringResource(R.string.settings_item_title_learning_display),
-                        subtitle = if (displaySettings.isDefault) {
-                            stringResource(R.string.settings_item_subtitle_learning_display_default)
-                        } else {
-                            stringResource(
-                                R.string.settings_item_subtitle_learning_display_scaled,
-                                displaySettings.globalFontScale
-                            )
-                        },
-                        onClick = { navigateOrSelect(SettingsDetailDestination.LEARNING_DISPLAY, onNavigateToLearningDisplay) },
-                        showDivider = true,
-                        trailing = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    )
-                }
-
-                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.ADVANCED_LEARNING) {
-                    SquircleSettingItem(
-                        icon = Icons.Rounded.Memory,
-                        iconColor = SystemColors.Purple,
-                        title = stringResource(R.string.settings_item_title_algorithm),
-                        subtitle = stringResource(R.string.settings_item_subtitle_algorithm),
-                        onClick = { navigateOrSelect(SettingsDetailDestination.ADVANCED_LEARNING, onNavigateToAdvancedLearning) },
-                        showDivider = true,
-                        trailing = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    )
-                }
-
-                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.AI_SETTINGS) {
-                    SquircleSettingItem(
-                        icon = Icons.Rounded.SmartToy,
-                        iconColor = SystemColors.Blue,
-                        title = stringResource(R.string.settings_item_title_ai_workshop),
-                        subtitle = stringResource(R.string.settings_item_subtitle_ai_workshop),
-                        onClick = { navigateOrSelect(SettingsDetailDestination.AI_SETTINGS, onNavigateToAiSettings) },
-                        showDivider = false,
-                        trailing = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        // 语音
-        item {
-            SettingsSectionTitle(stringResource(R.string.settings_section_title_voice), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-            PremiumCard {
-                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.TTS_SETTINGS) {
-                    SquircleSettingItem(
-                        icon = Icons.AutoMirrored.Rounded.VolumeUp,
-                        iconColor = SystemColors.Pink,
-                        title = stringResource(R.string.settings_item_title_tts),
-                        subtitle = stringResource(R.string.settings_item_subtitle_tts),
-                        onClick = { navigateOrSelect(SettingsDetailDestination.TTS_SETTINGS, onNavigateToTtsSettings) },
-                        showDivider = false
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        // 数据
-        item {
-            SettingsSectionTitle(stringResource(R.string.settings_section_title_data), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-            PremiumCard {
-                SquircleSettingItem(
-                    icon = Icons.Rounded.FileDownload,
-                    iconColor = SystemColors.Green,
-                    title = stringResource(R.string.settings_item_title_export),
-                    subtitle = stringResource(R.string.settings_item_subtitle_export),
-                    onClick = {
-                        viewModel.onEvent(SettingsEvent.RequestExport)
-                    },
-                    showDivider = true
-                )
-                SquircleSettingItem(
-                    icon = Icons.Rounded.FileUpload,
-                    iconColor = SystemColors.Orange,
-                    title = stringResource(R.string.settings_item_title_import),
-                    subtitle = stringResource(R.string.settings_item_subtitle_import),
-                    onClick = { importLauncher.launch(arrayOf("application/json", "text/*")) },
-                    showDivider = true
-                )
-                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.STORAGE_MANAGEMENT) {
-                    SquircleSettingItem(
-                        icon = Icons.Rounded.Storage,
-                        iconColor = SystemColors.Cyan,
-                        title = stringResource(R.string.settings_item_title_storage),
-                        subtitle = stringResource(R.string.settings_item_subtitle_storage),
-                        onClick = { navigateOrSelect(SettingsDetailDestination.STORAGE_MANAGEMENT, onNavigateToStorageManagement) },
-                        showDivider = true
-                    )
-                }
-
-                SquircleSettingItem(
-                    icon = Icons.Rounded.Delete,
-                    iconColor = SystemColors.Red,
-                    title = stringResource(R.string.settings_item_title_reset),
-                    subtitle = stringResource(R.string.settings_item_subtitle_reset),
-                    onClick = {
-                        isResetting = false
-                        showConfirmDialog = true
-                    },
-                    showDivider = false
-                )
-            }
-            Spacer(modifier = Modifier.height(24.dp))
-        }
-
-        // 实验室
-        val isLabAccessible = currentUser?.email?.equals("a.jian0629@gmail.com", ignoreCase = true) == true
-        if (isLabAccessible) {
-            item {
-                SettingsSectionTitle(stringResource(R.string.settings_section_title_lab), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-                PremiumCard {
-                    SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.LIQUID_LAB) {
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Science,
-                            iconColor = SystemColors.Cyan,
-                            title = stringResource(R.string.settings_item_title_liquid_lab),
-                            subtitle = stringResource(R.string.settings_item_subtitle_liquid_lab),
-                            onClick = { navigateOrSelect(SettingsDetailDestination.LIQUID_LAB, onNavigateToLiquidLab) },
-                            showDivider = true
-                        )
-                    }
-                    SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.CORNER_LAB) {
-                        SquircleSettingItem(
-                            icon = Icons.Rounded.Category,
-                            iconColor = SystemColors.Indigo,
-                            title = stringResource(R.string.settings_item_title_corner_lab),
-                            subtitle = stringResource(R.string.settings_item_subtitle_corner_lab),
-                            onClick = { navigateOrSelect(SettingsDetailDestination.CORNER_LAB, onNavigateToCornerLab) },
-                            showDivider = false
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(24.dp))
-            }
-        }
-
-        // 关于
-        item {
-            SettingsSectionTitle(stringResource(R.string.settings_section_title_about), modifier = Modifier.padding(horizontal = 0.dp, vertical = 8.dp))
-            PremiumCard {
-                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.ABOUT) {
-                    SquircleSettingItem(
-                        icon = Icons.Rounded.Info,
-                        iconColor = SystemColors.Gray,
-                        title = stringResource(R.string.settings_about_title_screen),
-                        subtitle = stringResource(R.string.settings_format_about_subtitle, uiState.appVersion),
-                        onClick = { navigateOrSelect(SettingsDetailDestination.ABOUT, onNavigateToAbout) },
-                        showDivider = false,
-                        trailing = {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
-                    )
-                }
-            }
-        }
+            },
+            onNavigateToLearningDisplay = onNavigateToLearningDisplay,
+            onNavigateToAdvancedLearning = onNavigateToAdvancedLearning,
+            onNavigateToAiSettings = onNavigateToAiSettings,
+            onNavigateToTtsSettings = onNavigateToTtsSettings,
+            onRequestExport = { viewModel.onEvent(SettingsEvent.RequestExport) },
+            onRequestImport = { importLauncher.launch(arrayOf("application/json", "text/*")) },
+            onNavigateToStorageManagement = onNavigateToStorageManagement,
+            onRequestResetProgress = {
+                isResetting = false
+                showConfirmDialog = true
+            },
+            onNavigateToLiquidLab = onNavigateToLiquidLab,
+            onNavigateToCornerLab = onNavigateToCornerLab,
+            onNavigateToAbout = onNavigateToAbout
+        )
     }
 
     CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
@@ -969,6 +627,484 @@ private fun SettingsCapsuleMenuButton(
             )
         }
     }
+}
+
+private fun LazyListScope.settingsListItems(
+    uiState: SettingsUiState,
+    useDarkTheme: Boolean,
+    isSplitLayout: Boolean,
+    selectedDetail: SettingsDetailDestination?,
+    onOpenAccountOrLogin: () -> Unit,
+    onNavigateToLogin: () -> Unit,
+    onBackupToCloud: () -> Unit,
+    onSelectDestination: (SettingsDetailDestination, () -> Unit) -> Unit,
+    onNavigateToCloudBackupHistory: () -> Unit,
+    onNavigateToThemeSettings: () -> Unit,
+    onSetDailyGoal: (Int) -> Unit,
+    onSetGrammarDailyGoal: (Int) -> Unit,
+    onSetLearningDayResetHour: (Int) -> Unit,
+    onRequestToggleRandomNewContent: (Boolean) -> Unit,
+    onNavigateToLearningDisplay: () -> Unit,
+    onNavigateToAdvancedLearning: () -> Unit,
+    onNavigateToAiSettings: () -> Unit,
+    onNavigateToTtsSettings: () -> Unit,
+    onRequestExport: () -> Unit,
+    onRequestImport: () -> Unit,
+    onNavigateToStorageManagement: () -> Unit,
+    onRequestResetProgress: () -> Unit,
+    onNavigateToLiquidLab: () -> Unit,
+    onNavigateToCornerLab: () -> Unit,
+    onNavigateToAbout: () -> Unit
+) {
+    val currentUser = uiState.user
+    val isLoggedIn = uiState.isLoggedIn
+    val avatarPath = uiState.avatarPath
+
+    // 大标题
+    item {
+        ImmersiveSettingsHeader(title = stringResource(R.string.settings_title_screen))
+    }
+
+    // 账号与同步
+    item {
+        CompactSectionTitle(stringResource(R.string.settings_section_title_account))
+        PremiumCard {
+            if (isLoggedIn && currentUser != null) {
+                UserProfileRow(
+                    username = currentUser.username,
+                    email = currentUser.email,
+                    avatarPath = avatarPath,
+                    isSelected = isSplitLayout && selectedDetail == SettingsDetailDestination.ACCOUNT,
+                    onClick = onOpenAccountOrLogin
+                )
+                HorizontalDivider(
+                    modifier = Modifier.padding(start = 74.dp),
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                    thickness = 0.5.dp
+                )
+            } else {
+                CompactSettingItem(
+                    icon = Icons.Rounded.Person,
+                    iconColor = SystemColors.Blue,
+                    title = stringResource(R.string.settings_item_title_login),
+                    onClick = onNavigateToLogin,
+                    showDivider = true
+                )
+            }
+
+            CompactSettingItem(
+                icon = Icons.Rounded.CloudUpload,
+                iconColor = SystemColors.Cyan,
+                title = stringResource(R.string.settings_item_title_backup),
+                onClick = onBackupToCloud,
+                showDivider = true
+            )
+            SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.CLOUD_BACKUP_HISTORY) {
+                CompactSettingItem(
+                    icon = Icons.Rounded.History,
+                    iconColor = SystemColors.Indigo,
+                    title = stringResource(R.string.settings_item_title_backup_history),
+                    onClick = { onSelectDestination(SettingsDetailDestination.CLOUD_BACKUP_HISTORY, onNavigateToCloudBackupHistory) },
+                    showDivider = false
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    // 外观
+    item {
+        CompactSectionTitle(stringResource(R.string.settings_section_title_appearance))
+        PremiumCard {
+            SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.THEME) {
+                CompactSettingItem(
+                    icon = Icons.Rounded.Palette,
+                    iconColor = SystemColors.Purple,
+                    title = stringResource(R.string.settings_theme_title_screen),
+                    onClick = { onSelectDestination(SettingsDetailDestination.THEME, onNavigateToThemeSettings) },
+                    showDivider = false
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    // 学习
+    item {
+        CompactSectionTitle(stringResource(R.string.settings_section_title_learning))
+        PremiumCard {
+            val dailyGoalItems = listOf(5, 10, 20, 30, 50).map { goal ->
+                GlassMenuItemRecord(
+                    id = goal.toString(),
+                    title = stringResource(R.string.settings_components_format_word_goal, goal),
+                    checked = uiState.dailyGoal == goal
+                )
+            }
+            CompactSettingItem(
+                icon = Icons.Rounded.TrackChanges,
+                iconColor = SystemColors.Orange,
+                title = stringResource(R.string.settings_item_title_daily_word_goal),
+                clickable = false,
+                showDivider = true,
+                trailing = {
+                    SettingsCapsuleMenuButton(
+                        label = stringResource(R.string.settings_format_count_piece, uiState.dailyGoal),
+                        items = dailyGoalItems,
+                        useDarkTheme = useDarkTheme,
+                        onSelect = { item ->
+                            item.id.toIntOrNull()?.let(onSetDailyGoal)
+                        }
+                    )
+                }
+            )
+
+            val grammarGoalItems = listOf(5, 10, 15, 20, 25).map { goal ->
+                GlassMenuItemRecord(
+                    id = goal.toString(),
+                    title = stringResource(R.string.settings_components_format_grammar_goal, goal),
+                    checked = uiState.grammarDailyGoal == goal
+                )
+            }
+            CompactSettingItem(
+                icon = Icons.AutoMirrored.Rounded.MenuBook,
+                iconColor = SystemColors.Green,
+                title = stringResource(R.string.settings_item_title_daily_grammar_goal),
+                clickable = false,
+                showDivider = true,
+                trailing = {
+                    SettingsCapsuleMenuButton(
+                        label = stringResource(R.string.settings_format_count_item, uiState.grammarDailyGoal),
+                        items = grammarGoalItems,
+                        useDarkTheme = useDarkTheme,
+                        onSelect = { item ->
+                            item.id.toIntOrNull()?.let(onSetGrammarDailyGoal)
+                        }
+                    )
+                }
+            )
+
+            val resetHourItems = listOf(0, 2, 4, 5, 6).map { hour ->
+                val label = when (hour) {
+                    0 -> stringResource(R.string.settings_components_reset_hour_midnight)
+                    2 -> stringResource(R.string.settings_components_reset_hour_2am)
+                    4 -> stringResource(R.string.settings_components_reset_hour_4am_recommended)
+                    5 -> stringResource(R.string.settings_components_reset_hour_5am)
+                    6 -> stringResource(R.string.settings_components_reset_hour_6am)
+                    else -> "${hour}:00"
+                }
+                GlassMenuItemRecord(
+                    id = hour.toString(),
+                    title = label,
+                    checked = uiState.learningDayResetHour == hour
+                )
+            }
+            CompactSettingItem(
+                icon = Icons.Rounded.Timer,
+                iconColor = SystemColors.Mint,
+                title = stringResource(R.string.settings_item_title_day_reset),
+                clickable = false,
+                showDivider = true,
+                trailing = {
+                    SettingsCapsuleMenuButton(
+                        label = "${uiState.learningDayResetHour}:00",
+                        items = resetHourItems,
+                        useDarkTheme = useDarkTheme,
+                        onSelect = { item ->
+                            item.id.toIntOrNull()?.let(onSetLearningDayResetHour)
+                        }
+                    )
+                }
+            )
+
+            CompactSettingItem(
+                icon = Icons.Rounded.Shuffle,
+                iconColor = SystemColors.Teal,
+                title = stringResource(R.string.settings_item_title_random_extract),
+                clickable = false,
+                showDivider = true,
+                trailing = {
+                    LiquidToggle(
+                        checked = uiState.isRandomNewContentEnabled,
+                        onCheckedChange = onRequestToggleRandomNewContent,
+                        accentColor = MaterialTheme.colorScheme.primary,
+                        optimisticToggle = false
+                    )
+                }
+            )
+
+            SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.LEARNING_DISPLAY) {
+                CompactSettingItem(
+                    icon = Icons.Rounded.FormatSize,
+                    iconColor = SystemColors.Blue,
+                    title = stringResource(R.string.settings_item_title_learning_display),
+                    onClick = { onSelectDestination(SettingsDetailDestination.LEARNING_DISPLAY, onNavigateToLearningDisplay) },
+                    showDivider = true,
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                )
+            }
+
+            SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.ADVANCED_LEARNING) {
+                CompactSettingItem(
+                    icon = Icons.Rounded.Memory,
+                    iconColor = SystemColors.Purple,
+                    title = stringResource(R.string.settings_item_title_algorithm),
+                    onClick = { onSelectDestination(SettingsDetailDestination.ADVANCED_LEARNING, onNavigateToAdvancedLearning) },
+                    showDivider = true,
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                )
+            }
+
+            SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.AI_SETTINGS) {
+                CompactSettingItem(
+                    icon = Icons.Rounded.SmartToy,
+                    iconColor = SystemColors.Blue,
+                    title = stringResource(R.string.settings_item_title_ai_workshop),
+                    onClick = { onSelectDestination(SettingsDetailDestination.AI_SETTINGS, onNavigateToAiSettings) },
+                    showDivider = false,
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    // 语音
+    item {
+        CompactSectionTitle(stringResource(R.string.settings_section_title_voice))
+        PremiumCard {
+            SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.TTS_SETTINGS) {
+                CompactSettingItem(
+                    icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                    iconColor = SystemColors.Pink,
+                    title = stringResource(R.string.settings_item_title_tts),
+                    onClick = { onSelectDestination(SettingsDetailDestination.TTS_SETTINGS, onNavigateToTtsSettings) },
+                    showDivider = false
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    // 数据
+    item {
+        CompactSectionTitle(stringResource(R.string.settings_section_title_data))
+        PremiumCard {
+            CompactSettingItem(
+                icon = Icons.Rounded.FileDownload,
+                iconColor = SystemColors.Green,
+                title = stringResource(R.string.settings_item_title_export),
+                onClick = onRequestExport,
+                showDivider = true
+            )
+            CompactSettingItem(
+                icon = Icons.Rounded.FileUpload,
+                iconColor = SystemColors.Orange,
+                title = stringResource(R.string.settings_item_title_import),
+                onClick = onRequestImport,
+                showDivider = true
+            )
+            SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.STORAGE_MANAGEMENT) {
+                CompactSettingItem(
+                    icon = Icons.Rounded.Storage,
+                    iconColor = SystemColors.Cyan,
+                    title = stringResource(R.string.settings_item_title_storage),
+                    onClick = { onSelectDestination(SettingsDetailDestination.STORAGE_MANAGEMENT, onNavigateToStorageManagement) },
+                    showDivider = true
+                )
+            }
+
+            CompactSettingItem(
+                icon = Icons.Rounded.Delete,
+                iconColor = SystemColors.Red,
+                title = stringResource(R.string.settings_item_title_reset),
+                onClick = onRequestResetProgress,
+                showDivider = false
+            )
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
+
+    // 实验室
+    val isLabAccessible = currentUser?.email?.equals("a.jian0629@gmail.com", ignoreCase = true) == true
+    if (isLabAccessible) {
+        item {
+            CompactSectionTitle(stringResource(R.string.settings_section_title_lab))
+            PremiumCard {
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.LIQUID_LAB) {
+                    CompactSettingItem(
+                        icon = Icons.Rounded.Science,
+                        iconColor = SystemColors.Cyan,
+                        title = stringResource(R.string.settings_item_title_liquid_lab),
+                        onClick = { onSelectDestination(SettingsDetailDestination.LIQUID_LAB, onNavigateToLiquidLab) },
+                        showDivider = true
+                    )
+                }
+                SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.CORNER_LAB) {
+                    CompactSettingItem(
+                        icon = Icons.Rounded.Category,
+                        iconColor = SystemColors.Indigo,
+                        title = stringResource(R.string.settings_item_title_corner_lab),
+                        onClick = { onSelectDestination(SettingsDetailDestination.CORNER_LAB, onNavigateToCornerLab) },
+                        showDivider = false
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+
+    // 关于
+    item {
+        CompactSectionTitle(stringResource(R.string.settings_section_title_about))
+        PremiumCard {
+            SplitSelectableWrapper(selected = isSplitLayout && selectedDetail == SettingsDetailDestination.ABOUT) {
+                CompactSettingItem(
+                    icon = Icons.Rounded.Info,
+                    iconColor = SystemColors.Gray,
+                    title = stringResource(R.string.settings_about_title_screen),
+                    onClick = { onSelectDestination(SettingsDetailDestination.ABOUT, onNavigateToAbout) },
+                    showDivider = false,
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactSectionTitle(text: String) {
+    SettingsSectionTitle(
+        text = text,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    )
+}
+
+@Composable
+private fun CompactSettingItem(
+    icon: ImageVector,
+    iconColor: Color,
+    title: String,
+    onClick: () -> Unit = {},
+    clickable: Boolean = true,
+    showDivider: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    SquircleSettingItem(
+        icon = icon,
+        iconColor = iconColor,
+        title = title,
+        subtitle = null,
+        onClick = onClick,
+        clickable = clickable,
+        showDivider = showDivider,
+        iconContainerSize = 36.dp,
+        iconSize = 24.dp,
+        iconCornerRadius = 10.dp,
+        verticalPadding = 11.dp,
+        iconTextSpacing = 16.dp,
+        titleStyle = MaterialTheme.typography.bodyLarge.copy(
+            fontSize = 17.sp,
+            lineHeight = 24.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.sp
+        ),
+        trailing = trailing
+    )
+}
+
+@Composable
+private fun SettingsScreenPreviewContent(darkTheme: Boolean) {
+    val uiState = SettingsUiState(
+        darkMode = if (darkTheme) DarkModeOption.DARK else DarkModeOption.LIGHT
+    )
+    NemoTheme(darkTheme = darkTheme) {
+        CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.screenBackground),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp)
+            ) {
+                settingsListItems(
+                    uiState = uiState,
+                    useDarkTheme = darkTheme,
+                    isSplitLayout = false,
+                    selectedDetail = null,
+                    onOpenAccountOrLogin = {},
+                    onNavigateToLogin = {},
+                    onBackupToCloud = {},
+                    onSelectDestination = { _, _ -> },
+                    onNavigateToCloudBackupHistory = {},
+                    onNavigateToThemeSettings = {},
+                    onSetDailyGoal = {},
+                    onSetGrammarDailyGoal = {},
+                    onSetLearningDayResetHour = {},
+                    onRequestToggleRandomNewContent = {},
+                    onNavigateToLearningDisplay = {},
+                    onNavigateToAdvancedLearning = {},
+                    onNavigateToAiSettings = {},
+                    onNavigateToTtsSettings = {},
+                    onRequestExport = {},
+                    onRequestImport = {},
+                    onNavigateToStorageManagement = {},
+                    onRequestResetProgress = {},
+                    onNavigateToLiquidLab = {},
+                    onNavigateToCornerLab = {},
+                    onNavigateToAbout = {}
+                )
+            }
+        }
+    }
+}
+
+@Preview(
+    name = "设置界面 · 浅色",
+    showBackground = true,
+    widthDp = 412,
+    heightDp = 915
+)
+@Composable
+private fun SettingsScreenLightPreview() {
+    SettingsScreenPreviewContent(darkTheme = false)
+}
+
+@Preview(
+    name = "设置界面 · 深色",
+    showBackground = true,
+    widthDp = 412,
+    heightDp = 915
+)
+@Composable
+private fun SettingsScreenDarkPreview() {
+    SettingsScreenPreviewContent(darkTheme = true)
 }
 
 
