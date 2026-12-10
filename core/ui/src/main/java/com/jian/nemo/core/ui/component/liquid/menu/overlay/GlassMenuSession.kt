@@ -263,7 +263,8 @@ internal class GlassMenuSession(
         state.lockedFieldStep = lockedFieldStep
         state.radiusX = frame.radiusX
         state.radiusY = frame.radiusY
-        state.hasSource = anchor.glass
+        val isSecondaryActive = anchor.glass && (!expanded || frame.sourceOpacity > 0.001f || frame.smoothing > 0.5f)
+        state.hasSource = isSecondaryActive
         state.source.set(frame.sourceLobe)
         val swell = anchor.jelly.swell(anchor.height.toFloat(), density, anchor.triggerConfig.jelly) - 1f
         state.source.inset(-state.source.width() * swell / 2f, -state.source.height() * swell / 2f)

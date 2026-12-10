@@ -247,8 +247,8 @@ internal class GlassRenderer(
         clampedRect(foregroundRect, state.captureBounds, PortalReach * density + 2f, windowLimits)
         if (foregroundRect.isEmpty) return
         foregroundNode.setPosition(foregroundRect)
+        portal.setFloatUniform("nodeOrigin", foregroundRect.left.toFloat(), foregroundRect.top.toFloat())
         if (warp) {
-            portal.setFloatUniform("nodeOrigin", foregroundRect.left.toFloat(), foregroundRect.top.toFloat())
             portal.setFloatUniform("height", state.lensHeight)
             portal.setFloatUniform("amount", state.lensAmount * state.config.refraction)
             val bend = RenderEffect.createRuntimeShaderEffect(portal, "content")
@@ -258,7 +258,9 @@ internal class GlassRenderer(
                 } else bend,
             )
         } else {
-            foregroundNode.setRenderEffect(null)
+            portal.setFloatUniform("height", 0f)
+            portal.setFloatUniform("amount", 0f)
+            foregroundNode.setRenderEffect(RenderEffect.createRuntimeShaderEffect(portal, "content"))
         }
         val recording = foregroundNode.beginRecording(foregroundRect.width(), foregroundRect.height())
         recording.translate(-foregroundRect.left.toFloat(), -foregroundRect.top.toFloat())

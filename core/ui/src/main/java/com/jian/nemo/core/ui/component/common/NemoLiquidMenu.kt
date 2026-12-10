@@ -819,13 +819,14 @@ fun NemoLiquidMenuOverlay(
                             Modifier
                         }
                     )
-                    .background(
-                        color = if (isDark) NemoSurfaceCardDark.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f),
-                        shape = menuShape
-                    )
                     .then(
                         if (!isGlassActive) {
-                            Modifier.border(0.8.dp, borderBrush, menuShape)
+                            Modifier
+                                .background(
+                                    color = if (isDark) NemoSurfaceCardDark.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f),
+                                    shape = menuShape
+                                )
+                                .border(0.8.dp, borderBrush, menuShape)
                         } else {
                             Modifier
                         }

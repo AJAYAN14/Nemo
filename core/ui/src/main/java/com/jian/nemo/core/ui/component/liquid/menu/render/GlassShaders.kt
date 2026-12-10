@@ -229,11 +229,14 @@ half4 main(float2 coord) {
     }
 
     float4 covered = float4(glassFace(filtered), 1.0) * coverage;
+    covered.rgb *= 1.0 - ring;
+    covered.a = covered.a * (1.0 - ring) + ring;
 
     if (key > .000001 && covered.a < 1.0) {
-        float3 corrected = glassFace(original);
-        covered.rgb += (1.0 - covered.a) * mix(original, corrected, key);
-        covered.a = mix(covered.a, 1.0, key);
+        float3 corrected = max(min(glassFace(original), original), float3(0.0));
+        float strokeAlpha = (1.0 - covered.a) * clamp(key, 0.0, 1.0);
+        covered.rgb += strokeAlpha * corrected;
+        covered.a += strokeAlpha;
     }
 
     float pool = 0.0;
@@ -248,23 +251,24 @@ half4 main(float2 coord) {
     float strip = 0.0;
     if (depth < 9.0 * density) {
         float backdropStrip = nativeHighlightStrip(depth, 0.5 * density, 0.75, aa);
-        float2 gradNorm = normalize(field.yz);
+        float2 gradNorm = nativeGlassSafeNormal(field.yz);
         float backdropAngular = abs(dot(gradNorm, float2(0.70710678, 0.70710678)));
         float backdropHighlight = backdropStrip * backdropAngular * 0.5 * (1.0 - materialProgress);
         if (backdropHighlight > 0.0) {
-            covered.rgb += float3(backdropHighlight);
+            covered.rgb += float3(backdropHighlight) * covered.a;
         }
 
         strip = nativeHighlightStrip(depth, density, .75, aa);
         float directional = nativeCasdfHighlightCoverage(field.x, field.yz, density, 0.0, .75) * highlightAlpha * materialProgress;
-        mask = clamp(max(directional, strip * rimAlpha), 0.0, 1.0);
+        mask = clamp(max(directional, strip * rimAlpha), 0.0, 1.0) * coverage;
     }
     if (mask > 0.0) {
         float3 actual = covered.rgb + (1.0 - covered.a) * original;
-        float3 light = clamp(glassVibrant(actual), float3(0.0), float3(1.2));
+        float3 light = clamp(glassVibrant(actual), float3(0.0), float3(1.0));
         covered = float4(light * mask + covered.rgb * (1.0 - mask), mask + covered.a * (1.0 - mask));
-        covered.rgb += (rimLift * (.45 + .55 * pool)) * strip;
+        covered.rgb += (rimLift * (.45 + .55 * pool)) * strip * covered.a;
     }
+    covered.rgb = clamp(covered.rgb, float3(0.0), float3(covered.a));
     return half4(covered * surfaceOpacity);
 }
 """
@@ -281,7 +285,10 @@ half4 main(float2 coord) {
     float aa = max(abs(field.y) + abs(field.z), 0.0001);
     float coverage = inside < -5.0 ? 0.0 : clamp(inside / aa + 0.5, 0.0, 1.0);
     if (coverage < 0.0039215686) return half4(0.0);
-    float t = clamp(inside / max(height, 0.0001), 0.0, 1.0);
+    if (height <= 0.0001 || abs(amount) <= 0.0001) {
+        return content.eval(coord) * half(coverage);
+    }
+    float t = clamp(inside / height, 0.0, 1.0);
     float profile = sqrt(max(1.0 - (1.0 - t) * (1.0 - t), 0.0));
     float innerAA = clamp((height - inside) / aa + 0.5, 0.0, 1.0);
     return content.eval(coord + amount * field.yz * (1.0 - profile) * innerAA) * half(coverage);
