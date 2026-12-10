@@ -50,6 +50,16 @@ interface SettingsRepository {
     suspend fun clearUserAvatar()
 
     /**
+     * 获取待后台同步到云端的头像路径或预设标识
+     */
+    suspend fun getPendingAvatarSyncPath(): String?
+
+    /**
+     * 设置或清除待后台同步到云端的头像路径或预设标识
+     */
+    suspend fun setPendingAvatarSyncPath(path: String?)
+
+    /**
      * 每日学习目标Flow
      * 默认值: 50
      */

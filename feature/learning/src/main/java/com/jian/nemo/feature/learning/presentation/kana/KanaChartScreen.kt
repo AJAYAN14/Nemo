@@ -97,12 +97,14 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.node.SemanticsModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.invalidateSemantics
+import androidx.compose.ui.node.requireDensity
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -1060,6 +1062,8 @@ private class KanaCardSurfaceNode(
     private var positionAnim: Animatable<Offset, AnimationVector2D>? = null
     private var startPosition = Offset.Zero
     private var activePointerId: PointerId? = null
+    private var activePointerIsStylus = false
+    private var isStylusHovered = false
     private var pressCancelled = false
     private var pressAnimJob: Job? = null
     private var positionAnimJob: Job? = null
@@ -1073,8 +1077,10 @@ private class KanaCardSurfaceNode(
     }
 
     fun resetInteractionImmediate() {
-        val hadActiveAnim = activePointerId != null || pressProgressAnim != null
+        val hadActiveAnim = activePointerId != null || pressProgressAnim != null || isStylusHovered
         activePointerId = null
+        activePointerIsStylus = false
+        isStylusHovered = false
         pressCancelled = false
         pressAnimJob?.cancel()
         positionAnimJob?.cancel()
@@ -1118,11 +1124,32 @@ private class KanaCardSurfaceNode(
         if (!interactive) return
 
         if (pass == PointerEventPass.Main) {
+            if (activePointerId == null) {
+                val hoverStylus = pointerEvent.changes.firstOrNull {
+                    !it.pressed && (it.type == PointerType.Stylus || it.type == PointerType.Eraser)
+                }
+                when (pointerEvent.type) {
+                    PointerEventType.Enter, PointerEventType.Move -> {
+                        if (hoverStylus != null && !isStylusHovered) {
+                            isStylusHovered = true
+                            invalidateDraw()
+                        }
+                    }
+                    PointerEventType.Exit -> {
+                        if (isStylusHovered) {
+                            isStylusHovered = false
+                            invalidateDraw()
+                        }
+                    }
+                }
+            }
             when (pointerEvent.type) {
                 PointerEventType.Press -> {
                     if (activePointerId == null) {
                         val down = pointerEvent.changes.firstOrNull { !it.isConsumed && it.pressed } ?: return
                         activePointerId = down.id
+                        activePointerIsStylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
+                        isStylusHovered = false
                         pressCancelled = false
                         startPosition = down.position
                         val progressAnim = pressProgressAnim
@@ -1147,7 +1174,7 @@ private class KanaCardSurfaceNode(
                 PointerEventType.Move -> {
                     val pointerId = activePointerId ?: return
                     val change = pointerEvent.changes.firstOrNull { it.id == pointerId }
-                    if (change == null || !change.pressed || change.isConsumed || !isInsideBounds(change.position, bounds)) {
+                    if (change == null || !change.pressed || change.isConsumed || !isInsideActiveBounds(change.position, bounds)) {
                         cancelActivePress()
                     } else if (!pressCancelled) {
                         val pos = change.position
@@ -1166,7 +1193,7 @@ private class KanaCardSurfaceNode(
                     } else if (!change.pressed) {
                         val shouldClick = !pressCancelled &&
                             !change.isConsumed &&
-                            isInsideBounds(change.position, bounds)
+                            isInsideActiveBounds(change.position, bounds)
                         if (shouldClick) {
                             change.consume()
                             onHaptic()
@@ -1178,6 +1205,9 @@ private class KanaCardSurfaceNode(
                 PointerEventType.Exit -> {
                     if (activePointerId != null) {
                         cancelActivePress()
+                    } else if (isStylusHovered) {
+                        isStylusHovered = false
+                        invalidateDraw()
                     }
                 }
             }
@@ -1196,8 +1226,16 @@ private class KanaCardSurfaceNode(
         }
     }
 
-    private fun isInsideBounds(pos: Offset, bounds: IntSize): Boolean {
-        return pos.x >= 0f && pos.y >= 0f && pos.x <= bounds.width.toFloat() && pos.y <= bounds.height.toFloat()
+    private fun isInsideBounds(pos: Offset, bounds: IntSize, marginPx: Float = 0f): Boolean {
+        return pos.x >= -marginPx &&
+            pos.y >= -marginPx &&
+            pos.x <= bounds.width.toFloat() + marginPx &&
+            pos.y <= bounds.height.toFloat() + marginPx
+    }
+
+    private fun isInsideActiveBounds(pos: Offset, bounds: IntSize): Boolean {
+        val marginPx = if (activePointerIsStylus) with(requireDensity()) { 8.dp.toPx() } else 0f
+        return isInsideBounds(pos, bounds, marginPx)
     }
 
     private fun cancelActivePress() {
@@ -1207,6 +1245,7 @@ private class KanaCardSurfaceNode(
 
     private fun releaseActivePress() {
         activePointerId = null
+        activePointerIsStylus = false
         val progressAnim = pressProgressAnim
         val posAnim = positionAnim
         if (progressAnim != null) {
@@ -1339,6 +1378,17 @@ private class KanaCardSurfaceNode(
             }
         } else {
             drawCardVisuals(widthPx, heightPx)
+            if (isStylusHovered) {
+                val hoverColor = Color.White.copy(alpha = 0.08f)
+                val highlightPath = clipPath
+                if (highlightPath != null) {
+                    clipPath(highlightPath) {
+                        drawRect(color = hoverColor, blendMode = BlendMode.Plus)
+                    }
+                } else {
+                    drawRect(color = hoverColor, blendMode = BlendMode.Plus)
+                }
+            }
         }
     }
 

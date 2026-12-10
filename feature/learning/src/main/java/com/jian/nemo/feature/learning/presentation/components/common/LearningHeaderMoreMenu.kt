@@ -121,6 +121,7 @@ fun LearnHeaderMoreMenuButton(
                         chromaticAberration = false,
                         contentPadding = PaddingValues(0.dp),
                         isInteractive = true,
+                        enableStylusEnhancement = true,
                         modifier = Modifier.size(buttonSize)
                     ) {
                         Canvas(modifier = Modifier.size(buttonSize)) {

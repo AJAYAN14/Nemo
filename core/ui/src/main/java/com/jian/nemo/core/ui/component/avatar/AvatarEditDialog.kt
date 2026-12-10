@@ -69,6 +69,7 @@ fun AvatarEditDialog(
     onCameraCaptureResult: (Boolean) -> Unit,
     onPresetSelected: (String) -> Unit,
     onRemoveAvatar: () -> Unit,
+    showPresetOption: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     var showPresetSelector by remember { mutableStateOf(false) }
@@ -223,40 +224,43 @@ fun AvatarEditDialog(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                val hasRemoveOption = !currentAvatarPath.isNullOrEmpty()
+                if (showPresetOption || hasRemoveOption) {
+                    Spacer(modifier = Modifier.height(16.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    AvatarActionCard(
-                        icon = Icons.Rounded.Palette,
-                        label = stringResource(R.string.core_ui_avatar_edit_action_preset),
-                        containerColor = purpleColor,
-                        enabled = !isProcessing,
-                        modifier = itemModifier,
-                        onClick = {
-                            if (!isProcessing) {
-                                showPresetSelector = true
-                            }
-                        }
-                    )
-
-                    if (!currentAvatarPath.isNullOrEmpty()) {
-                        AvatarActionCard(
-                            icon = Icons.Rounded.Delete,
-                            label = stringResource(R.string.core_ui_avatar_edit_action_remove),
-                            containerColor = redColor,
-                            enabled = !isProcessing,
-                            modifier = itemModifier,
-                            onClick = {
-                                if (!isProcessing) {
-                                    onRemoveAvatar()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        if (showPresetOption) {
+                            AvatarActionCard(
+                                icon = Icons.Rounded.Palette,
+                                label = stringResource(R.string.core_ui_avatar_edit_action_preset),
+                                containerColor = purpleColor,
+                                enabled = !isProcessing,
+                                modifier = itemModifier,
+                                onClick = {
+                                    if (!isProcessing) {
+                                        showPresetSelector = true
+                                    }
                                 }
-                            }
-                        )
-                    } else {
-                        Box(modifier = itemModifier)
+                            )
+                        }
+
+                        if (hasRemoveOption) {
+                            AvatarActionCard(
+                                icon = Icons.Rounded.Delete,
+                                label = stringResource(R.string.core_ui_avatar_edit_action_remove),
+                                containerColor = redColor,
+                                enabled = !isProcessing,
+                                modifier = itemModifier,
+                                onClick = {
+                                    if (!isProcessing) {
+                                        onRemoveAvatar()
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
 

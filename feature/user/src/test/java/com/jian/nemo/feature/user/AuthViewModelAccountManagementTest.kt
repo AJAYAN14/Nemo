@@ -69,6 +69,7 @@ class AuthViewModelAccountManagementTest {
     )
     private val isSessionResolvedFlow = MutableStateFlow(true)
     private val isCloudSessionExpiredFlow = MutableStateFlow(false)
+    private val isAccountDeletedRemotelyFlow = MutableStateFlow(false)
     private val userAvatarPathFlow = MutableStateFlow("https://cdn.example.com/avatar.jpg")
     private val settingIconStyleFlow = MutableStateFlow(SettingIconStyle.SOFT_TRANSLUCENT)
 
@@ -87,6 +88,7 @@ class AuthViewModelAccountManagementTest {
         every { authRepository.getUserFlow() } returns userFlow
         every { authRepository.isSessionResolved } returns isSessionResolvedFlow
         every { authRepository.isCloudSessionExpired } returns isCloudSessionExpiredFlow
+        every { authRepository.isAccountDeletedRemotely } returns isAccountDeletedRemotelyFlow
         every { settingsRepository.userAvatarPathFlow } returns userAvatarPathFlow
         every { settingsRepository.settingIconStyleFlow } returns settingIconStyleFlow
 

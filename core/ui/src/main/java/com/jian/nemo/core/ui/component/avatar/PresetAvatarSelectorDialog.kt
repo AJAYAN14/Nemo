@@ -1,6 +1,6 @@
 package com.jian.nemo.core.ui.component.avatar
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -13,13 +13,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.res.stringResource
 import com.jian.nemo.core.ui.R
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.util.PresetAvatars
@@ -98,27 +96,14 @@ private fun PresetAvatarItem(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        // 渐变背景
-        Box(
+        Image(
+            painter = painterResource(id = preset.drawableRes),
+            contentDescription = stringResource(id = preset.nameRes),
+            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(if (isSelected) 3.dp else 1.dp)
                 .clip(CircleShape)
-                .background(
-                    brush = Brush.linearGradient(
-                        colors = preset.colors
-                    )
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            // 显示emoji（如果有）
-            preset.emoji?.let { emoji ->
-                Text(
-                    text = emoji,
-                    fontSize = 24.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
+        )
     }
 }

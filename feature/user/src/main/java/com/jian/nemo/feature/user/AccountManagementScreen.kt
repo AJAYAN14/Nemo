@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import android.widget.Toast
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jian.nemo.core.designsystem.R as DesignR
@@ -43,6 +43,8 @@ import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.AvatarImage
 import com.jian.nemo.core.ui.component.avatar.AvatarEditDialog
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.NemoSnackbar
+import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.LiquidButton
@@ -70,10 +72,20 @@ fun AccountManagementScreen(
     val useDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val avatarPath = uiState.avatarPath
     val context = LocalContext.current
+    var snackbarVisible by remember { mutableStateOf(false) }
+    var snackbarMessage by remember { mutableStateOf("") }
+    var snackbarType by remember { mutableStateOf(NemoSnackbarType.INFO) }
+
+    val showSnackbar: (String, NemoSnackbarType) -> Unit = { msg, type ->
+        snackbarMessage = msg
+        snackbarType = type
+        snackbarVisible = true
+    }
 
     AccountManagementEffects(
         uiState = uiState,
         viewModel = viewModel,
+        onShowSnackbar = showSnackbar,
         onLogoutSuccess = onLogoutSuccess
     )
 
@@ -110,7 +122,10 @@ fun AccountManagementScreen(
                         avatarPath = avatarPath,
                         onEditAvatar = {
                             if (uiState.isCloudSessionExpired) {
-                                Toast.makeText(context, R.string.user_account_err_relogin_required, Toast.LENGTH_SHORT).show()
+                                showSnackbar(
+                                    context.getString(R.string.user_account_err_relogin_required),
+                                    NemoSnackbarType.WARNING
+                                )
                             } else {
                                 viewModel.showDialog(UserDialogType.UPDATE_AVATAR)
                             }
@@ -133,7 +148,10 @@ fun AccountManagementScreen(
                         useDarkTheme = useDarkTheme,
                         viewModel = viewModel,
                         onRequireReLoginToast = {
-                            Toast.makeText(context, R.string.user_account_err_relogin_required, Toast.LENGTH_SHORT).show()
+                            showSnackbar(
+                                context.getString(R.string.user_account_err_relogin_required),
+                                NemoSnackbarType.WARNING
+                            )
                         },
                         modifier = Modifier.padding(horizontal = 16.dp)
                     )
@@ -165,6 +183,24 @@ fun AccountManagementScreen(
                     showBackButton = !isEmbedded
                 )
             }
+
+            NemoSnackbar(
+                visible = snackbarVisible,
+                message = snackbarMessage,
+                icon = when (snackbarType) {
+                    NemoSnackbarType.INFO -> Icons.Rounded.Info
+                    NemoSnackbarType.SUCCESS -> Icons.Rounded.CheckCircle
+                    NemoSnackbarType.WARNING -> Icons.Rounded.Warning
+                    NemoSnackbarType.ERROR -> Icons.Rounded.Error
+                },
+                type = snackbarType,
+                autoDismissMs = 2500L,
+                onDismiss = { snackbarVisible = false },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = statusBarTop + 60.dp)
+                    .zIndex(20f)
+            )
         }
 
         AccountManagementDialogs(
@@ -196,10 +232,20 @@ fun AccountManagementModalDialog(
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val cardBg = MaterialTheme.colorScheme.surface
     val context = LocalContext.current
+    var snackbarVisible by remember { mutableStateOf(false) }
+    var snackbarMessage by remember { mutableStateOf("") }
+    var snackbarType by remember { mutableStateOf(NemoSnackbarType.INFO) }
+
+    val showSnackbar: (String, NemoSnackbarType) -> Unit = { msg, type ->
+        snackbarMessage = msg
+        snackbarType = type
+        snackbarVisible = true
+    }
 
     AccountManagementEffects(
         uiState = uiState,
         viewModel = viewModel,
+        onShowSnackbar = showSnackbar,
         onLogoutSuccess = {
             onDismiss()
             onLogoutSuccess()
@@ -224,6 +270,7 @@ fun AccountManagementModalDialog(
                     .fillMaxWidth(0.92f)
                     .heightIn(max = 680.dp)
             ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     // 顶部栏：居中邮箱 + 右侧关闭按钮
                     Box(
@@ -273,7 +320,10 @@ fun AccountManagementModalDialog(
                             contentAlignment = Alignment.BottomEnd,
                             modifier = Modifier.clickable {
                                 if (uiState.isCloudSessionExpired) {
-                                    Toast.makeText(context, R.string.user_account_err_relogin_required, Toast.LENGTH_SHORT).show()
+                                    showSnackbar(
+                                        context.getString(R.string.user_account_err_relogin_required),
+                                        NemoSnackbarType.WARNING
+                                    )
                                 } else {
                                     viewModel.showDialog(UserDialogType.UPDATE_AVATAR)
                                 }
@@ -353,10 +403,32 @@ fun AccountManagementModalDialog(
                             useDarkTheme = useDarkTheme,
                             viewModel = viewModel,
                             onRequireReLoginToast = {
-                                Toast.makeText(context, R.string.user_account_err_relogin_required, Toast.LENGTH_SHORT).show()
+                                showSnackbar(
+                                    context.getString(R.string.user_account_err_relogin_required),
+                                    NemoSnackbarType.WARNING
+                                )
                             }
                         )
                     }
+                }
+
+                NemoSnackbar(
+                    visible = snackbarVisible,
+                    message = snackbarMessage,
+                    icon = when (snackbarType) {
+                        NemoSnackbarType.INFO -> Icons.Rounded.Info
+                        NemoSnackbarType.SUCCESS -> Icons.Rounded.CheckCircle
+                        NemoSnackbarType.WARNING -> Icons.Rounded.Warning
+                        NemoSnackbarType.ERROR -> Icons.Rounded.Error
+                    },
+                    type = snackbarType,
+                    autoDismissMs = 2500L,
+                    onDismiss = { snackbarVisible = false },
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 60.dp)
+                        .zIndex(20f)
+                )
                 }
             }
         }
@@ -382,25 +454,26 @@ fun AccountManagementModalDialog(
 private fun AccountManagementEffects(
     uiState: AuthUiState,
     viewModel: AuthViewModel,
+    onShowSnackbar: (String, NemoSnackbarType) -> Unit,
     onLogoutSuccess: () -> Unit
 ) {
     val context = LocalContext.current
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let { error ->
-            Toast.makeText(context, error, Toast.LENGTH_SHORT).show()
+            onShowSnackbar(error, NemoSnackbarType.ERROR)
             viewModel.clearError()
         }
     }
     LaunchedEffect(uiState.avatarError) {
         uiState.avatarError?.let { failure ->
-            Toast.makeText(context, failure.toUserMessage(context), Toast.LENGTH_LONG).show()
+            onShowSnackbar(failure.toUserMessage(context), NemoSnackbarType.ERROR)
             viewModel.clearAvatarError()
         }
     }
     LaunchedEffect(uiState.successMessage) {
         uiState.successMessage?.let { message ->
-            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+            onShowSnackbar(message, NemoSnackbarType.SUCCESS)
             viewModel.clearSuccessMessage()
         }
     }

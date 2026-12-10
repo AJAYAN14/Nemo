@@ -31,6 +31,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -210,6 +213,39 @@ fun ForgettingCurveChart(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(chartBackdrop)
+                .pointerInput(data, chartLeft, chartRight, chartTop, chartBottom) {
+                    awaitPointerEventScope {
+                        var isStylusHoverActive = false
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val hoverStylus = event.changes.firstOrNull {
+                                !it.pressed && (it.type == PointerType.Stylus || it.type == PointerType.Eraser)
+                            }
+                            when (event.type) {
+                                PointerEventType.Enter, PointerEventType.Move -> {
+                                    if (hoverStylus != null) {
+                                        val pos = hoverStylus.position
+                                        if (pos.x in chartLeft..chartRight && pos.y in chartTop..chartBottom) {
+                                            isStylusHoverActive = true
+                                            touchX = pos.x
+                                        } else if (isStylusHoverActive) {
+                                            isStylusHoverActive = false
+                                            touchX = null
+                                        }
+                                    } else if (event.changes.any { it.pressed }) {
+                                        isStylusHoverActive = false
+                                    }
+                                }
+                                PointerEventType.Exit -> {
+                                    if (isStylusHoverActive) {
+                                        isStylusHoverActive = false
+                                        touchX = null
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 .pointerInput(data) {
                     detectHorizontalDragGestures(
                         onDragStart = { offset -> touchX = offset.x },

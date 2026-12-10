@@ -16,6 +16,8 @@ import javax.inject.Singleton
 enum class SoundEffectType {
     CORRECT,
     ERROR,
+    FLIP,
+    COMPLETE,
     GOOD,
     HARD,
     EASY,
@@ -56,10 +58,12 @@ class SoundEffectManager private constructor(
     private val soundFiles = linkedMapOf(
         SoundEffectType.CORRECT to "$AUDIO_ASSET_DIR/correct.mp3",
         SoundEffectType.ERROR to "$AUDIO_ASSET_DIR/error.mp3",
-        SoundEffectType.GOOD to "$AUDIO_ASSET_DIR/sound_good.mp3",
-        SoundEffectType.HARD to "$AUDIO_ASSET_DIR/sound_hard.mp3",
-        SoundEffectType.EASY to "$AUDIO_ASSET_DIR/sound_easy.mp3",
-        SoundEffectType.OTHER to "$AUDIO_ASSET_DIR/sound_other.mp3"
+        SoundEffectType.FLIP to "$AUDIO_ASSET_DIR/sound_flip.wav",
+        SoundEffectType.COMPLETE to "$AUDIO_ASSET_DIR/sound_complete.wav",
+        SoundEffectType.GOOD to "$AUDIO_ASSET_DIR/sound_good.wav",
+        SoundEffectType.HARD to "$AUDIO_ASSET_DIR/sound_hard.wav",
+        SoundEffectType.EASY to "$AUDIO_ASSET_DIR/sound_easy.wav",
+        SoundEffectType.OTHER to "$AUDIO_ASSET_DIR/sound_other.wav"
     )
 
     fun preload() {

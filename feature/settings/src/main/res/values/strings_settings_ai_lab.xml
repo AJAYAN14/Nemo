@@ -28,6 +28,9 @@
     <string name="settings_liquid_lab_btn_colored_blue">彩色液态按钮 (蓝)</string>
     <string name="settings_liquid_lab_btn_colored_orange">彩色液态按钮 (橙)</string>
     <string name="settings_liquid_lab_btn_back">返回</string>
+    <string name="settings_liquid_lab_btn_ios27_filled">iOS 27 标准玻璃</string>
+    <string name="settings_liquid_lab_btn_ios27_prominent">iOS 27 强调玻璃</string>
+    <string name="settings_liquid_lab_btn_ios27_icon">iOS 27 图标按钮</string>
     <string name="settings_liquid_lab_format_section_title">渲染样本分组 %1$d</string>
     <string name="settings_liquid_lab_format_item_title">光学对比条目 %1$02d</string>
     <string name="settings_liquid_lab_format_item_subtitle">统一卡片与彩色图标折射参照 · 第 %1$d 组</string>

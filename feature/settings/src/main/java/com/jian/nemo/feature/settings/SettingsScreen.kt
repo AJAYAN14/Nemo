@@ -679,7 +679,7 @@ private fun LazyListScope.settingsListItems(
                 )
                 HorizontalDivider(
                     modifier = Modifier.padding(start = 74.dp),
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                    color = MaterialTheme.colorScheme.outline,
                     thickness = 0.5.dp
                 )
             } else {

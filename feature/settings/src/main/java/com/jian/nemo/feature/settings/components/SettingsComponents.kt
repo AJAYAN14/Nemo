@@ -233,7 +233,7 @@ fun SquircleSettingItem(
         if (showDivider) {
             HorizontalDivider(
                 modifier = Modifier.padding(start = 16.dp + iconContainerSize + iconTextSpacing), // Align with text start
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                color = MaterialTheme.colorScheme.outline,
                 thickness = 0.5.dp
             )
         }

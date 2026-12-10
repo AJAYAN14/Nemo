@@ -103,6 +103,7 @@
     <string name="user_account_err_relogin_required">当前登录状态已过期，请先重新登录</string>
     <string name="user_login_reauth_banner_title">登录状态已失效，请重新登录</string>
     <string name="user_login_reauth_banner_desc">重新登录同一账号将无损保留本机全部学习记录并自动同步</string>
+    <string name="user_login_msg_account_deleted_remotely">当前账号已在其他设备注销，请重新登录或注册</string>
     <string name="user_login_desc_back">返回</string>
 
     <!-- 弹窗输入框标签 -->
@@ -191,6 +192,143 @@
 
     <!-- 完善名片 (ProfileSetupContent) -->
     <string name="user_profile_setup_format_nickname_count">%1$d/16</string>
+
+    <!-- 新用户六步注册引导 -->
+    <string name="user_onboarding_step_counter">%1$d/5</string>
+    <string name="user_onboarding_step_done">完成</string>
+    <string name="user_onboarding_btn_back">返回</string>
+    <string name="user_onboarding_btn_continue">继续</string>
+    <string name="user_onboarding_btn_finish">完成设置</string>
+    <string name="user_onboarding_btn_start">开始学习</string>
+    <string name="user_onboarding_desc_back">返回上一步</string>
+    <string name="user_onboarding_desc_random_nickname">随机昵称</string>
+
+    <string name="user_onboarding_step1_title">选一个喜欢的头像</string>
+    <string name="user_onboarding_step1_subtitle">再起一个顺口的学习昵称</string>
+    <string name="user_onboarding_step1_nickname_hint">输入你的昵称</string>
+    <string name="user_onboarding_step1_presets_label">预设头像</string>
+    <string name="user_onboarding_step1_custom_avatar">自定义头像</string>
+    <string name="user_onboarding_step1_password_toggle">设置独立登录密码（选填）</string>
+
+    <string name="user_onboarding_step2_title">每日单词目标</string>
+    <string name="user_onboarding_step2_subtitle">挑选一个能轻松坚持的节奏</string>
+    <string name="user_onboarding_step2_unit">个单词</string>
+    <string name="user_onboarding_tier_recommend">推荐</string>
+    <string name="user_onboarding_word_tag_5">微风起步</string>
+    <string name="user_onboarding_word_meta_5">每天约 3 分钟，零压力开启积累</string>
+    <string name="user_onboarding_word_tag_10">日常推荐</string>
+    <string name="user_onboarding_word_meta_10">每天约 6 分钟，轻松养成习惯</string>
+    <string name="user_onboarding_word_tag_20">稳步进阶</string>
+    <string name="user_onboarding_word_meta_20">每天约 12 分钟，词汇量肉眼可见增长</string>
+    <string name="user_onboarding_word_tag_30">高效冲刺</string>
+    <string name="user_onboarding_word_meta_30">每天约 18 分钟，备考与进阶的黄金档</string>
+    <string name="user_onboarding_word_tag_50">学霸暴走</string>
+    <string name="user_onboarding_word_meta_50">每天约 30 分钟，高强度密集突破</string>
+
+    <string name="user_onboarding_step3_title">每日语法目标</string>
+    <string name="user_onboarding_step3_subtitle">配合词句吸收，稳步搭起语感</string>
+    <string name="user_onboarding_step3_unit">条语法</string>
+    <string name="user_onboarding_grammar_tag_5">轻巧起步</string>
+    <string name="user_onboarding_grammar_meta_5">每天约 5 分钟，理解透彻不贪多</string>
+    <string name="user_onboarding_grammar_tag_10">稳扎稳打</string>
+    <string name="user_onboarding_grammar_meta_10">每天约 10 分钟，逐步串起句型结构</string>
+    <string name="user_onboarding_grammar_tag_15">进阶构建</string>
+    <string name="user_onboarding_grammar_meta_15">每天约 15 分钟，听说读写同步提速</string>
+    <string name="user_onboarding_grammar_tag_20">系统通关</string>
+    <string name="user_onboarding_grammar_meta_20">每天约 20 分钟，快速攻克核心考点</string>
+    <string name="user_onboarding_grammar_tag_25">全速冲线</string>
+    <string name="user_onboarding_grammar_meta_25">每天约 25 分钟，短周期密集刷完语法</string>
+
+    <string name="user_onboarding_step4_title">学习日重置时间</string>
+    <string name="user_onboarding_step4_subtitle">熬夜刷词也算当天，连胜不断档</string>
+    <string name="user_onboarding_time_sub_0">午夜</string>
+    <string name="user_onboarding_time_tag_0">凌晨 0:00 · 午夜切日</string>
+    <string name="user_onboarding_time_meta_0">与自然日完全一致，适合规律作息</string>
+    <string name="user_onboarding_time_sub_2">深夜</string>
+    <string name="user_onboarding_time_tag_2">凌晨 2:00 · 深夜友好</string>
+    <string name="user_onboarding_time_meta_2">睡前刷一会儿单词，也能稳稳计入当天</string>
+    <string name="user_onboarding_time_sub_4">推荐</string>
+    <string name="user_onboarding_time_tag_4">凌晨 4:00 · 推荐</string>
+    <string name="user_onboarding_time_meta_4">兼顾夜猫子与早起党，最稳妥的切日点</string>
+    <string name="user_onboarding_time_sub_5">拂晓</string>
+    <string name="user_onboarding_time_tag_5">凌晨 5:00 · 拂晓微光</string>
+    <string name="user_onboarding_time_meta_5">天微亮时刷新任务，迎接全新一天</string>
+    <string name="user_onboarding_time_sub_6">清晨</string>
+    <string name="user_onboarding_time_tag_6">凌晨 6:00 · 元气清晨</string>
+    <string name="user_onboarding_time_meta_6">伴随朝阳重置，适合早起打卡学习</string>
+
+    <string name="user_onboarding_step5_title">新内容抽取方式</string>
+    <string name="user_onboarding_step5_subtitle">决定每天新词与新语法的出现顺序</string>
+    <string name="user_onboarding_shuffle_ordered">顺序学习</string>
+    <string name="user_onboarding_shuffle_ordered_tag">按序 · 系统推进</string>
+    <string name="user_onboarding_shuffle_ordered_desc">按词库原有顺序稳步推进，适合系统打基础</string>
+    <string name="user_onboarding_shuffle_random">乱序抽取</string>
+    <string name="user_onboarding_shuffle_random_tag">乱序 · 打破位置记忆</string>
+    <string name="user_onboarding_shuffle_random_desc">随机打乱新内容顺序，摆脱位置记忆，掌握更扎实</string>
+    <string name="user_onboarding_shuffle_footer_hint">随时可在「设置」中自由切换</string>
+
+    <string name="user_onboarding_step6_title">%1$s 的学习档案</string>
+    <string name="user_onboarding_step6_subtitle">轻点任意一项可跳回修改</string>
+    <string name="user_onboarding_summary_words">%1$d 个单词</string>
+    <string name="user_onboarding_summary_grammar">%1$d 条语法</string>
+    <string name="user_onboarding_summary_time">凌晨 %1$s</string>
+
+    <string-array name="user_onboarding_nickname_zh_adjectives">
+        <item>晴空</item>
+        <item>微风</item>
+        <item>朝露</item>
+        <item>暖阳</item>
+        <item>星夜</item>
+        <item>软绵</item>
+        <item>云端</item>
+        <item>初夏</item>
+        <item>薄荷</item>
+        <item>浅溪</item>
+        <item>轻舟</item>
+        <item>明月</item>
+    </string-array>
+    <string-array name="user_onboarding_nickname_zh_nouns">
+        <item>小猫</item>
+        <item>柴犬</item>
+        <item>鲸鱼</item>
+        <item>团子</item>
+        <item>旅人</item>
+        <item>书签</item>
+        <item>青鸟</item>
+        <item>纸鹤</item>
+        <item>橘子</item>
+        <item>风铃</item>
+        <item>白鸽</item>
+        <item>松果</item>
+    </string-array>
+    <string-array name="user_onboarding_nickname_en_adjectives">
+        <item>Sunny</item>
+        <item>Breezy</item>
+        <item>Misty</item>
+        <item>Gentle</item>
+        <item>Starry</item>
+        <item>Warm</item>
+        <item>Calm</item>
+        <item>Minty</item>
+        <item>Velvet</item>
+        <item>Clear</item>
+        <item>Soft</item>
+        <item>Bright</item>
+    </string-array>
+    <string-array name="user_onboarding_nickname_en_nouns">
+        <item>Momo</item>
+        <item>Sora</item>
+        <item>Neko</item>
+        <item>Yuki</item>
+        <item>Kumo</item>
+        <item>Lina</item>
+        <item>Taro</item>
+        <item>Fox</item>
+        <item>Wave</item>
+        <item>Leaf</item>
+        <item>Cloud</item>
+        <item>Finch</item>
+    </string-array>
 
     <!-- 首次数据准备与同步过渡页 (InitialSyncScreen) -->
     <string name="user_initial_sync_preparing_dict_title">正在准备词库资料…</string>

@@ -66,6 +66,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -161,6 +162,16 @@ class LearningViewModel @Inject constructor(
     init {
         // 打破 QueueNavigation↔StatsTimer 构造环：STD 构造晚于 QND，构造完成后注入
         queueNavigationDelegate.statsTimerDelegate = statsTimerDelegate
+        viewModelScope.launch {
+            var previousStatus: LearningStatus? = null
+            _uiState.map { it.status }.distinctUntilChanged().collect { status ->
+                if (status == LearningStatus.SessionCompleted && previousStatus != null) {
+                    delay(COMPLETE_SOUND_DELAY_MS)
+                    playSoundEffectUseCase(AudioEffectType.COMPLETE)
+                }
+                previousStatus = status
+            }
+        }
     }
     /** 卡片操作域 delegate（handleLeech/suspendCurrentItem/buryCurrentItem/suspendItem） */
     private val cardOpsDelegate = CardOpsDelegate(
@@ -234,8 +245,8 @@ class LearningViewModel @Inject constructor(
             is LearningEvent.ChangeLearningMode -> sessionLifecycleDelegate.changeLearningMode(event.mode)
 
             // 卡片交互
-            is LearningEvent.FlipCard -> statsTimerDelegate.showAnswer()
-            is LearningEvent.ShowAnswer -> statsTimerDelegate.showAnswer()
+            is LearningEvent.FlipCard -> showAnswerWithSound()
+            is LearningEvent.ShowAnswer -> showAnswerWithSound()
 
             // 评分 (统一处理)
             is LearningEvent.RateWord -> {
@@ -367,6 +378,14 @@ class LearningViewModel @Inject constructor(
         }
     }
 
+    private fun showAnswerWithSound() {
+        val wasShown = _uiState.value.isAnswerShown
+        statsTimerDelegate.showAnswer()
+        if (!wasShown && _uiState.value.isAnswerShown) {
+            playSoundEffectUseCase(AudioEffectType.FLIP)
+        }
+    }
+
     private fun playRatingSound(quality: Int) {
         val effectType = when (quality) {
             1 -> AudioEffectType.OTHER
@@ -391,3 +410,5 @@ class LearningViewModel @Inject constructor(
         learningTtsManager.stop()
     }
 }
+
+private const val COMPLETE_SOUND_DELAY_MS = 800L

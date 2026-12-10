@@ -28,6 +28,7 @@ import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -59,6 +60,7 @@ class AuthRepositoryImplTest {
 
     private var storedUser: UserEntity? = null
     private var lastOwnerUserId: String? = null
+    private var remoteAccountDeletedResult: Boolean? = false
 
     @Before
     fun setUp() {
@@ -124,7 +126,9 @@ class AuthRepositoryImplTest {
             libraryPreloadCache = libraryPreloadCache,
             userScopedCacheCleaners = setOf(userScopedCacheCleaner),
             externalScope = externalScope
-        )
+        ).apply {
+            remoteAccountDeletionChecker = { remoteAccountDeletedResult }
+        }
     }
 
     @Test
@@ -330,5 +334,60 @@ class AuthRepositoryImplTest {
         coVerify(exactly = 1) { settingsRepository.clearUserData() }
         coVerify(exactly = 1) { userScopedCacheCleaner.clearUserScopedCache() }
         verify(exactly = 1) { libraryPreloadCache.refreshStudyStates() }
+    }
+
+    @Test
+    fun `verifyAccountStillExists clears local user data and emits event when account deleted on another device`() = runTest(testDispatcher) {
+        storedUser = UserEntity(
+            id = "user-deleted",
+            username = "DeletedUser",
+            email = "deleted@example.com",
+            sessionToken = "stale-token"
+        )
+        remoteAccountDeletedResult = false
+        val repo = createRepository()
+        externalScope.advanceUntilIdle()
+
+        remoteAccountDeletedResult = true
+        val stillExists = repo.verifyAccountStillExists()
+        externalScope.advanceUntilIdle()
+
+        assertFalse(stillExists)
+        assertFalse(repo.isCloudSessionExpired.value)
+        assertTrue(storedUser == null)
+        assertTrue(repo.isAccountDeletedRemotely.value)
+        repo.consumeAccountDeletedNotice()
+        assertFalse(repo.isAccountDeletedRemotely.value)
+        coVerify(atLeast = 1) { authPlugin.signOut() }
+        coVerify(exactly = 1) { realtimeSyncController.stopAndClearOnLogout() }
+        coVerify(exactly = 1) { database.clearUserDataTables() }
+        coVerify(exactly = 1) { settingsRepository.clearUserData() }
+        coVerify(exactly = 1) { userDao.deleteAll() }
+        coVerify(exactly = 1) { userScopedCacheCleaner.clearUserScopedCache() }
+        verify(exactly = 1) { libraryPreloadCache.refreshStudyStates() }
+    }
+
+    @Test
+    fun `notAuthenticated clears local user when remote tombstone confirms account deletion`() = runTest(testDispatcher) {
+        storedUser = UserEntity(
+            id = "user-deleted",
+            username = "DeletedUser",
+            email = "deleted@example.com",
+            sessionToken = "expired-token"
+        )
+        remoteAccountDeletedResult = true
+        val repo = createRepository()
+
+        sessionStatusFlow.value = SessionStatus.NotAuthenticated(isSignOut = false)
+        externalScope.advanceUntilIdle()
+
+        assertTrue(repo.isSessionResolved.value)
+        assertFalse(repo.isCloudSessionExpired.value)
+        assertTrue(repo.isAccountDeletedRemotely.value)
+        assertTrue(storedUser == null)
+        coVerify(exactly = 1) { realtimeSyncController.stopAndClearOnLogout() }
+        coVerify(exactly = 1) { database.clearUserDataTables() }
+        coVerify(exactly = 1) { settingsRepository.clearUserData() }
+        coVerify(exactly = 1) { userDao.deleteAll() }
     }
 }

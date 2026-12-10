@@ -1018,7 +1018,7 @@ fun SquircleListItem(
         if (showDivider) {
             HorizontalDivider(
                 modifier = Modifier.padding(start = 68.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                color = MaterialTheme.colorScheme.outline,
                 thickness = 0.5.dp
             )
         }

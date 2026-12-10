@@ -27,7 +27,9 @@ private const val KANA_WAVE_SHADER_URL = "file:///android_asset/shaders/kana_wav
 @Composable
 fun KanaWaveBackground(
     isDark: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    colors: List<String>? = null,
+    fadeBg: String? = null
 ) {
     if (LocalInspectionMode.current) {
         Box(
@@ -40,8 +42,12 @@ fun KanaWaveBackground(
 
     val webViewRef = remember { mutableStateOf<WebView?>(null) }
 
-    LaunchedEffect(isDark) {
-        webViewRef.value?.evaluateJavascript("if (window.setTheme) window.setTheme($isDark);", null)
+    val themeScript = remember(isDark, colors, fadeBg) {
+        buildKanaWaveThemeScript(isDark = isDark, colors = colors, fadeBg = fadeBg)
+    }
+
+    LaunchedEffect(themeScript) {
+        webViewRef.value?.evaluateJavascript(themeScript, null)
     }
 
     AndroidView(
@@ -66,7 +72,7 @@ fun KanaWaveBackground(
                 webViewClient = object : android.webkit.WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
-                        view?.evaluateJavascript("if (window.setTheme) window.setTheme($isDark);", null)
+                        view?.evaluateJavascript(themeScript, null)
                     }
                 }
                 loadUrl(KANA_WAVE_SHADER_URL)
@@ -74,11 +80,28 @@ fun KanaWaveBackground(
             }
         },
         update = { webView ->
-            webView.evaluateJavascript("if (window.setTheme) window.setTheme($isDark);", null)
+            webView.evaluateJavascript(themeScript, null)
         },
         onRelease = { webView ->
             webView.destroy()
         },
         modifier = modifier.fillMaxSize()
     )
+}
+
+private fun buildKanaWaveThemeScript(
+    isDark: Boolean,
+    colors: List<String>?,
+    fadeBg: String?
+): String {
+    if (colors.isNullOrEmpty() && fadeBg.isNullOrBlank()) {
+        return "if (window.setTheme) window.setTheme($isDark);"
+    }
+    val colorsArg = if (colors.isNullOrEmpty()) {
+        "null"
+    } else {
+        colors.joinToString(prefix = "[", postfix = "]") { "'$it'" }
+    }
+    val fadeArg = if (fadeBg.isNullOrBlank()) "null" else "'$fadeBg'"
+    return "if (window.setTheme) { window.setTheme($isDark); window.setTheme($isDark, $colorsArg, $fadeArg); }"
 }

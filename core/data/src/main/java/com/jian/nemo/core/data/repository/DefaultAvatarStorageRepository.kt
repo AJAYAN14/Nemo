@@ -33,11 +33,13 @@ class DefaultAvatarStorageRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     @Dispatcher(NemoDispatchers.IO) private val ioDispatcher: CoroutineDispatcher,
     private val avatarFileWriter: AvatarFileWriter,
+    private val avatarImageCompressor: AvatarImageCompressor,
     private val userDao: com.jian.nemo.core.data.local.dao.UserDao
 ) : AvatarStorageRepository {
 
     companion object {
         private const val CAMERA_TEMP_DIR_NAME = "camera_avatars"
+        private const val STAGING_TEMP_DIR_NAME = "avatar_staging"
     }
 
     override suspend fun saveAvatarFromUri(uriString: String): AvatarStorageResult =
@@ -60,20 +62,27 @@ class DefaultAvatarStorageRepository @Inject constructor(
                     )
 
                 val currentUserId = userDao.getCurrentUserSnapshot()?.id
-                val fileNameProvider: () -> String = if (!currentUserId.isNullOrBlank()) {
-                    { AvatarFileWriter.generateUserAvatarFileName(currentUserId) }
-                } else {
-                    { AvatarFileWriter.generateAvatarFileName() }
-                }
-
-                avatarFileWriter.writeFromStream(
-                    targetDir = context.filesDir,
+                val stagingDir = File(context.cacheDir, STAGING_TEMP_DIR_NAME)
+                val stagedResult = avatarFileWriter.writeFromStream(
+                    targetDir = stagingDir,
                     inputStream = inputStream,
                     sourceDescriptor = uriString,
                     knownSizeBytes = knownSize,
-                    fileNameProvider = fileNameProvider,
+                    fileNameProvider = { AvatarFileWriter.generateAvatarFileName(prefix = "stage") },
                     isValidImage = ::isDecodableImage
                 )
+
+                when (stagedResult) {
+                    is AvatarStorageResult.Failure -> stagedResult
+                    is AvatarStorageResult.Success -> {
+                        val stagedFile = File(stagedResult.filePath)
+                        try {
+                            compressAndPersist(stagedFile, currentUserId)
+                        } finally {
+                            runCatching { stagedFile.delete() }
+                        }
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: SecurityException) {
@@ -115,19 +124,71 @@ class DefaultAvatarStorageRepository @Inject constructor(
     override suspend fun finalizeCameraCapture(tempFilePath: String): AvatarStorageResult =
         withContext(ioDispatcher) {
             val tempFile = File(tempFilePath)
-            val currentUserId = userDao.getCurrentUserSnapshot()?.id
-            val fileNameProvider: () -> String = if (!currentUserId.isNullOrBlank()) {
-                { AvatarFileWriter.generateUserAvatarFileName(currentUserId) }
-            } else {
-                { AvatarFileWriter.generateAvatarFileName() }
+            if (!tempFile.exists()) {
+                return@withContext AvatarStorageResult.Failure(
+                    AvatarStorageFailure.FileNotFound(tempFile.absolutePath)
+                )
             }
-            avatarFileWriter.persistLocalFile(
-                targetDir = context.filesDir,
-                sourceFile = tempFile,
-                fileNameProvider = fileNameProvider,
-                isValidImage = ::isDecodableImage
-            )
+            val fileLength = tempFile.length()
+            if (fileLength <= 0L) {
+                runCatching { tempFile.delete() }
+                return@withContext AvatarStorageResult.Failure(AvatarStorageFailure.InvalidImage)
+            }
+            if (fileLength > AvatarFileWriter.DEFAULT_MAX_AVATAR_BYTES) {
+                runCatching { tempFile.delete() }
+                return@withContext AvatarStorageResult.Failure(
+                    AvatarStorageFailure.ImageTooLarge(
+                        actualBytes = fileLength,
+                        maxBytes = AvatarFileWriter.DEFAULT_MAX_AVATAR_BYTES
+                    )
+                )
+            }
+            val currentUserId = userDao.getCurrentUserSnapshot()?.id
+            try {
+                if (!isDecodableImage(tempFile)) {
+                    AvatarStorageResult.Failure(AvatarStorageFailure.InvalidImage)
+                } else {
+                    compressAndPersist(tempFile, currentUserId)
+                }
+            } finally {
+                runCatching { tempFile.delete() }
+            }
         }
+
+    private suspend fun compressAndPersist(
+        sourceFile: File,
+        currentUserId: String?
+    ): AvatarStorageResult {
+        val compressed = avatarImageCompressor.compress(sourceFile)
+            ?: return AvatarStorageResult.Failure(AvatarStorageFailure.InvalidImage)
+
+        val fileName = if (!currentUserId.isNullOrBlank()) {
+            AvatarFileWriter.generateUserAvatarFileName(currentUserId, compressed.extension)
+        } else {
+            AvatarFileWriter.generateAvatarFileName(extension = compressed.extension)
+        }
+
+        val saveResult = avatarFileWriter.writeBytes(
+            targetDir = context.filesDir,
+            bytes = compressed.bytes,
+            fileName = fileName
+        )
+
+        if (saveResult is AvatarStorageResult.Success && !currentUserId.isNullOrBlank()) {
+            AvatarImageCompressor.SUPPORTED_EXTENSIONS
+                .filter { it != compressed.extension }
+                .forEach { oldExt ->
+                    val oldFile = File(
+                        context.filesDir,
+                        AvatarFileWriter.generateUserAvatarFileName(currentUserId, oldExt)
+                    )
+                    if (oldFile.exists()) {
+                        runCatching { oldFile.delete() }
+                    }
+                }
+        }
+        return saveResult
+    }
 
     override suspend fun cleanupTempCapture(tempFilePath: String) =
         withContext(ioDispatcher) {

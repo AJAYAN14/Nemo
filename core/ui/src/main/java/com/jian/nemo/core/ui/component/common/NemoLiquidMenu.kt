@@ -5,6 +5,7 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.withTimeoutOrNull
@@ -314,6 +315,8 @@ private fun NemoNativeLiquidMenuTriggerHost(
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                             val startPos = down.position
+                            val isStylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
+                            val effectiveSlopPx = if (isStylus) maxOf(slopPx, 14.dp.toPx()) else slopPx
                             var longPressOpened = false
 
                             val earlyExited = withTimeoutOrNull(longPressMs) {
@@ -321,7 +324,7 @@ private fun NemoNativeLiquidMenuTriggerHost(
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     val change = event.changes.firstOrNull { it.id == down.id }
                                         ?: return@withTimeoutOrNull true
-                                    if (!change.pressed || (change.position - startPos).getDistance() > slopPx) {
+                                    if (!change.pressed || (change.position - startPos).getDistance() > effectiveSlopPx) {
                                         return@withTimeoutOrNull true
                                     }
                                 }
@@ -495,7 +498,9 @@ fun NemoLiquidMenuButton(
                             val dx = currentPointer.position.x - startPos.x
                             val dy = currentPointer.position.y - startPos.y
                             val distSq = dx * dx + dy * dy
-                            val touchSlopPx = 6.dp.toPx()
+                            val isStylus = currentPointer.type == PointerType.Stylus ||
+                                currentPointer.type == PointerType.Eraser
+                            val touchSlopPx = if (isStylus) 14.dp.toPx() else 6.dp.toPx()
 
                             if (!hasEnteredDrag && distSq > touchSlopPx * touchSlopPx) {
                                 hasEnteredDrag = true

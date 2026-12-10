@@ -61,7 +61,7 @@
     <string name="core_ui_avatar_edit_action_preset">预设</string>
     <string name="core_ui_avatar_edit_action_remove">移除</string>
     <string name="core_ui_preset_selector_dialog_title">选择预设头像</string>
-    <string name="core_ui_preset_selector_dialog_subtitle">从精美的渐变色头像中选择一个</string>
+    <string name="core_ui_preset_selector_dialog_subtitle">挑选一个喜欢的预设头像</string>
 
     <!-- 加餐配置底部弹窗 (BonusStudyBottomSheet) -->
     <string name="core_ui_bonus_sheet_title">今日加餐</string>
@@ -156,22 +156,18 @@
     <string name="core_ui_pos_desc_loan_word">カタカナ語</string>
 
     <!-- 预设头像名称 (PresetAvatars) -->
-    <string name="core_ui_preset_avatar_sunset">日落</string>
-    <string name="core_ui_preset_avatar_ocean">海洋</string>
-    <string name="core_ui_preset_avatar_forest">森林</string>
-    <string name="core_ui_preset_avatar_lavender">薰衣草</string>
-    <string name="core_ui_preset_avatar_mint">薄荷</string>
-    <string name="core_ui_preset_avatar_coral">珊瑚</string>
-    <string name="core_ui_preset_avatar_golden">金色</string>
-    <string name="core_ui_preset_avatar_aurora">极光</string>
-    <string name="core_ui_preset_avatar_peach">蜜桃</string>
-    <string name="core_ui_preset_avatar_autumn">秋叶</string>
-    <string name="core_ui_preset_avatar_sky">天空</string>
-    <string name="core_ui_preset_avatar_lemon">柠檬</string>
-    <string name="core_ui_preset_avatar_midnight">午夜</string>
-    <string name="core_ui_preset_avatar_galaxy">星系</string>
-    <string name="core_ui_preset_avatar_tropical">热带</string>
-    <string name="core_ui_preset_avatar_cherry">樱花</string>
+    <string name="core_ui_preset_avatar_01">头像 01</string>
+    <string name="core_ui_preset_avatar_02">头像 02</string>
+    <string name="core_ui_preset_avatar_03">头像 03</string>
+    <string name="core_ui_preset_avatar_04">头像 04</string>
+    <string name="core_ui_preset_avatar_05">头像 05</string>
+    <string name="core_ui_preset_avatar_06">头像 06</string>
+    <string name="core_ui_preset_avatar_07">头像 07</string>
+    <string name="core_ui_preset_avatar_08">头像 08</string>
+    <string name="core_ui_preset_avatar_09">头像 09</string>
+    <string name="core_ui_preset_avatar_10">头像 10</string>
+    <string name="core_ui_preset_avatar_11">头像 11</string>
+    <string name="core_ui_preset_avatar_12">头像 12</string>
 
     <!-- 详情页通用组件 (DetailComponents) -->
     <string name="core_ui_detail_cd_back">返回</string>

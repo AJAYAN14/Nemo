@@ -21,7 +21,13 @@ serve(async (req) => {
     // 2. 验证 Authorization Header (确保调用者已登录)
     // Edge Functions 默认会自动验证 JWT，并放入 context 中，或者我们可以手动验证
     // 这里我们直接从 header 获取 JWT 并获取用户信息，确保请求合法
-    const authHeader = req.headers.get('Authorization')!
+    const authHeader = req.headers.get('Authorization')
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return new Response(
+        JSON.stringify({ error: 'Unauthorized' }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      )
+    }
     const token = authHeader.replace('Bearer ', '')
     
     const { data: { user }, error: userError } = await supabaseAdmin.auth.getUser(token)
@@ -49,6 +55,17 @@ serve(async (req) => {
             JSON.stringify({ error: deleteError.message }),
             { status: 400, headers: { "Content-Type": "application/json" } },
         )
+    }
+
+    const { error: tombstoneError } = await supabaseAdmin
+      .from('deleted_accounts')
+      .upsert(
+        { user_id: userId, deleted_at: new Date().toISOString() },
+        { onConflict: 'user_id' }
+      )
+
+    if (tombstoneError) {
+      console.error("Failed to record deleted account tombstone:", tombstoneError)
     }
 
     return new Response(

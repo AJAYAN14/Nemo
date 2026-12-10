@@ -72,6 +72,23 @@ class AuthViewModel @Inject constructor(
 
 
 
+        viewModelScope.launch {
+            authRepository.isAccountDeletedRemotely.collect { deletedRemotely ->
+                _uiState.update { state ->
+                    if (deletedRemotely) {
+                        state.copy(
+                            isAccountDeletedRemotely = true,
+                            isCloudSessionExpired = false,
+                            activeDialog = UserDialogType.NONE,
+                            pendingLogoutUnsyncedCount = null
+                        )
+                    } else {
+                        state.copy(isAccountDeletedRemotely = false)
+                    }
+                }
+            }
+        }
+
         // 原子合并用户资料、会话解析状态与云端会话过期标记，防止重登进入登录页时出现短暂的假已登录撕裂态
         viewModelScope.launch {
             combine(
@@ -173,7 +190,7 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun onGalleryAvatarSelected(uriString: String) {
+    fun onGalleryAvatarSelected(uriString: String, deferCloudUpload: Boolean = false) {
         if (_uiState.value.isAvatarProcessing) return
         viewModelScope.launch {
             _uiState.update {
@@ -187,7 +204,11 @@ class AuthViewModel @Inject constructor(
             try {
                 when (val storageResult = avatarStorageRepository.saveAvatarFromUri(uriString)) {
                     is AvatarStorageResult.Success -> {
-                        uploadPersistedAvatar(File(storageResult.filePath))
+                        if (deferCloudUpload) {
+                            persistLocalAvatarOnly(storageResult.filePath)
+                        } else {
+                            uploadPersistedAvatar(File(storageResult.filePath))
+                        }
                     }
                     is AvatarStorageResult.Failure -> {
                         _uiState.update {
@@ -273,7 +294,7 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun onCameraCaptureResult(success: Boolean) {
+    fun onCameraCaptureResult(success: Boolean, deferCloudUpload: Boolean = false) {
         val tempPath = pendingCameraFilePath ?: return
         pendingCameraFilePath = null
         if (!success) {
@@ -300,7 +321,11 @@ class AuthViewModel @Inject constructor(
             try {
                 when (val storageResult = avatarStorageRepository.finalizeCameraCapture(tempPath)) {
                     is AvatarStorageResult.Success -> {
-                        uploadPersistedAvatar(File(storageResult.filePath))
+                        if (deferCloudUpload) {
+                            persistLocalAvatarOnly(storageResult.filePath)
+                        } else {
+                            uploadPersistedAvatar(File(storageResult.filePath))
+                        }
                     }
                     is AvatarStorageResult.Failure -> {
                         _uiState.update {
@@ -314,6 +339,35 @@ class AuthViewModel @Inject constructor(
             } finally {
                 _uiState.update { it.copy(isAvatarProcessing = false) }
             }
+        }
+    }
+
+    fun onOnboardingPresetAvatarSelected(presetPath: String) {
+        _uiState.update {
+            it.copy(
+                activeDialog = UserDialogType.NONE,
+                user = it.user?.copy(avatarUrl = presetPath),
+                avatarPath = presetPath,
+                avatarError = null,
+                error = null
+            )
+        }
+        viewModelScope.launch {
+            authRepository.saveLocalAvatarSelection(presetPath)
+        }
+    }
+
+    private suspend fun persistLocalAvatarOnly(localPath: String) {
+        authRepository.saveLocalAvatarSelection(localPath)
+        _uiState.update {
+            it.copy(
+                isAvatarProcessing = false,
+                activeDialog = UserDialogType.NONE,
+                user = it.user?.copy(avatarUrl = localPath),
+                avatarPath = localPath,
+                avatarError = null,
+                error = null
+            )
         }
     }
 
@@ -642,7 +696,16 @@ class AuthViewModel @Inject constructor(
         }
     }
 
-    fun completeProfileSetup(nickname: String, password: String?, onSuccess: () -> Unit, onError: (String) -> Unit = {}) {
+    fun completeProfileSetup(
+        nickname: String,
+        password: String?,
+        dailyGoal: Int? = null,
+        grammarDailyGoal: Int? = null,
+        learningDayResetHour: Int? = null,
+        isRandomNewContentEnabled: Boolean? = null,
+        onSuccess: () -> Unit,
+        onError: (String) -> Unit = {}
+    ) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
             
@@ -669,6 +732,15 @@ class AuthViewModel @Inject constructor(
                     return@launch
                 }
             }
+
+            // 3. 尝试同步引导期间留在本地的头像；若网络不稳定则静默保留，待网络稳定自动补传
+            authRepository.syncPendingAvatarIfNeeded()
+
+            // 4. 保存新用户引导的学习偏好配置
+            dailyGoal?.let { settingsRepository.setDailyGoal(it) }
+            grammarDailyGoal?.let { settingsRepository.setGrammarDailyGoal(it) }
+            learningDayResetHour?.let { settingsRepository.setLearningDayResetHour(it) }
+            isRandomNewContentEnabled?.let { settingsRepository.setRandomNewContentEnabled(it) }
             
             _uiState.update { it.copy(isLoading = false) }
             onSuccess()
@@ -761,6 +833,11 @@ class AuthViewModel @Inject constructor(
         _uiState.update { it.copy(error = null) }
     }
 
+    fun consumeAccountDeletedNotice() {
+        authRepository.consumeAccountDeletedNotice()
+        _uiState.update { it.copy(isAccountDeletedRemotely = false) }
+    }
+
     private fun handleAuthError(exception: Throwable, defaultMessage: String) {
         val message = if (exception is com.jian.nemo.core.common.error.AuthException) {
             context.getString(R.string.user_auth_err_code_format, exception.code, exception.message ?: defaultMessage)
@@ -784,6 +861,7 @@ enum class UserDialogType {
 data class AuthUiState(
     val isLoggedIn: Boolean = false,
     val isCloudSessionExpired: Boolean = false,
+    val isAccountDeletedRemotely: Boolean = false,
     val user: User? = null,
     val isLoading: Boolean = false,
     val error: String? = null,

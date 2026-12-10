@@ -13,12 +13,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.NemoNeutrals
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
+import com.jian.nemo.core.ui.component.liquid.stylusButtonEnhancement
+import com.jian.nemo.core.ui.component.liquid.stylusHoverOverlay
 
 /**
  * 高保真液态拉伸开关 (Gooey Stretch Toggle)
@@ -44,6 +47,23 @@ fun NemoGooeyToggle(
 ) {
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    var isStylusHovered by remember(enabled) { mutableStateOf(false) }
+    val hoverProgress by animateFloatAsState(
+        targetValue = if (enabled && isStylusHovered) 1f else 0f,
+        animationSpec = tween(durationMillis = 140),
+        label = "gooeyToggleStylusHover"
+    )
+    val performToggle: () -> Unit = {
+        val nextState = !checked
+        val feedbackConstant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            if (nextState) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        view.performHapticFeedback(feedbackConstant)
+        onCheckedChange(nextState)
+    }
     val transition = updateTransition(checked, label = "GooeyToggleTransition")
 
     // 1. 背景颜色过渡动画
@@ -88,20 +108,22 @@ fun NemoGooeyToggle(
             .size(width = 56.dp, height = 32.dp)
             .clip(CircleShape)
             .background(trackColor)
+            .stylusHoverOverlay(
+                shape = CircleShape,
+                hoverProgress = hoverProgress,
+                isDarkTheme = isDarkTheme
+            )
+            .stylusButtonEnhancement(
+                enabled = enabled,
+                onHoverChange = { isStylusHovered = it },
+                onStylusTap = performToggle,
+                marginDp = 12.dp
+            )
             .clickable(
                 interactionSource = interactionSource,
                 indication = null, // 移除系统默认水波纹，使用自定义动效
                 enabled = enabled,
-                onClick = {
-                    val nextState = !checked
-                    val feedbackConstant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        if (nextState) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF
-                    } else {
-                        HapticFeedbackConstants.CLOCK_TICK
-                    }
-                    view.performHapticFeedback(feedbackConstant)
-                    onCheckedChange(nextState)
-                }
+                onClick = performToggle
             ),
         contentAlignment = Alignment.CenterStart
     ) {

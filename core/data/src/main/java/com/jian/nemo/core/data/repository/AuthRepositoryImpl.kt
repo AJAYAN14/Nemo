@@ -12,6 +12,7 @@ import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.providers.builtin.OTP
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.functions.functions
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -66,6 +68,8 @@ class AuthRepositoryImpl @Inject constructor(
 ) : AuthRepository {
 
     private val authStateMutex = Mutex()
+    private val avatarSyncMutex = Mutex()
+    private val accountVerifyMutex = Mutex()
 
     private val _isSessionResolved = MutableStateFlow(false)
     override val isSessionResolved: StateFlow<Boolean> = _isSessionResolved.asStateFlow()
@@ -73,13 +77,28 @@ class AuthRepositoryImpl @Inject constructor(
     private val _isCloudSessionExpired = MutableStateFlow(false)
     override val isCloudSessionExpired: StateFlow<Boolean> = _isCloudSessionExpired.asStateFlow()
 
+    private val _isAccountDeletedRemotely = MutableStateFlow(false)
+    override val isAccountDeletedRemotely: StateFlow<Boolean> = _isAccountDeletedRemotely.asStateFlow()
+
+    internal var remoteAccountDeletionChecker: (suspend (String) -> Boolean?)? = null
+
+    override fun consumeAccountDeletedNotice() {
+        _isAccountDeletedRemotely.value = false
+    }
+
     init {
         externalScope.launch {
-            try {
+            val initialCachedUser = try {
                 userDao.getCurrentUserSnapshot()
-                _isSessionResolved.value = true
             } catch (e: Exception) {
+                null
+            } finally {
                 _isSessionResolved.value = true
+            }
+            if (initialCachedUser != null) {
+                launch {
+                    verifyAccountStillExists()
+                }
             }
 
             supabase.auth.sessionStatus.collect { status ->
@@ -93,10 +112,16 @@ class AuthRepositoryImpl @Inject constructor(
                         }
                     }
                     is io.github.jan.supabase.auth.status.SessionStatus.NotAuthenticated -> {
-                        authStateMutex.withLock {
-                            val cached = runCatching { userDao.getCurrentUserSnapshot() }.getOrNull()
-                            _isCloudSessionExpired.value = cached != null
+                        val cached = authStateMutex.withLock {
+                            val user = runCatching { userDao.getCurrentUserSnapshot() }.getOrNull()
+                            _isCloudSessionExpired.value = user != null
                             _isSessionResolved.value = true
+                            user
+                        }
+                        if (cached != null) {
+                            launch {
+                                verifyAccountStillExists()
+                            }
                         }
                     }
                     else -> {
@@ -107,8 +132,60 @@ class AuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun verifyAccountStillExists(): Boolean = accountVerifyMutex.withLock {
+        val cached = runCatching { userDao.getCurrentUserSnapshot() }.getOrNull()
+            ?: return@withLock true
+        val isDeleted = checkAccountDeletedOnServer(cached.id)
+        if (isDeleted == true) {
+            handleRemoteAccountDeleted(cached.id)
+            return@withLock false
+        }
+        true
+    }
+
+    private suspend fun checkAccountDeletedOnServer(userId: String): Boolean? {
+        remoteAccountDeletionChecker?.let { checker ->
+            return checker(userId)
+        }
+        return withTimeoutOrNull(ACCOUNT_VERIFY_TIMEOUT_MS) {
+            try {
+                val result = supabase.postgrest.rpc(
+                    function = RPC_IS_ACCOUNT_DELETED,
+                    parameters = buildJsonObject {
+                        put("target_user_id", userId)
+                    }
+                )
+                result.decodeAs<Boolean>()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    private suspend fun handleRemoteAccountDeleted(expectedUserId: String) {
+        val cleared = authStateMutex.withLock {
+            val currentCached = runCatching { userDao.getCurrentUserSnapshot() }.getOrNull()
+            if (currentCached?.id != expectedUserId) {
+                return@withLock false
+            }
+            _isCloudSessionExpired.value = false
+            runCatching { supabase.auth.signOut() }
+            clearLocalUserDataPreservingDictionary()
+            runCatching { userDao.deleteAll() }
+            _isSessionResolved.value = true
+            true
+        }
+        if (cleared) {
+            _isAccountDeletedRemotely.value = true
+        }
+    }
+
     override fun getUserFlow(): Flow<User?> = userDao.getCurrentUser()
-        .map { it?.toDomainModel() }
+        .map { entity ->
+            entity?.toDomainModel(isNewUser = computeIsNewUserFromSession(entity.id))
+        }
         .distinctUntilChanged()
 
     override suspend fun login(email: String, password: String): Result<User> = withContext(Dispatchers.IO) {
@@ -207,13 +284,32 @@ class AuthRepositoryImpl @Inject constructor(
     override suspend fun updateAvatar(file: File): Result<String> = withContext(Dispatchers.IO) {
         try {
             val userInfo = supabase.auth.currentUserOrNull() ?: throw IllegalStateException("User not logged in")
-            val path = "${userInfo.id}.jpg"
+            val rawExt = file.extension.lowercase()
+            val (ext, mimeType) = when (rawExt) {
+                "avif" -> "avif" to ContentType("image", "avif")
+                "webp" -> "webp" to ContentType("image", "webp")
+                "png" -> "png" to ContentType.Image.PNG
+                else -> "jpg" to ContentType.Image.JPEG
+            }
+            val path = "${userInfo.id}.$ext"
             val bytes = file.readBytes()
-            supabase.storage.from(AVATARS_BUCKET).upload(path, bytes) { upsert = true }
-            val publicUrl = supabase.storage.from(AVATARS_BUCKET).publicUrl(path)
+            val bucket = supabase.storage.from(AVATARS_BUCKET)
+            bucket.upload(path, bytes) {
+                upsert = true
+                contentType = mimeType
+            }
+            val publicUrl = bucket.publicUrl(path)
             val timestamp = System.currentTimeMillis()
             val versionedUrl = "$publicUrl?t=$timestamp"
             updateUserAvatarUrl(versionedUrl)
+
+            val obsoletePaths = AvatarImageCompressor.SUPPORTED_EXTENSIONS
+                .filter { it != ext }
+                .map { "${userInfo.id}.$it" }
+            if (obsoletePaths.isNotEmpty()) {
+                runCatching { bucket.delete(obsoletePaths) }
+            }
+
             Result.Success(versionedUrl)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -234,6 +330,59 @@ class AuthRepositoryImpl @Inject constructor(
             Result.Success(Unit)
         } catch (e: Exception) {
             Result.Error(e.toAuthException())
+        }
+    }
+
+    override suspend fun saveLocalAvatarSelection(avatarPath: String?): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val userId = userDao.getCurrentUserSnapshot()?.id ?: supabase.auth.currentUserOrNull()?.id
+            if (avatarPath.isNullOrBlank()) {
+                settingsRepository.clearUserAvatar()
+                if (userId != null) {
+                    userDao.updateUserAvatar(userId, null)
+                }
+            } else {
+                settingsRepository.setUserAvatarPath(avatarPath)
+                settingsRepository.setPendingAvatarSyncPath(avatarPath)
+                if (userId != null) {
+                    userDao.updateUserAvatar(userId, avatarPath)
+                }
+            }
+            Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Error(e)
+        }
+    }
+
+    override suspend fun syncPendingAvatarIfNeeded(): Result<Unit> = withContext(Dispatchers.IO) {
+        avatarSyncMutex.withLock {
+            val pendingPath = settingsRepository.getPendingAvatarSyncPath()
+                ?: return@withContext Result.Success(Unit)
+            if (supabase.auth.currentUserOrNull() == null) {
+                return@withContext Result.Success(Unit)
+            }
+
+            val syncResult: Result<Unit> = if (pendingPath.startsWith("preset:")) {
+                updateUserAvatarUrl(pendingPath)
+            } else {
+                val localFile = File(pendingPath)
+                if (!localFile.exists() || localFile.length() <= 0L) {
+                    if (settingsRepository.getPendingAvatarSyncPath() == pendingPath) {
+                        settingsRepository.setPendingAvatarSyncPath(null)
+                    }
+                    return@withContext Result.Success(Unit)
+                }
+                when (val uploadResult = updateAvatar(localFile)) {
+                    is Result.Success -> Result.Success(Unit)
+                    is Result.Error -> Result.Error(uploadResult.exception)
+                    is Result.Loading -> Result.Loading
+                }
+            }
+
+            if (syncResult is Result.Success && settingsRepository.getPendingAvatarSyncPath() == pendingPath) {
+                settingsRepository.setPendingAvatarSyncPath(null)
+            }
+            syncResult
         }
     }
 
@@ -411,6 +560,7 @@ class AuthRepositoryImpl @Inject constructor(
                 if (!syncManager.isDictionaryReady() || shouldNotifySync) {
                     syncManager.performDictionarySync(forceIncremental = true)
                 }
+                syncPendingAvatarIfNeeded()
             }
         }
     }
@@ -421,10 +571,14 @@ class AuthRepositoryImpl @Inject constructor(
             ?: userInfo.userMetadata?.stringOrNull("full_name")?.takeIf { it.isNotEmpty() }
             ?: userInfo.userMetadata?.stringOrNull("name")?.takeIf { it.isNotEmpty() }
             ?: userInfo.email?.substringBefore('@').orEmpty()
-            
-        val avatar = userInfo.userMetadata?.stringOrNull("avatar")?.takeIf { it.isNotEmpty() }
-            ?: userInfo.userMetadata?.stringOrNull("avatar_url")?.takeIf { it.isNotEmpty() }
-            ?: userInfo.userMetadata?.stringOrNull("picture")?.takeIf { it.isNotEmpty() }
+
+        val pendingAvatar = settingsRepository.getPendingAvatarSyncPath()?.takeIf { it.isNotBlank() }
+        val avatar = upgradeGoogleAvatarUrl(
+            pendingAvatar
+                ?: userInfo.userMetadata?.stringOrNull("avatar")?.takeIf { it.isNotEmpty() }
+                ?: userInfo.userMetadata?.stringOrNull("avatar_url")?.takeIf { it.isNotEmpty() }
+                ?: userInfo.userMetadata?.stringOrNull("picture")?.takeIf { it.isNotEmpty() }
+        )
             
         val session = supabase.auth.currentSessionOrNull()
         val hasGoogleLinked = userInfo.identities?.any { it.provider == "google" } == true
@@ -470,9 +624,11 @@ class AuthRepositoryImpl @Inject constructor(
             ?: userMetadata?.stringOrNull("name")?.takeIf { it.isNotEmpty() }
             ?: email?.substringBefore('@').orEmpty()
             
-        val avatarUrl = userMetadata?.stringOrNull("avatar")?.takeIf { it.isNotEmpty() }
-            ?: userMetadata?.stringOrNull("avatar_url")?.takeIf { it.isNotEmpty() }
-            ?: userMetadata?.stringOrNull("picture")?.takeIf { it.isNotEmpty() }
+        val avatarUrl = upgradeGoogleAvatarUrl(
+            userMetadata?.stringOrNull("avatar")?.takeIf { it.isNotEmpty() }
+                ?: userMetadata?.stringOrNull("avatar_url")?.takeIf { it.isNotEmpty() }
+                ?: userMetadata?.stringOrNull("picture")?.takeIf { it.isNotEmpty() }
+        )
             
         val session = supabase.auth.currentSessionOrNull()
         val hasGoogleLinked = identities?.any { it.provider == "google" } == true
@@ -495,24 +651,75 @@ class AuthRepositoryImpl @Inject constructor(
         )
     }
 
-    private fun com.jian.nemo.core.data.local.entity.UserEntity.toDomainModel(): User {
+    private fun computeIsNewUserFromSession(userId: String): Boolean {
+        val current = supabase.auth.currentUserOrNull() ?: return false
+        if (current.id != userId) return false
+        val createdAtInstant = current.createdAt ?: return false
+        return (kotlinx.datetime.Clock.System.now() - createdAtInstant).inWholeSeconds < 120
+    }
+
+    private fun com.jian.nemo.core.data.local.entity.UserEntity.toDomainModel(
+        isNewUser: Boolean = false
+    ): User {
         return User(
             id = id,
             username = username,
             email = email,
-            avatarUrl = avatar,
+            avatarUrl = upgradeGoogleAvatarUrl(avatar),
             sessionToken = sessionToken,
             hasGoogleLinked = hasGoogleLinked,
-            isOnlyGoogleIdentity = isOnlyGoogleIdentity
+            isOnlyGoogleIdentity = isOnlyGoogleIdentity,
+            isNewUser = isNewUser
         )
     }
 
     companion object {
         private const val AVATARS_BUCKET = "avatars"
+        private const val RPC_IS_ACCOUNT_DELETED = "is_account_deleted"
         /** 启动时 Session 解析的最大等待时间（毫秒）。超过此时间将从本地缓存降级恢复。 */
         private const val SESSION_RESOLVE_TIMEOUT_MS = 5000L
+        private const val ACCOUNT_VERIFY_TIMEOUT_MS = 4000L
     }
 }
 
 private fun JsonObject.stringOrNull(key: String): String? =
     get(key)?.jsonPrimitive?.contentOrNull
+
+private val GOOGLE_AVATAR_EQUALS_SIZE_REGEX = Regex("=s(\\d+)(-[^&/?#]+)?")
+private val GOOGLE_AVATAR_QUERY_SIZE_REGEX = Regex("([?&]sz=)(\\d+)")
+private val GOOGLE_AVATAR_PATH_SIZE_REGEX = Regex("/s(\\d+)(-c)?/")
+private const val GOOGLE_AVATAR_MIN_SIZE_PX = 512
+
+private fun upgradeGoogleAvatarUrl(url: String?): String? {
+    if (url.isNullOrBlank()) return url
+    if (!url.contains("googleusercontent.com", ignoreCase = true)) return url
+
+    var upgraded = GOOGLE_AVATAR_EQUALS_SIZE_REGEX.replace(url) { match ->
+        val currentSize = match.groupValues[1].toIntOrNull() ?: 0
+        if (currentSize >= GOOGLE_AVATAR_MIN_SIZE_PX) {
+            match.value
+        } else {
+            "=s$GOOGLE_AVATAR_MIN_SIZE_PX${match.groupValues[2]}"
+        }
+    }
+    if (upgraded != url) return upgraded
+
+    upgraded = GOOGLE_AVATAR_QUERY_SIZE_REGEX.replace(url) { match ->
+        val currentSize = match.groupValues[2].toIntOrNull() ?: 0
+        if (currentSize >= GOOGLE_AVATAR_MIN_SIZE_PX) {
+            match.value
+        } else {
+            "${match.groupValues[1]}$GOOGLE_AVATAR_MIN_SIZE_PX"
+        }
+    }
+    if (upgraded != url) return upgraded
+
+    return GOOGLE_AVATAR_PATH_SIZE_REGEX.replace(url) { match ->
+        val currentSize = match.groupValues[1].toIntOrNull() ?: 0
+        if (currentSize >= GOOGLE_AVATAR_MIN_SIZE_PX) {
+            match.value
+        } else {
+            "/s$GOOGLE_AVATAR_MIN_SIZE_PX${match.groupValues[2]}/"
+        }
+    }
+}

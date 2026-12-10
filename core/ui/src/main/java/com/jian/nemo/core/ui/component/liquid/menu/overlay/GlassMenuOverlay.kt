@@ -434,6 +434,19 @@ internal class GlassMenuOverlay private constructor(
         return true
     }
 
+    override fun onHoverEvent(event: MotionEvent): Boolean {
+        val active = session ?: return false
+        if (!active.expanded) return false
+        val index = event.actionIndex.coerceIn(0, (event.pointerCount - 1).coerceAtLeast(0))
+        val toolType = if (event.pointerCount > 0) event.getToolType(index) else MotionEvent.TOOL_TYPE_UNKNOWN
+        if (toolType != MotionEvent.TOOL_TYPE_STYLUS && toolType != MotionEvent.TOOL_TYPE_ERASER) {
+            return false
+        }
+        active.onHover(event)
+        requestFrame()
+        return true
+    }
+
     fun hapticTick() {
         val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             HapticFeedbackConstants.SEGMENT_FREQUENT_TICK

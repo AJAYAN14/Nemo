@@ -2,7 +2,9 @@ package com.jian.nemo.core.ui.component.common
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -25,13 +27,19 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import com.jian.nemo.core.ui.R
+import com.jian.nemo.core.ui.component.liquid.stylusButtonEnhancement
+import com.jian.nemo.core.ui.component.liquid.stylusHoverOverlay
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
@@ -75,12 +83,26 @@ fun NemoRoundCheckbox(
 
     val checkedDesc = stringResource(R.string.core_ui_checkbox_cd_checked)
     val uncheckedDesc = stringResource(R.string.core_ui_checkbox_cd_unchecked)
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    var isStylusHovered by remember(onCheckedChange != null) { mutableStateOf(false) }
+    val hoverProgress by animateFloatAsState(
+        targetValue = if (onCheckedChange != null && isStylusHovered) 1f else 0f,
+        animationSpec = tween(durationMillis = 140),
+        label = "nemoRoundCheckboxStylusHover"
+    )
     val interactionModifier = if (onCheckedChange != null) {
-        Modifier.toggleable(
-            value = checked,
-            role = Role.Checkbox,
-            onValueChange = onCheckedChange
-        )
+        Modifier
+            .stylusButtonEnhancement(
+                enabled = true,
+                onHoverChange = { isStylusHovered = it },
+                onStylusTap = { onCheckedChange(!checked) },
+                marginDp = 12.dp
+            )
+            .toggleable(
+                value = checked,
+                role = Role.Checkbox,
+                onValueChange = onCheckedChange
+            )
     } else {
         Modifier.semantics {
             contentDescription = if (checked) checkedDesc else uncheckedDesc
@@ -96,6 +118,11 @@ fun NemoRoundCheckbox(
                 width = borderWidth,
                 color = animatedBorderColor,
                 shape = CircleShape
+            )
+            .stylusHoverOverlay(
+                shape = CircleShape,
+                hoverProgress = hoverProgress,
+                isDarkTheme = isDarkTheme
             )
             .clip(CircleShape),
         contentAlignment = Alignment.Center

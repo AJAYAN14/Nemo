@@ -44,8 +44,13 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
+import com.jian.nemo.core.ui.component.liquid.stylusButtonEnhancement
+import com.jian.nemo.core.ui.component.liquid.stylusHoverOverlay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.draw.drawBehind
@@ -227,6 +232,12 @@ fun NemoBottomBar(
             }
 
             var isDragging by remember { mutableStateOf(false) }
+            var hoveredTabIndex by remember { mutableIntStateOf(-1) }
+            val hoverAlpha by animateFloatAsState(
+                targetValue = if (hoveredTabIndex in 0 until tabsCount && hoveredTabIndex != selectedIndex) 1f else 0f,
+                animationSpec = tween(durationMillis = 120),
+                label = "fallbackBottomBarStylusHover"
+            )
 
             val panelOffset = remember(density, innerWidth) {
                 derivedStateOf<Float> {
@@ -355,6 +366,21 @@ fun NemoBottomBar(
                                     drawRect(themePrimary)
                                 }
                         )
+                        if (hoverAlpha > 0f && hoveredTabIndex in 0 until tabsCount) {
+                            Box(
+                                modifier = Modifier
+                                    .width(indicatorWidth)
+                                    .height(56.dp)
+                                    .graphicsLayer {
+                                        translationX = hoveredTabIndex * tabWidth
+                                    }
+                                    .clip(Capsule())
+                                    .background(
+                                        (if (isDarkTheme) Color.White else Color.Black)
+                                            .copy(alpha = (if (isDarkTheme) 0.08f else 0.05f) * hoverAlpha)
+                                    )
+                            )
+                        }
                     }
 
                     // 2. 选项列表 Row，统一在该 Row 上拦截所有触摸手势，避免子项 clickable 冲突
@@ -365,11 +391,39 @@ fun NemoBottomBar(
                             .onGloballyPositioned { coordinates ->
                                 innerWidth = coordinates.size.width.toFloat()
                             }
+                            .pointerInput(tabsCount) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Main)
+                                        val hoverStylus = event.changes.firstOrNull {
+                                            !it.pressed && (it.type == PointerType.Stylus || it.type == PointerType.Eraser)
+                                        }
+                                        when (event.type) {
+                                            PointerEventType.Enter, PointerEventType.Move -> {
+                                                if (hoverStylus != null && innerWidth > 0f) {
+                                                    val tabWidth = innerWidth / tabsCount
+                                                    hoveredTabIndex = (hoverStylus.position.x / tabWidth)
+                                                        .toInt()
+                                                        .coerceIn(0, tabsCount - 1)
+                                                } else if (event.changes.any { it.pressed }) {
+                                                    hoveredTabIndex = -1
+                                                }
+                                            }
+                                            PointerEventType.Exit -> {
+                                                hoveredTabIndex = -1
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             .pointerInput(Unit) {
                                 coroutineScope {
                                     awaitPointerEventScope {
                                         while (true) {
                                             val down = awaitFirstDown(requireUnconsumed = false)
+                                            hoveredTabIndex = -1
+                                            val isStylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
+                                            val dragSlopPx = if (isStylus) 12.dp.toPx() else 15f
                                             val startX = down.position.x
                                             isDragging = false
                                             velocityTracker.resetTracking()
@@ -413,7 +467,7 @@ fun NemoBottomBar(
                                                     val totalDragX = lastX - startX
 
                                                     val targetIndex: Int
-                                                    if (abs(totalDragX) > 15f) {
+                                                    if (abs(totalDragX) > dragSlopPx) {
                                                         // 滑动对齐
                                                         targetIndex = snapToNearestTab(offsetIndex.value, dragVelocity, tabsCount)
                                                         if (BottomNavItem.entries[targetIndex].route != currentRouteState) {
@@ -485,7 +539,7 @@ fun NemoBottomBar(
                                                 val dragAmountX = currentX - lastX
                                                 val totalDragX = currentX - startX
 
-                                                if (!isDragging && abs(totalDragX) > 15f) {
+                                                if (!isDragging && abs(totalDragX) > dragSlopPx) {
                                                     isDragging = true
                                                 }
 
@@ -784,18 +838,37 @@ fun NemoNavigationRail(
                         activeFraction
                     )
 
+                    var isRailItemHovered by remember { mutableStateOf(false) }
+                    val railHoverProgress by animateFloatAsState(
+                        targetValue = if (isRailItemHovered) 1f else 0f,
+                        animationSpec = tween(durationMillis = 120),
+                        label = "navigationRailItemStylusHover"
+                    )
+                    val performRailNavigate = {
+                        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onNavigate(item.route)
+                    }
+
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(tabItemHeight)
                             .clip(Capsule())
+                            .stylusHoverOverlay(
+                                shape = Capsule(),
+                                hoverProgress = railHoverProgress,
+                                isDarkTheme = isDarkTheme
+                            )
+                            .stylusButtonEnhancement(
+                                enabled = true,
+                                onHoverChange = { isRailItemHovered = it },
+                                onStylusTap = performRailNavigate,
+                                marginDp = 12.dp
+                            )
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                onClick = {
-                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                    onNavigate(item.route)
-                                }
+                                onClick = performRailNavigate
                             ),
                         contentAlignment = Alignment.Center
                     ) {

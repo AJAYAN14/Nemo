@@ -1,5 +1,7 @@
 package com.jian.nemo.core.ui.component.liquid
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -14,11 +16,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -27,6 +36,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.invalidateDraw
@@ -45,6 +60,7 @@ import kotlin.math.tanh
 
 import android.util.LruCache
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
@@ -81,6 +97,8 @@ import com.jian.nemo.core.ui.modifier.softCardShadow
  * @param useSoftShadow 是否启用项目统一的软弥散阴影。
  * @param highlight 是否启用立体物理内高光。
  * @param isInteractive 是否启用物理形变与手势交互。
+ * @param enableStylusEnhancement 是否启用电容笔轻点防滑移容差与悬停高亮反馈。
+ * @param enabled 是否启用按钮交互。
  * @param clipToShape 是否按形状裁切内容。
  * @param contentAlignment 内容对齐方式。
  * @param content 按钮内部子组件插槽。
@@ -96,6 +114,8 @@ fun LiquidButton(
     useSoftShadow: Boolean = true,
     highlight: Boolean = true,
     isInteractive: Boolean = true,
+    enableStylusEnhancement: Boolean = true,
+    enabled: Boolean = true,
     clipToShape: Boolean = true,
     contentAlignment: Alignment = Alignment.Center,
     content: @Composable BoxScope.() -> Unit
@@ -103,9 +123,16 @@ fun LiquidButton(
     val debouncedOnClick = rememberDebouncedOnClick(onClick = onClick)
     val animationScope = rememberCoroutineScope()
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isInteractiveEffective = enabled && isInteractive
+    var isStylusHovered by remember(enabled, enableStylusEnhancement) { mutableStateOf(false) }
+    val hoverProgress by animateFloatAsState(
+        targetValue = if (enabled && enableStylusEnhancement && isStylusHovered) 1f else 0f,
+        animationSpec = tween(durationMillis = 140),
+        label = "liquidButtonStylusHover"
+    )
 
-    val interactiveHighlight = remember(isInteractive, animationScope) {
-        if (isInteractive) {
+    val interactiveHighlight = remember(isInteractiveEffective, animationScope) {
+        if (isInteractiveEffective) {
             InteractiveHighlight(animationScope = animationScope)
         } else {
             null
@@ -184,9 +211,22 @@ fun LiquidButton(
                     Modifier
                 }
             )
+            .stylusButtonEnhancement(
+                enabled = enabled && enableStylusEnhancement,
+                onHoverChange = { isStylusHovered = it },
+                onStylusTap = debouncedOnClick
+            )
+            .then(
+                if (hoverProgress > 0f) {
+                    Modifier.stylusHoverOverlay(shape = shape, hoverProgress = hoverProgress, isDarkTheme = isDarkTheme)
+                } else {
+                    Modifier
+                }
+            )
             .clickable(
+                enabled = enabled,
                 interactionSource = null,
-                indication = if (isInteractive) null else LocalIndication.current,
+                indication = if (isInteractiveEffective) null else LocalIndication.current,
                 role = null,
                 onClick = debouncedOnClick
             ),
@@ -202,6 +242,111 @@ fun LiquidButton(
             content()
         }
     )
+}
+
+internal fun Modifier.stylusHoverOverlay(
+    shape: Shape,
+    hoverProgress: Float,
+    isDarkTheme: Boolean
+): Modifier {
+    if (hoverProgress <= 0f) return this
+    val overlayColor = Color.White.copy(alpha = (if (isDarkTheme) 0.10f else 0.24f) * hoverProgress)
+    val borderColor = if (isDarkTheme) {
+        Color.White.copy(alpha = 0.26f * hoverProgress)
+    } else {
+        Color.Black.copy(alpha = 0.12f * hoverProgress)
+    }
+    return drawWithCache {
+        val strokeWidthPx = 1.dp.toPx()
+        val insetSize = Size(
+            width = (size.width - strokeWidthPx).coerceAtLeast(0f),
+            height = (size.height - strokeWidthPx).coerceAtLeast(0f)
+        )
+        val fillOutline = shape.createOutline(size, layoutDirection, this)
+        val borderOutline = shape.createOutline(insetSize, layoutDirection, this)
+        val halfStroke = strokeWidthPx / 2f
+        val borderStroke = Stroke(width = strokeWidthPx)
+        onDrawWithContent {
+            drawContent()
+            drawOutline(outline = fillOutline, color = overlayColor)
+            translate(left = halfStroke, top = halfStroke) {
+                drawOutline(outline = borderOutline, color = borderColor, style = borderStroke)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun Modifier.stylusButtonEnhancement(
+    enabled: Boolean,
+    onHoverChange: (Boolean) -> Unit,
+    onStylusTap: () -> Unit,
+    marginDp: Dp = 16.dp
+): Modifier {
+    if (!enabled) return this
+    val latestOnHoverChange by rememberUpdatedState(onHoverChange)
+    val latestOnStylusTap by rememberUpdatedState(onStylusTap)
+    return pointerInput(enabled, marginDp) {
+        val marginPx = marginDp.toPx()
+        val slopToleranceSq = 48f * 48f
+        var activePointerId: PointerId? = null
+        var startPos = Offset.Zero
+        var lastPos = Offset.Zero
+
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Main)
+                if (activePointerId == null) {
+                    val hoverStylus = event.changes.firstOrNull {
+                        !it.pressed && (it.type == PointerType.Stylus || it.type == PointerType.Eraser)
+                    }
+                    when (event.type) {
+                        PointerEventType.Enter, PointerEventType.Move -> {
+                            if (hoverStylus != null) {
+                                latestOnHoverChange(true)
+                            } else if (event.changes.any { it.pressed }) {
+                                latestOnHoverChange(false)
+                            }
+                        }
+                        PointerEventType.Exit -> {
+                            latestOnHoverChange(false)
+                        }
+                    }
+
+                    val stylusDown = event.changes.firstOrNull {
+                        it.changedToDownIgnoreConsumed() &&
+                            (it.type == PointerType.Stylus || it.type == PointerType.Eraser)
+                    } ?: continue
+
+                    stylusDown.consume()
+                    activePointerId = stylusDown.id
+                    startPos = stylusDown.position
+                    lastPos = startPos
+                    latestOnHoverChange(false)
+                } else {
+                    val change = event.changes.firstOrNull { it.id == activePointerId }
+                    if (change == null || change.isConsumed) {
+                        activePointerId = null
+                        continue
+                    }
+                    lastPos = change.position
+                    if (!change.pressed) {
+                        activePointerId = null
+                        val dx = lastPos.x - startPos.x
+                        val dy = lastPos.y - startPos.y
+                        val insideExpandedBounds = lastPos.x >= -marginPx &&
+                            lastPos.x <= size.width + marginPx &&
+                            lastPos.y >= -marginPx &&
+                            lastPos.y <= size.height + marginPx
+                        if (insideExpandedBounds || (dx * dx + dy * dy) <= slopToleranceSq) {
+                            change.consume()
+                            latestOnStylusTap()
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**

@@ -28,13 +28,15 @@ class AvatarFileWriter @Inject constructor() {
         const val DEFAULT_MIN_FREE_SPACE_BYTES: Long = 5L * 1024L * 1024L
         private const val COPY_BUFFER_SIZE: Int = 8 * 1024
 
-        fun generateAvatarFileName(prefix: String = "avatar"): String {
+        fun generateAvatarFileName(prefix: String = "avatar", extension: String = "jpg"): String {
             val suffix = UUID.randomUUID().toString().replace("-", "").take(8)
-            return "${prefix}_${System.currentTimeMillis()}_$suffix.jpg"
+            val cleanExt = extension.trimStart('.').lowercase().ifBlank { "jpg" }
+            return "${prefix}_${System.currentTimeMillis()}_$suffix.$cleanExt"
         }
 
-        fun generateUserAvatarFileName(userId: String): String {
-            return "user_avatar_${userId}.jpg"
+        fun generateUserAvatarFileName(userId: String, extension: String = "jpg"): String {
+            val cleanExt = extension.trimStart('.').lowercase().ifBlank { "jpg" }
+            return "user_avatar_${userId}.$cleanExt"
         }
     }
 
@@ -197,6 +199,61 @@ class AvatarFileWriter @Inject constructor() {
             safeDelete(sourceFile)
         }
         return result
+    }
+
+    /**
+     * 将已压缩校验完成的字节数组原子写入目标目录
+     */
+    suspend fun writeBytes(
+        targetDir: File,
+        bytes: ByteArray,
+        fileName: String,
+        availableSpaceBytes: Long = targetDir.usableSpace,
+        minFreeSpaceBytes: Long = DEFAULT_MIN_FREE_SPACE_BYTES
+    ): AvatarStorageResult {
+        if (bytes.isEmpty()) {
+            return AvatarStorageResult.Failure(AvatarStorageFailure.InvalidImage)
+        }
+        val requiredBytes = maxOf(minFreeSpaceBytes, bytes.size.toLong())
+        if (availableSpaceBytes < requiredBytes) {
+            return AvatarStorageResult.Failure(
+                AvatarStorageFailure.StorageFull(
+                    availableBytes = availableSpaceBytes,
+                    requiredBytes = requiredBytes
+                )
+            )
+        }
+        if (!targetDir.exists() && !targetDir.mkdirs()) {
+            return AvatarStorageResult.Failure(AvatarStorageFailure.SaveFailed())
+        }
+
+        val tempFile = File(targetDir, "$fileName.tmp")
+        val finalFile = File(targetDir, fileName)
+        return try {
+            currentCoroutineContext().ensureActive()
+            FileOutputStream(tempFile).use { output ->
+                output.write(bytes)
+                output.flush()
+            }
+            commitAtomically(tempFile, finalFile)
+            if (!finalFile.exists() || finalFile.length() <= 0L) {
+                safeDelete(finalFile)
+                return AvatarStorageResult.Failure(AvatarStorageFailure.SaveFailed())
+            }
+            AvatarStorageResult.Success(finalFile.absolutePath)
+        } catch (e: CancellationException) {
+            safeDelete(tempFile)
+            safeDelete(finalFile)
+            throw e
+        } catch (e: IOException) {
+            safeDelete(tempFile)
+            safeDelete(finalFile)
+            AvatarStorageResult.Failure(AvatarStorageFailure.SaveFailed(e.message))
+        } catch (e: Exception) {
+            safeDelete(tempFile)
+            safeDelete(finalFile)
+            AvatarStorageResult.Failure(AvatarStorageFailure.Unknown(e.message))
+        }
     }
 
     private fun commitAtomically(tempFile: File, finalFile: File) {

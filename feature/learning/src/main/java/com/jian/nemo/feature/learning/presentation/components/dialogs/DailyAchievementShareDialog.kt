@@ -2,15 +2,18 @@ package com.jian.nemo.feature.learning.presentation.components.dialogs
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -37,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.zIndex
 import com.jian.nemo.core.designsystem.R as DesignR
+import com.jian.nemo.core.ui.component.common.NemoSnackbar
+import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.core.ui.component.dialog.NemoWindowBlurBehind
 import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.core.ui.util.PosterExportHelper
@@ -64,6 +70,7 @@ import java.util.Locale
  * @param sessionMaxCombo 本次学习最高连击数
  * @param sessionDurationSeconds 学习总用时（秒）
  * @param dailyStreak 真实连续打卡天数
+ * @param onSaveSuccessNotify 保存海报成功后的外部通知回调，保证弹窗关闭后仍可展示提示
  * @param onDismissRequest 关闭对话框回调
  */
 @Composable
@@ -72,6 +79,7 @@ fun DailyAchievementShareDialog(
     sessionMaxCombo: Int,
     sessionDurationSeconds: Long,
     dailyStreak: Int = 1,
+    onSaveSuccessNotify: ((String) -> Unit)? = null,
     onDismissRequest: () -> Unit
 ) {
     val context = LocalContext.current
@@ -105,6 +113,9 @@ fun DailyAchievementShareDialog(
     val graphicsLayer = rememberGraphicsLayer()
     var isSaving by remember { mutableStateOf(false) }
     var isSharing by remember { mutableStateOf(false) }
+    var snackbarVisible by remember { mutableStateOf(false) }
+    var snackbarMessage by remember { mutableStateOf("") }
+    var snackbarType by remember { mutableStateOf(NemoSnackbarType.ERROR) }
 
     val minutes = sessionDurationSeconds / 60
     val seconds = sessionDurationSeconds % 60
@@ -124,14 +135,29 @@ fun DailyAchievementShareDialog(
     ) {
         NemoWindowBlurBehind(dimAmount = 0.45f)
 
-        Column(
+        Box(
             modifier = Modifier
-                .systemBarsPadding()
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 420.dp)
-                .fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .fillMaxSize()
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) {
+                    if (!isSaving && !isSharing) onDismissRequest()
+                },
+            contentAlignment = Alignment.Center
         ) {
+            Column(
+                modifier = Modifier
+                    .systemBarsPadding()
+                    .padding(horizontal = 24.dp)
+                    .widthIn(max = 420.dp)
+                    .fillMaxWidth()
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() }
+                    ) {},
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
                 // 1. 纯粹的海报卡片（包裹在 GraphicsLayer 中直角满幅录制，外层圆角展示）
                 Surface(
                     shape = RoundedRectangle(26.dp),
@@ -346,18 +372,19 @@ fun DailyAchievementShareDialog(
                                     graphicsLayer = graphicsLayer
                                 )
                                 result.onSuccess {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.toast_saved_to_gallery),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                    onDismissRequest()
+                                    val successMsg = context.getString(R.string.toast_saved_to_gallery)
+                                    if (onSaveSuccessNotify != null) {
+                                        onSaveSuccessNotify(successMsg)
+                                        onDismissRequest()
+                                    } else {
+                                        snackbarMessage = successMsg
+                                        snackbarType = NemoSnackbarType.SUCCESS
+                                        snackbarVisible = true
+                                    }
                                 }.onFailure {
-                                    Toast.makeText(
-                                        context,
-                                        context.getString(R.string.toast_save_failed),
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                    snackbarMessage = context.getString(R.string.toast_save_failed)
+                                    snackbarType = NemoSnackbarType.ERROR
+                                    snackbarVisible = true
                                 }
                             } catch (e: CancellationException) {
                                 throw e
@@ -420,7 +447,9 @@ fun DailyAchievementShareDialog(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                Toast.makeText(context, context.getString(R.string.toast_share_failed_msg, e.message ?: ""), Toast.LENGTH_SHORT).show()
+                                snackbarMessage = context.getString(R.string.toast_share_failed_msg, e.message ?: "")
+                                snackbarType = NemoSnackbarType.ERROR
+                                snackbarVisible = true
                             } finally {
                                 isSharing = false
                             }
@@ -480,6 +509,21 @@ fun DailyAchievementShareDialog(
                     modifier = Modifier.size(28.dp)
                 )
             }
+        }
+
+            NemoSnackbar(
+                visible = snackbarVisible,
+                message = snackbarMessage,
+                icon = if (snackbarType == NemoSnackbarType.SUCCESS) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
+                type = snackbarType,
+                autoDismissMs = 2500L,
+                onDismiss = { snackbarVisible = false },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 8.dp)
+                    .zIndex(20f)
+            )
         }
     }
 }

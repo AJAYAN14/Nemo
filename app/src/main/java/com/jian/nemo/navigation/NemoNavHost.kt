@@ -356,6 +356,12 @@ fun NemoNavHost(
             val isTablet = configuration.screenWidthDp.dp >= 600.dp
             var showAccountDialog by remember { mutableStateOf(false) }
 
+            LaunchedEffect(authUiState.isLoggedIn) {
+                if (!authUiState.isLoggedIn) {
+                    showAccountDialog = false
+                }
+            }
+
             CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     HomeScreen(

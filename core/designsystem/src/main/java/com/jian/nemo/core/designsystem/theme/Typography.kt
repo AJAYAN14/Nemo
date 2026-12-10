@@ -2,6 +2,7 @@ package com.jian.nemo.core.designsystem.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font as ResourceFont
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.googlefonts.Font
@@ -106,12 +107,49 @@ val Nunito = FontFamily(
     Font(
         googleFont = GoogleFont("Nunito"),
         fontProvider = googleFontsProvider,
+        weight = FontWeight.SemiBold
+    ),
+    Font(
+        googleFont = GoogleFont("Nunito"),
+        fontProvider = googleFontsProvider,
         weight = FontWeight.Bold
     ),
     Font(
         googleFont = GoogleFont("Nunito"),
         fontProvider = googleFontsProvider,
         weight = FontWeight.ExtraBold
+    ),
+    Font(
+        googleFont = GoogleFont("Nunito"),
+        fontProvider = googleFontsProvider,
+        weight = FontWeight.Black
+    )
+)
+
+val MPlusRounded1c = FontFamily(
+    ResourceFont(
+        resId = R.font.resource_han_rounded_cn_medium,
+        weight = FontWeight.Normal
+    ),
+    ResourceFont(
+        resId = R.font.resource_han_rounded_cn_medium,
+        weight = FontWeight.Medium
+    ),
+    ResourceFont(
+        resId = R.font.resource_han_rounded_cn_bold,
+        weight = FontWeight.SemiBold
+    ),
+    ResourceFont(
+        resId = R.font.resource_han_rounded_cn_bold,
+        weight = FontWeight.Bold
+    ),
+    ResourceFont(
+        resId = R.font.resource_han_rounded_cn_heavy,
+        weight = FontWeight.ExtraBold
+    ),
+    ResourceFont(
+        resId = R.font.resource_han_rounded_cn_heavy,
+        weight = FontWeight.Black
     )
 )
 

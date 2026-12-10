@@ -24,6 +24,9 @@ object PreferencesKeys {
     /** 用户头像路径 */
     val USER_AVATAR_PATH = stringPreferencesKey("user_avatar_path")
 
+    /** 待后台上传至云端的本地头像路径或预设标识 */
+    val PENDING_AVATAR_SYNC_PATH = stringPreferencesKey("pending_avatar_sync_path")
+
     /** 每日学习目标（单词数）默认: 20 */
     val DAILY_GOAL = intPreferencesKey("daily_goal")
 

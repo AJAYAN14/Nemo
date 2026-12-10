@@ -61,7 +61,7 @@ class SoundEffectManagerTest {
             assertTrue(factory.recordedThreadIds.none { it == callerThreadId })
             val engine = factory.engines.single()
             assertEquals(1, engine.playedSoundIds.size)
-            assertEquals(engine.assetToSoundId["audio/sound_good.mp3"], engine.playedSoundIds.single())
+            assertEquals(engine.assetToSoundId["audio/sound_good.wav"], engine.playedSoundIds.single())
         } finally {
             allowCreateFinish.countDown()
             manager.closeForTest()
@@ -90,10 +90,12 @@ class SoundEffectManagerTest {
                 listOf(
                     "audio/correct.mp3",
                     "audio/error.mp3",
-                    "audio/sound_good.mp3",
-                    "audio/sound_hard.mp3",
-                    "audio/sound_easy.mp3",
-                    "audio/sound_other.mp3"
+                    "audio/sound_flip.wav",
+                    "audio/sound_complete.wav",
+                    "audio/sound_good.wav",
+                    "audio/sound_hard.wav",
+                    "audio/sound_easy.wav",
+                    "audio/sound_other.wav"
                 ),
                 engine.loadedAssetPaths
             )
@@ -151,7 +153,7 @@ class SoundEffectManagerTest {
             advanceUntilIdle()
 
             val engine = factory.engines.single()
-            assertEquals(5, engine.assetToSoundId.size)
+            assertEquals(7, engine.assetToSoundId.size)
             assertTrue("audio/error.mp3" !in engine.assetToSoundId)
 
             manager.play(SoundEffectType.ERROR)
@@ -159,7 +161,7 @@ class SoundEffectManagerTest {
             advanceUntilIdle()
 
             assertEquals(
-                listOf(engine.assetToSoundId["audio/sound_easy.mp3"]),
+                listOf(engine.assetToSoundId["audio/sound_easy.wav"]),
                 engine.playedSoundIds
             )
         } finally {
@@ -184,9 +186,9 @@ class SoundEffectManagerTest {
             advanceUntilIdle()
 
             val engine = factory.engines.single()
-            val goodId = engine.assetToSoundId.getValue("audio/sound_good.mp3")
-            val easyId = engine.assetToSoundId.getValue("audio/sound_easy.mp3")
-            val hardId = engine.assetToSoundId.getValue("audio/sound_hard.mp3")
+            val goodId = engine.assetToSoundId.getValue("audio/sound_good.wav")
+            val easyId = engine.assetToSoundId.getValue("audio/sound_easy.wav")
+            val hardId = engine.assetToSoundId.getValue("audio/sound_hard.wav")
             assertTrue(engine.playedSoundIds.isEmpty())
 
             nowMs += 250L
@@ -235,8 +237,8 @@ class SoundEffectManagerTest {
             advanceUntilIdle()
 
             val engine = factory.engines.single()
-            val hardId = engine.assetToSoundId.getValue("audio/sound_hard.mp3")
-            val otherId = engine.assetToSoundId.getValue("audio/sound_other.mp3")
+            val hardId = engine.assetToSoundId.getValue("audio/sound_hard.wav")
+            val otherId = engine.assetToSoundId.getValue("audio/sound_other.wav")
 
             nowMs += 50L
             engine.completeLoad(hardId, status = 0)
@@ -335,10 +337,12 @@ class SoundEffectManagerTest {
         val allAssets = setOf(
             "audio/correct.mp3",
             "audio/error.mp3",
-            "audio/sound_good.mp3",
-            "audio/sound_hard.mp3",
-            "audio/sound_easy.mp3",
-            "audio/sound_other.mp3"
+                    "audio/sound_flip.wav",
+                    "audio/sound_complete.wav",
+            "audio/sound_good.wav",
+            "audio/sound_hard.wav",
+            "audio/sound_easy.wav",
+            "audio/sound_other.wav"
         )
         val factory = FakeSoundPoolEngineFactory(
             autoCompleteLoad = true,
@@ -363,7 +367,7 @@ class SoundEffectManagerTest {
             assertEquals(2, factory.createCount)
             val recoveredEngine = factory.engines[1]
             assertEquals(
-                listOf(recoveredEngine.assetToSoundId["audio/sound_good.mp3"]),
+                listOf(recoveredEngine.assetToSoundId["audio/sound_good.wav"]),
                 recoveredEngine.playedSoundIds
             )
         } finally {
@@ -395,8 +399,8 @@ class SoundEffectManagerTest {
             advanceUntilIdle()
 
             val engine = factory.engines.single()
-            val hardId = engine.assetToSoundId.getValue("audio/sound_hard.mp3")
-            val goodId = engine.assetToSoundId.getValue("audio/sound_good.mp3")
+            val hardId = engine.assetToSoundId.getValue("audio/sound_hard.wav")
+            val goodId = engine.assetToSoundId.getValue("audio/sound_good.wav")
 
             engine.completeLoad(hardId, status = -1)
             advanceUntilIdle()
@@ -446,7 +450,7 @@ class SoundEffectManagerTest {
 
             assertEquals(1, factory.createCount)
             val firstEngine = factory.engines.single()
-            assertEquals(6, firstEngine.assetToSoundId.size)
+            assertEquals(8, firstEngine.assetToSoundId.size)
             assertEquals(0, firstEngine.releaseCount)
 
             val allIds = firstEngine.assetToSoundId.values.toList()
@@ -481,9 +485,11 @@ class SoundEffectManagerTest {
         val fiveFailingAssets = setOf(
             "audio/correct.mp3",
             "audio/error.mp3",
-            "audio/sound_hard.mp3",
-            "audio/sound_easy.mp3",
-            "audio/sound_other.mp3"
+                    "audio/sound_flip.wav",
+                    "audio/sound_complete.wav",
+            "audio/sound_hard.wav",
+            "audio/sound_easy.wav",
+            "audio/sound_other.wav"
         )
         val factory = FakeSoundPoolEngineFactory(
             autoCompleteLoadProvider = { attempt -> attempt >= 2 },
@@ -500,7 +506,7 @@ class SoundEffectManagerTest {
 
             val firstEngine = factory.engines.single()
             assertEquals(1, firstEngine.assetToSoundId.size)
-            val onlyId = firstEngine.assetToSoundId.getValue("audio/sound_good.mp3")
+            val onlyId = firstEngine.assetToSoundId.getValue("audio/sound_good.wav")
             assertEquals(0, firstEngine.releaseCount)
 
             firstEngine.completeLoad(onlyId, status = -1)
@@ -513,7 +519,7 @@ class SoundEffectManagerTest {
             assertEquals(2, factory.createCount)
             val recoveredEngine = factory.engines[1]
             assertEquals(
-                listOf(recoveredEngine.assetToSoundId["audio/sound_good.mp3"]),
+                listOf(recoveredEngine.assetToSoundId["audio/sound_good.wav"]),
                 recoveredEngine.playedSoundIds
             )
         } finally {
@@ -547,7 +553,7 @@ class SoundEffectManagerTest {
             assertEquals(2, factory.createCount)
             val recoveredEngine = factory.engines[1]
             assertEquals(
-                listOf(recoveredEngine.assetToSoundId["audio/sound_easy.mp3"]),
+                listOf(recoveredEngine.assetToSoundId["audio/sound_easy.wav"]),
                 recoveredEngine.playedSoundIds
             )
         } finally {
@@ -589,7 +595,7 @@ class SoundEffectManagerTest {
             assertEquals(2, factory.createCount)
             val recoveredEngine = factory.engines[1]
             assertEquals(
-                listOf(recoveredEngine.assetToSoundId["audio/sound_other.mp3"]),
+                listOf(recoveredEngine.assetToSoundId["audio/sound_other.wav"]),
                 recoveredEngine.playedSoundIds
             )
             assertTrue(warnings.any { it.contains("streamId=0") })

@@ -183,6 +183,7 @@ class RealtimeSyncEngineTest {
             metadataStore = metadataStore,
             dictionarySyncManager = dictionarySyncManager,
             syncEventBus = syncEventBus,
+            authRepository = dagger.Lazy { mockk(relaxed = true) },
             context = context,
             externalScope = externalScope
         )

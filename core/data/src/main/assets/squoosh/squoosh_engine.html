@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Squoosh WASM Engine</title>
+</head>
+<body>
+  <script type="module">
+    import initResize, { resize as squooshResize } from './codecs/resize/squoosh_resize.js';
+    import initOxipng, { optimise as oxipngOptimise } from './codecs/oxipng/squoosh_oxipng.js';
+    import avifEncFactory from './codecs/avif/avif_enc.js';
+    import webpEncFactory from './codecs/webp/webp_enc.js';
+    import mozjpegEncFactory from './codecs/mozjpeg/mozjpeg_enc.js';
+
+    const AVIF_DEFAULT_OPTIONS = {
+      quality: 50,
+      qualityAlpha: -1,
+      denoiseLevel: 0,
+      tileColsLog2: 0,
+      tileRowsLog2: 0,
+      speed: 6,
+      subsample: 1,
+      chromaDeltaQ: false,
+      sharpness: 0,
+      tune: 0,
+      enableSharpYUV: false
+    };
+
+    const WEBP_DEFAULT_OPTIONS = {
+      quality: 75,
+      target_size: 0,
+      target_PSNR: 0,
+      method: 4,
+      sns_strength: 50,
+      filter_strength: 60,
+      filter_sharpness: 0,
+      filter_type: 1,
+      partitions: 0,
+      segments: 4,
+      pass: 1,
+      show_compressed: 0,
+      preprocessing: 0,
+      autofilter: 0,
+      partition_limit: 0,
+      alpha_compression: 1,
+      alpha_filtering: 1,
+      alpha_quality: 100,
+      lossless: 0,
+      exact: 0,
+      image_hint: 0,
+      emulate_jpeg_size: 0,
+      thread_level: 0,
+      low_memory: 0,
+      near_lossless: 100,
+      use_delta_palette: 0,
+      use_sharp_yuv: 0
+    };
+
+    const MOZJPEG_DEFAULT_OPTIONS = {
+      quality: 75,
+      baseline: false,
+      arithmetic: false,
+      progressive: true,
+      optimize_coding: true,
+      smoothing: 0,
+      color_space: 3,
+      quant_table: 3,
+      trellis_multipass: false,
+      trellis_opt_zero: false,
+      trellis_opt_table: false,
+      trellis_loops: 1,
+      auto_subsample: true,
+      chroma_subsample: 2,
+      separate_chroma_quality: false,
+      chroma_quality: 75
+    };
+
+    const OXIPNG_LEVEL = 2;
+    const OXIPNG_INTERLACE = false;
+    const RESIZE_LANCZOS3 = 3;
+
+    const moduleCache = {
+      resizeReady: null,
+      oxipngReady: null,
+      avifMod: null,
+      webpMod: null,
+      mozjpegMod: null
+    };
+
+    async function ensureResize() {
+      if (!moduleCache.resizeReady) {
+        moduleCache.resizeReady = initResize('./codecs/resize/squoosh_resize_bg.wasm');
+      }
+      await moduleCache.resizeReady;
+    }
+
+    async function ensureOxipng() {
+      if (!moduleCache.oxipngReady) {
+        moduleCache.oxipngReady = initOxipng('./codecs/oxipng/squoosh_oxipng_bg.wasm');
+      }
+      await moduleCache.oxipngReady;
+    }
+
+    async function ensureAvif() {
+      if (!moduleCache.avifMod) {
+        moduleCache.avifMod = await avifEncFactory({
+          locateFile: (p) => './codecs/avif/' + p
+        });
+      }
+      return moduleCache.avifMod;
+    }
+
+    async function ensureWebp() {
+      if (!moduleCache.webpMod) {
+        moduleCache.webpMod = await webpEncFactory({
+          locateFile: (p) => './codecs/webp/' + p
+        });
+      }
+      return moduleCache.webpMod;
+    }
+
+    async function ensureMozjpeg() {
+      if (!moduleCache.mozjpegMod) {
+        moduleCache.mozjpegMod = await mozjpegEncFactory({
+          locateFile: (p) => './codecs/mozjpeg/' + p
+        });
+      }
+      return moduleCache.mozjpegMod;
+    }
+
+    function hasMeaningfulAlpha(rgba) {
+      for (let i = 3; i < rgba.length; i += 16) {
+        if (rgba[i] < 255) return true;
+      }
+      return false;
+    }
+
+    function uint8ToBase64(bytes) {
+      const chunkSize = 0x8000;
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        const slice = bytes.subarray(i, Math.min(i + chunkSize, bytes.length));
+        binary += String.fromCharCode.apply(null, slice);
+      }
+      return btoa(binary);
+    }
+
+    window.runSquooshJob = async function (jobId, maxDim, enableAvif) {
+      try {
+        const res = await fetch('https://appassets.androidplatform.net/input/' + encodeURIComponent(jobId));
+        if (!res.ok) throw new Error('Input fetch failed: ' + res.status);
+        const blob = await res.blob();
+        const bitmap = await createImageBitmap(blob);
+
+        let width = bitmap.width;
+        let height = bitmap.height;
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(bitmap, 0, 0);
+        bitmap.close();
+
+        let rgba = ctx.getImageData(0, 0, width, height).data;
+
+        if (width > maxDim || height > maxDim) {
+          await ensureResize();
+          const scale = maxDim / Math.max(width, height);
+          const targetW = Math.max(1, Math.round(width * scale));
+          const targetH = Math.max(1, Math.round(height * scale));
+          const resized = squooshResize(
+            new Uint8Array(rgba.buffer, rgba.byteOffset, rgba.byteLength),
+            width,
+            height,
+            targetW,
+            targetH,
+            RESIZE_LANCZOS3,
+            true,
+            true
+          );
+          rgba = new Uint8ClampedArray(resized.buffer, resized.byteOffset, resized.byteLength);
+          width = targetW;
+          height = targetH;
+        }
+
+        const hasAlpha = hasMeaningfulAlpha(rgba);
+        const candidates = [];
+
+        try {
+          const webpMod = await ensureWebp();
+          const out = webpMod.encode(rgba, width, height, WEBP_DEFAULT_OPTIONS);
+          if (out && out.byteLength > 0) {
+            candidates.push({ ext: 'webp', mime: 'image/webp', bytes: new Uint8Array(out) });
+          }
+        } catch (e) {
+          console.warn('Squoosh WebP failed:', e);
+        }
+
+        if (!hasAlpha) {
+          try {
+            const mozMod = await ensureMozjpeg();
+            const out = mozMod.encode(rgba, width, height, MOZJPEG_DEFAULT_OPTIONS);
+            if (out && out.byteLength > 0) {
+              candidates.push({ ext: 'jpg', mime: 'image/jpeg', bytes: new Uint8Array(out) });
+            }
+          } catch (e) {
+            console.warn('Squoosh MozJPEG failed:', e);
+          }
+        }
+
+        try {
+          await ensureOxipng();
+          const out = oxipngOptimise(rgba, width, height, OXIPNG_LEVEL, OXIPNG_INTERLACE);
+          if (out && out.byteLength > 0) {
+            candidates.push({ ext: 'png', mime: 'image/png', bytes: new Uint8Array(out) });
+          }
+        } catch (e) {
+          console.warn('Squoosh OxiPNG failed:', e);
+        }
+
+        if (enableAvif) {
+          try {
+            const avifMod = await ensureAvif();
+            const out = avifMod.encode(rgba, width, height, AVIF_DEFAULT_OPTIONS);
+            if (out && out.byteLength > 0) {
+              candidates.push({ ext: 'avif', mime: 'image/avif', bytes: new Uint8Array(out) });
+            }
+          } catch (e) {
+            console.warn('Squoosh AVIF failed:', e);
+          }
+        }
+
+        if (candidates.length === 0) {
+          window.SquooshBridge.onError(jobId, 'No encoder produced output');
+          return;
+        }
+
+        candidates.sort((a, b) => a.bytes.byteLength - b.bytes.byteLength);
+        const best = candidates[0];
+        window.SquooshBridge.onResult(
+          jobId,
+          best.ext,
+          best.mime,
+          uint8ToBase64(best.bytes)
+        );
+      } catch (err) {
+        window.SquooshBridge.onError(jobId, String(err && err.message ? err.message : err));
+      }
+    };
+
+    if (window.SquooshBridge && window.SquooshBridge.onEngineReady) {
+      window.SquooshBridge.onEngineReady();
+    }
+  </script>
+</body>
+</html>

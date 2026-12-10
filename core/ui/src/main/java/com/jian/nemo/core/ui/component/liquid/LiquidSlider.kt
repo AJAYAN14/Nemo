@@ -1,9 +1,10 @@
 package com.jian.nemo.core.ui.component.liquid
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,9 +24,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.jian.nemo.core.designsystem.theme.UiPalette
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -70,7 +75,7 @@ fun LiquidSlider(
     accentColor: Color? = null,
     onValueChangeFinished: (() -> Unit)? = null
 ) {
-    val isLightTheme = !isSystemInDarkTheme()
+    val isLightTheme = MaterialTheme.colorScheme.background.luminance() >= 0.5f
     val actualAccentColor = accentColor ?: if (isLightTheme) UiPalette.LiquidBrandBlue else UiPalette.LiquidLightAccent
     val trackColor =
         if (isLightTheme) UiPalette.LiquidTrackLight.copy(0.2f)
@@ -118,6 +123,12 @@ fun LiquidSlider(
 
         val currentValue = value()
         var isInteracting by remember { mutableStateOf(false) }
+        var isStylusHovered by remember { mutableStateOf(false) }
+        val hoverProgress by animateFloatAsState(
+            targetValue = if (isStylusHovered && !isInteracting) 1f else 0f,
+            animationSpec = tween(durationMillis = 140),
+            label = "liquidSliderStylusHover"
+        )
 
         LaunchedEffect(currentValue, isInteracting) {
             if (!isInteracting && kotlin.math.abs(dampedDragAnimation.targetValue - currentValue) > visibilityThreshold) {
@@ -129,9 +140,33 @@ fun LiquidSlider(
         Box(
             modifier = Modifier
                 .matchParentSize()
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val hoverStylus = event.changes.firstOrNull {
+                                !it.pressed && (it.type == PointerType.Stylus || it.type == PointerType.Eraser)
+                            }
+                            when (event.type) {
+                                PointerEventType.Enter, PointerEventType.Move -> {
+                                    if (hoverStylus != null) {
+                                        isStylusHovered = true
+                                    } else if (event.changes.any { it.pressed }) {
+                                        isStylusHovered = false
+                                    }
+                                }
+                                PointerEventType.Exit -> {
+                                    isStylusHovered = false
+                                }
+                            }
+                        }
+                    }
+                }
                 .pointerInput(trackWidth, valueRange, isLtr) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
+                        isStylusHovered = false
+                        val isStylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
                         isInteracting = true
                         try {
                             val downX = down.position.x
@@ -148,6 +183,8 @@ fun LiquidSlider(
 
                             var isDragging = false
                             val touchSlop = viewConfiguration.touchSlop
+                            val effectiveTouchSlop = if (isStylus) maxOf(touchSlop, 10f.dp.toPx()) else touchSlop
+                            val thumbDragStartSlop = if (isStylus) 6f else 2f
                             var accumulatedDragX = 0f
                             val pointerId = down.id
 
@@ -156,22 +193,24 @@ fun LiquidSlider(
                                 val change = event.changes.fastFirstOrNull { it.id == pointerId }
 
                                 if (change == null || change.changedToUpIgnoreConsumed()) {
-                                    if (!isDragging) {
-                                        // 轻触点击 (Tap)：平滑过渡至目标值
-                                        val targetValue = unclampedPositionToValue(downX).coerceIn(valueRange)
-                                        dampedDragAnimation.animateToValue(targetValue)
-                                        currentOnValueChange(targetValue)
-                                        currentOnValueChangeFinished?.invoke()
-                                    } else {
-                                        currentOnValueChange(latestTargetValue)
-                                        currentOnValueChangeFinished?.invoke()
+                                    if (change != null && !change.isConsumed) {
+                                        if (!isDragging) {
+                                            // 轻触点击 (Tap)：平滑过渡至目标值
+                                            val targetValue = unclampedPositionToValue(downX).coerceIn(valueRange)
+                                            dampedDragAnimation.animateToValue(targetValue)
+                                            currentOnValueChange(targetValue)
+                                            currentOnValueChangeFinished?.invoke()
+                                        } else {
+                                            currentOnValueChange(latestTargetValue)
+                                            currentOnValueChangeFinished?.invoke()
+                                        }
                                     }
                                     dampedDragAnimation.resetVelocity()
                                     dampedDragAnimation.release()
                                     break
                                 }
 
-                                if (!change.pressed) {
+                                if (!change.pressed || (!isDragging && change.isConsumed)) {
                                     if (isDragging) {
                                         currentOnValueChange(latestTargetValue)
                                         currentOnValueChangeFinished?.invoke()
@@ -184,7 +223,7 @@ fun LiquidSlider(
                                 val dragDelta = change.positionChange()
                                 if (!isDragging) {
                                     accumulatedDragX += dragDelta.x
-                                    if (abs(accumulatedDragX) > touchSlop || (isHitThumb && abs(accumulatedDragX) > 2f)) {
+                                    if (abs(accumulatedDragX) > effectiveTouchSlop || (isHitThumb && abs(accumulatedDragX) > thumbDragStartSlop)) {
                                         isDragging = true
                                         change.consume()
                                         val targetValue = (unclampedPositionToValue(change.position.x) + touchValueOffset)
@@ -310,6 +349,11 @@ fun LiquidSlider(
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(Color.White.copy(alpha = 1f - progress))
                     }
+                )
+                .stylusHoverOverlay(
+                    shape = Capsule(),
+                    hoverProgress = hoverProgress,
+                    isDarkTheme = !isLightTheme
                 )
                 .size(40f.dp, 24f.dp)
         )

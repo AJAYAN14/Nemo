@@ -23,6 +23,7 @@ import com.jian.nemo.core.ui.component.liquid.menu.render.GlassRenderer
 import com.jian.nemo.core.ui.component.liquid.menu.render.GlassSurfaceState
 import com.jian.nemo.core.ui.component.liquid.menu.render.GlassTriggerConfig
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 
 class NemoGlassMenuView @JvmOverloads constructor(
@@ -208,7 +209,11 @@ class NemoGlassMenuView @JvmOverloads constructor(
                 postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout().toLong())
             }
         } else if (event.actionMasked == MotionEvent.ACTION_MOVE) {
-            if (hypot(event.x - longPressDownX, event.y - longPressDownY) > touchSlop) {
+            val index = event.actionIndex.coerceIn(0, (event.pointerCount - 1).coerceAtLeast(0))
+            val toolType = if (event.pointerCount > 0) event.getToolType(index) else MotionEvent.TOOL_TYPE_UNKNOWN
+            val isStylus = toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
+            val effectiveSlop = if (isStylus) max(touchSlop, 14f * density) else touchSlop
+            if (hypot(event.x - longPressDownX, event.y - longPressDownY) > effectiveSlop) {
                 removeCallbacks(longPressRunnable)
             }
         } else if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {

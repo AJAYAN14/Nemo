@@ -38,7 +38,8 @@ fun SRSRatingButton(
     color: Color,
     containerColor: Color,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     LiquidButton(
         onClick = onClick,
@@ -46,6 +47,8 @@ fun SRSRatingButton(
         shape = RoundedRectangle(16.dp),
         border = BorderStroke(1.dp, color.copy(alpha = 0.25f)),
         elevation = 0.dp,
+        enableStylusEnhancement = true,
+        enabled = enabled,
         modifier = modifier.height(56.dp)
     ) {
         Column(

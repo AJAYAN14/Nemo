@@ -48,15 +48,20 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jian.nemo.core.designsystem.shape.Capsule
+import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.SettingsPalette
+import com.jian.nemo.core.designsystem.theme.UiPalette
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.liquid.ClearLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.liquid.Ios27GlassButtonStyle
+import com.jian.nemo.core.ui.component.liquid.Ios27LiquidGlassButton
 import com.jian.nemo.feature.settings.components.PremiumCard
 import com.jian.nemo.feature.settings.components.SettingsSectionTitle
 import com.jian.nemo.feature.settings.components.SquircleSettingItem
@@ -269,6 +274,56 @@ fun LiquidGlassLabScreen(
                     modifier = Modifier.size(26.dp)
                 )
             }
+
+            Ios27LiquidGlassButton(
+                onClick = {},
+                backdrop = backdrop,
+                style = Ios27GlassButtonStyle.Filled,
+                shape = Capsule(),
+                modifier = Modifier.height(48.dp)
+            ) {
+                BasicText(
+                    stringResource(R.string.settings_liquid_lab_btn_ios27_filled),
+                    style = TextStyle(
+                        MaterialTheme.colorScheme.onSurface,
+                        15f.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                )
+            }
+
+            Ios27LiquidGlassButton(
+                onClick = {},
+                backdrop = backdrop,
+                style = Ios27GlassButtonStyle.Prominent,
+                shape = Capsule(),
+                modifier = Modifier.height(48.dp)
+            ) {
+                BasicText(
+                    stringResource(R.string.settings_liquid_lab_btn_ios27_prominent),
+                    style = TextStyle(
+                        UiPalette.PureWhite,
+                        15f.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                )
+            }
+
+            Ios27LiquidGlassButton(
+                onClick = {},
+                backdrop = backdrop,
+                style = Ios27GlassButtonStyle.Filled,
+                shape = CircleShape,
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.size(48.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = stringResource(R.string.settings_liquid_lab_btn_ios27_icon),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
 
         // 3. 悬浮顶栏（带垂直渐变保护遮罩，读取 backdrop）
@@ -296,5 +351,31 @@ fun LiquidGlassLabScreen(
                 showBackButton = !isEmbedded
             )
         }
+    }
+}
+
+@Preview(
+    name = "液态玻璃实验室 · 浅色",
+    showBackground = true,
+    widthDp = 412,
+    heightDp = 915
+)
+@Composable
+private fun LiquidGlassLabScreenLightPreview() {
+    NemoTheme(darkTheme = false) {
+        LiquidGlassLabScreen(onNavigateBack = {})
+    }
+}
+
+@Preview(
+    name = "液态玻璃实验室 · 深色",
+    showBackground = true,
+    widthDp = 412,
+    heightDp = 915
+)
+@Composable
+private fun LiquidGlassLabScreenDarkPreview() {
+    NemoTheme(darkTheme = true) {
+        LiquidGlassLabScreen(onNavigateBack = {})
     }
 }

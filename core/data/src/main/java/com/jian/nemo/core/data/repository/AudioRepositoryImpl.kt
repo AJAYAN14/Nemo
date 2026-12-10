@@ -83,6 +83,8 @@ class AudioRepositoryImpl @Inject constructor(
         val effectType = when (type) {
             AudioEffectType.CORRECT -> SoundEffectType.CORRECT
             AudioEffectType.ERROR -> SoundEffectType.ERROR
+            AudioEffectType.FLIP -> SoundEffectType.FLIP
+            AudioEffectType.COMPLETE -> SoundEffectType.COMPLETE
             AudioEffectType.GOOD -> SoundEffectType.GOOD
             AudioEffectType.HARD -> SoundEffectType.HARD
             AudioEffectType.EASY -> SoundEffectType.EASY

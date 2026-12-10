@@ -1,14 +1,21 @@
 package com.jian.nemo.core.ui.component.common
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,11 +24,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Error
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,13 +43,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
+import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.UiPalette
+import com.jian.nemo.core.ui.R
 import kotlinx.coroutines.delay
 
 /**
@@ -67,6 +87,7 @@ enum class NemoSnackbarType {
  * @param onClick 点击回调 (整个 Snackbar 可点击)
  * @param modifier Modifier
  */
+@OptIn(ExperimentalAnimationApi::class)
 @Composable
 fun NemoSnackbar(
     visible: Boolean,
@@ -95,18 +116,13 @@ fun NemoSnackbar(
 
     AnimatedVisibility(
         visible = visible,
-        enter = slideInVertically(
-            initialOffsetY = { -it },
-            animationSpec = tween(300)
-        ),
-        exit = slideOutVertically(
-            targetOffsetY = { -it },
-            animationSpec = tween(200)
-        ),
+        enter = fadeIn(animationSpec = tween(130)),
+        exit = fadeOut(animationSpec = tween(180)),
         modifier = modifier
     ) {
         Box(
             modifier = Modifier
+                .then(rememberJellyPopupGraphicsLayerModifier())
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
@@ -198,6 +214,125 @@ private fun getGradientColors(type: NemoSnackbarType, isDarkTheme: Boolean): Lis
             } else {
                 listOf(UiPalette.NotifyErrorGradStartLight, UiPalette.NotifyErrorGradEndLight)
             }
+        }
+    }
+}
+
+/**
+ * 共享果冻弹出/轻盈收起图形层修饰器：位移与横纵缩放采用错相欠阻尼弹簧形成挤压拉伸质感
+ */
+@OptIn(ExperimentalAnimationApi::class)
+@Composable
+internal fun AnimatedVisibilityScope.rememberJellyPopupGraphicsLayerModifier(): Modifier {
+    val offsetYDp by transition.animateFloat(
+        transitionSpec = {
+            if (targetState == EnterExitState.Visible) {
+                spring(dampingRatio = 0.56f, stiffness = 380f)
+            } else {
+                tween(durationMillis = 180, easing = FastOutLinearInEasing)
+            }
+        },
+        label = "JellyNotifyOffsetY"
+    ) { state ->
+        when (state) {
+            EnterExitState.PreEnter -> -64f
+            EnterExitState.Visible -> 0f
+            EnterExitState.PostExit -> -42f
+        }
+    }
+    val scaleX by transition.animateFloat(
+        transitionSpec = {
+            if (targetState == EnterExitState.Visible) {
+                spring(dampingRatio = 0.46f, stiffness = 480f)
+            } else {
+                tween(durationMillis = 180, easing = FastOutLinearInEasing)
+            }
+        },
+        label = "JellyNotifyScaleX"
+    ) { state ->
+        when (state) {
+            EnterExitState.PreEnter -> 0.76f
+            EnterExitState.Visible -> 1f
+            EnterExitState.PostExit -> 0.86f
+        }
+    }
+    val scaleY by transition.animateFloat(
+        transitionSpec = {
+            if (targetState == EnterExitState.Visible) {
+                spring(dampingRatio = 0.44f, stiffness = 330f)
+            } else {
+                tween(durationMillis = 180, easing = FastOutLinearInEasing)
+            }
+        },
+        label = "JellyNotifyScaleY"
+    ) { state ->
+        when (state) {
+            EnterExitState.PreEnter -> 0.68f
+            EnterExitState.Visible -> 1f
+            EnterExitState.PostExit -> 0.86f
+        }
+    }
+    return Modifier.graphicsLayer {
+        translationY = offsetYDp * density
+        this.scaleX = scaleX
+        this.scaleY = scaleY
+        transformOrigin = TransformOrigin(0.5f, 0f)
+    }
+}
+
+@Preview(name = "NemoSnackbar - 深色模式", showBackground = true)
+@Composable
+private fun NemoSnackbarDarkPreview() {
+    NemoTheme(darkTheme = true) {
+        NemoSnackbarPreviewContent()
+    }
+}
+
+@Preview(name = "NemoSnackbar - 浅色模式", showBackground = true)
+@Composable
+private fun NemoSnackbarLightPreview() {
+    NemoTheme(darkTheme = false) {
+        NemoSnackbarPreviewContent()
+    }
+}
+
+@Composable
+private fun NemoSnackbarPreviewContent() {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            NemoSnackbar(
+                visible = true,
+                message = stringResource(R.string.core_ui_update_title),
+                icon = Icons.Rounded.Info,
+                type = NemoSnackbarType.INFO,
+                autoDismissMs = null
+            )
+            NemoSnackbar(
+                visible = true,
+                message = stringResource(R.string.core_ui_update_status_downloaded),
+                icon = Icons.Rounded.CheckCircle,
+                type = NemoSnackbarType.SUCCESS,
+                autoDismissMs = null
+            )
+            NemoSnackbar(
+                visible = true,
+                message = stringResource(R.string.core_ui_dialog_google_tts_title),
+                icon = Icons.Rounded.Warning,
+                type = NemoSnackbarType.WARNING,
+                autoDismissMs = null
+            )
+            NemoSnackbar(
+                visible = true,
+                message = stringResource(R.string.core_ui_avatar_edit_hint_empty),
+                icon = Icons.Rounded.Error,
+                type = NemoSnackbarType.ERROR,
+                autoDismissMs = null
+            )
         }
     }
 }

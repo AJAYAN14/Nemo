@@ -1,6 +1,5 @@
 package com.jian.nemo.feature.statistics.presentation.components
 
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,7 +37,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
+import com.jian.nemo.core.ui.component.common.NemoSnackbar
+import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.core.ui.component.sheet.NemoPageBottomSheet
 import com.jian.nemo.core.ui.component.sheet.NemoSheetTopBar
@@ -60,12 +65,16 @@ fun HeatmapShareBottomSheet(
 
     var isSaving by remember { mutableStateOf(false) }
     var isSharing by remember { mutableStateOf(false) }
+    var snackbarVisible by remember { mutableStateOf(false) }
+    var snackbarMessage by remember { mutableStateOf("") }
+    var snackbarType by remember { mutableStateOf(NemoSnackbarType.SUCCESS) }
 
     NemoPageBottomSheet(
         onDismissed = onDismiss,
         wrapContentHeight = true,
         containerColor = Color.White
     ) { slideOut ->
+        Box(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -118,20 +127,19 @@ fun HeatmapShareBottomSheet(
                         scope.launch {
                             try {
                                 val success = ShareBitmapHelper.saveToPictures(context, graphicsLayer)
-                                Toast.makeText(
-                                    context,
-                                    if (success) context.getString(R.string.stats_share_toast_save_success)
-                                    else context.getString(R.string.stats_share_toast_save_failed),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                snackbarMessage = if (success) {
+                                    context.getString(R.string.stats_share_toast_save_success)
+                                } else {
+                                    context.getString(R.string.stats_share_toast_save_failed)
+                                }
+                                snackbarType = if (success) NemoSnackbarType.SUCCESS else NemoSnackbarType.ERROR
+                                snackbarVisible = true
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.stats_share_toast_save_failed),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                snackbarMessage = context.getString(R.string.stats_share_toast_save_failed)
+                                snackbarType = NemoSnackbarType.ERROR
+                                snackbarVisible = true
                             } finally {
                                 isSaving = false
                             }
@@ -171,11 +179,9 @@ fun HeatmapShareBottomSheet(
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
-                                Toast.makeText(
-                                    context,
-                                    context.getString(R.string.stats_share_toast_failed),
-                                    Toast.LENGTH_SHORT
-                                ).show()
+                                snackbarMessage = context.getString(R.string.stats_share_toast_failed)
+                                snackbarType = NemoSnackbarType.ERROR
+                                snackbarVisible = true
                             } finally {
                                 isSharing = false
                             }
@@ -204,6 +210,20 @@ fun HeatmapShareBottomSheet(
                     }
                 }
             }
+        }
+
+        NemoSnackbar(
+            visible = snackbarVisible,
+            message = snackbarMessage,
+            icon = if (snackbarType == NemoSnackbarType.SUCCESS) Icons.Rounded.CheckCircle else Icons.Rounded.Error,
+            type = snackbarType,
+            autoDismissMs = 2500L,
+            onDismiss = { snackbarVisible = false },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 56.dp)
+                .zIndex(20f)
+        )
         }
     }
 }

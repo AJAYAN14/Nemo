@@ -784,6 +784,86 @@ object UserPalette {
     val PrimaryBtnBgDark = Color(0xFFF4F4F6)
 }
 
+object OnboardingPalette {
+    val ScreenBgLight = Color(0xFFFFFFFF)
+    val ScreenBgDark = Color(0xFF000000)
+    val InkPrimaryLight = Color(0xFF141416)
+    val InkPrimaryDark = Color(0xFFFFFFFF)
+    val InkSecondaryLight = Color(0xFF636366)
+    val InkSecondaryDark = Color(0xFF98989D)
+    val InkTertiaryLight = Color(0xFFAEAEB2)
+    val InkTertiaryDark = Color(0xFF636366)
+    val TrackBgLight = Color(0xFFEFEFF4)
+    val TrackBgDark = Color(0xFF2C2C2E)
+    val DockBgLight = Color(0xFFF4F4F7)
+    val DockBgDark = Color(0xFF1C1C1E)
+    val DockThumbLight = Color(0xFFFFFFFF)
+    val DockThumbDark = Color(0xFF2C2C2E)
+    val BackBtnBgLight = Color(0xFFF2F2F7)
+    val BackBtnBgDark = Color(0xFF2C2C2E)
+    val PrimaryCtaBgLight = Color(0xFF141416)
+    val PrimaryCtaBgDark = Color(0xFFFFFFFF)
+    val PrimaryCtaTextLight = Color(0xFFFFFFFF)
+    val PrimaryCtaTextDark = Color(0xFF141416)
+
+    val AccentProfile = Color(0xFF007AFF)
+    val AccentWord = Color(0xFFFF9500)
+    val AccentGrammar = Color(0xFF34C759)
+    val AccentTime = Color(0xFF00B8B0)
+    val AccentShuffle = Color(0xFF22A6D8)
+
+    val TagProfileBgLight = Color(0xFFEBF4FF)
+    val TagProfileBgDark = Color(0xFF0E294A)
+    val TagWordBgLight = Color(0xFFFFF4E5)
+    val TagWordBgDark = Color(0xFF3D2404)
+    val TagGrammarBgLight = Color(0xFFEAF9EE)
+    val TagGrammarBgDark = Color(0xFF0F331A)
+    val TagGrammarTextLight = Color(0xFF28A745)
+    val TagGrammarTextDark = Color(0xFF4ADE80)
+    val TagTimeBgLight = Color(0xFFE8F8F8)
+    val TagTimeBgDark = Color(0xFF0B3230)
+    val TagTimeTextLight = Color(0xFF009992)
+    val TagTimeTextDark = Color(0xFF5EEAD4)
+    val TagShuffleBgLight = Color(0xFFEAF7FC)
+    val TagShuffleBgDark = Color(0xFF0C2E3D)
+    val TagShuffleTextLight = Color(0xFF1A8BB8)
+    val TagShuffleTextDark = Color(0xFF7DD3FC)
+
+    val StickerWhite = Color(0xFFFFFFFF)
+    val StickerShadow = Color(0x24141826)
+    val StickerWordLight = Color(0xFFFFB84D)
+    val StickerWordCream = Color(0xFFFFF7EB)
+    val StickerWordPale = Color(0xFFFFE0B2)
+    val StickerWordMid = Color(0xFFFFCC80)
+    val StickerWordDeep = Color(0xFFFF6B00)
+    val StickerWordFlame = Color(0xFFFF7A00)
+    val StickerWordGold = Color(0xFFFFD166)
+    val StickerWordSpark = Color(0xFFFFB800)
+    val StickerWordEye = Color(0xFF5C2D00)
+    val StickerGrammarLight = Color(0xFF5CE07D)
+    val StickerGrammarDeep = Color(0xFF24A148)
+    val StickerGrammarPale = Color(0xFFE6F9EC)
+    val StickerTimeMidnight = Color(0xFF1E293B)
+    val StickerTimeLate = Color(0xFF0F766E)
+    val StickerTimeDawn = Color(0xFF38BDF8)
+    val StickerTimeMoon = Color(0xFFFDE047)
+    val StickerTimeMint = Color(0xFF99F6E4)
+    val StickerTimeSun = Color(0xFFFEF08A)
+    val StickerTimeMist = Color(0xFFCCFBF1)
+    val StickerTimeSky = Color(0xFFE0F2FE)
+    val StickerTimeFace = Color(0xFF78350F)
+    val StickerShuffleLight = Color(0xFFBAE6FD)
+    val StickerShuffleMid = Color(0xFF7DD3FC)
+    val StickerShuffleDeep = Color(0xFF0284C7)
+
+    val KanaStep1Hex = listOf("#1d4ed8", "#3b82f6", "#93c5fd", "#38bdf8")
+    val KanaStep2Hex = listOf("#ea580c", "#ff9500", "#fdba74", "#fde047")
+    val KanaStep3Hex = listOf("#15803d", "#34c759", "#86efac", "#34d399")
+    val KanaStep4Hex = listOf("#0f766e", "#00b8b0", "#5eead4", "#38bdf8")
+    val KanaStep5Hex = listOf("#0369a1", "#22a6d8", "#7dd3fc", "#38bdf8")
+    val KanaStep6Hex = listOf("#1d4ed8", "#3b82f6", "#93c5fd", "#38bdf8")
+}
+
 object SettingsPalette {
     val AboutPaperBgDark = Color(0xFF131722)
     val AboutPaperBgLight = Color(0xFFFAF6EE)
@@ -885,23 +965,23 @@ object UiPalette {
     val AvatarSystemRedLight = Color(0xFFFF3B30)
     val AvatarSystemRedDark = Color(0xFFFF453A)
 
-    val NotifyInfoGradStartDark = Color(0xFF3D3A50)
-    val NotifyInfoGradEndDark = Color(0xFF2B2930)
+    val NotifyInfoGradStartDark = Color(0xFF007AFF)
+    val NotifyInfoGradEndDark = Color(0xFF2B95FF)
     val NotifyInfoGradStartLight = Color(0xFF0E68FF)
     val NotifyInfoGradEndLight = Color(0xFF4A90D9)
 
-    val NotifySuccessGradStartDark = Color(0xFF2D4A3D)
-    val NotifySuccessGradEndDark = Color(0xFF1E3A2F)
+    val NotifySuccessGradStartDark = Color(0xFF27B44E)
+    val NotifySuccessGradEndDark = Color(0xFF29CC7A)
     val NotifySuccessGradStartLight = Color(0xFF34C759)
     val NotifySuccessGradEndLight = Color(0xFF28A745)
 
-    val NotifyWarnGradStartDark = Color(0xFF4A3D2D)
-    val NotifyWarnGradEndDark = Color(0xFF3A2F1E)
+    val NotifyWarnGradStartDark = Color(0xFFFF8000)
+    val NotifyWarnGradEndDark = Color(0xFFFFA21A)
     val NotifyWarnGradStartLight = Color(0xFFFF9500)
     val NotifyWarnGradEndLight = Color(0xFFE68A00)
 
-    val NotifyErrorGradStartDark = Color(0xFF4A2D2D)
-    val NotifyErrorGradEndDark = Color(0xFF3A1E1E)
+    val NotifyErrorGradStartDark = Color(0xFFEF3B32)
+    val NotifyErrorGradEndDark = Color(0xFFFF5A52)
     val NotifyErrorGradStartLight = Color(0xFFFF3B30)
     val NotifyErrorGradEndLight = Color(0xFFE53935)
 
@@ -957,6 +1037,18 @@ object UiPalette {
         val Tropical = listOf(Color(0xFFFF006E), Color(0xFFFB5607), Color(0xFFFFBE0B))
         val Cherry = listOf(Color(0xFFFF8FAB), Color(0xFFFFB3C6), Color(0xFFFFC2D1))
     }
+
+    // iOS 27 液态玻璃按钮设计色盘
+    val Ios27GlassSurfaceLight = Color(0x87F8F8F8)
+    val Ios27GlassSurfaceDark = Color(0x1FFFFFFF)
+    val Ios27GlassFaceLiftLight = Color(0x33FFFFFF)
+    val Ios27GlassBodyShadeDark = Color(0x66101012)
+    val Ios27GlassRimLight = PureWhite
+    val Ios27GlassRimShade = PureBlack
+    val Ios27GlassShadowLight = Color(0x0A000000)
+    val Ios27GlassPressLift = PureWhite
+    val Ios27GlassFallbackBgLight = Color(0xD9F8F8F8)
+    val Ios27GlassFallbackBgDark = Color(0x99262629)
 }
 
 object DesignSystemPalette {

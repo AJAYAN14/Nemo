@@ -29,6 +29,7 @@ import com.jian.nemo.core.data.local.entity.WordStudyStateEntity
 import com.jian.nemo.core.data.mapper.GrammarMapper.toDomainModel
 import com.jian.nemo.core.data.mapper.WordMapper
 import com.jian.nemo.core.domain.model.LearningMode
+import com.jian.nemo.core.domain.repository.AuthRepository
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.DictionarySyncStatus
 import com.jian.nemo.core.domain.sync.ForegroundSyncStatus
@@ -96,6 +97,7 @@ class RealtimeSyncEngine @Inject constructor(
     private val metadataStore: SyncMetadataStore,
     private val dictionarySyncManager: DictionarySyncManager,
     private val syncEventBus: SyncEventBus,
+    private val authRepository: dagger.Lazy<AuthRepository>,
     @ApplicationContext private val context: Context,
     @ApplicationScope private val externalScope: CoroutineScope
 ) : RealtimeSyncController {
@@ -977,6 +979,9 @@ class RealtimeSyncEngine @Inject constructor(
             val prefsFlow = channel.postgresChangeFlow<PostgresAction>(schema = "public") {
                 table = TABLE_LEARNING_PREFERENCES
             }
+            val deletedAccountFlow = channel.postgresChangeFlow<PostgresAction.Insert>(schema = "public") {
+                table = TABLE_DELETED_ACCOUNTS
+            }
 
             channelCollectorJobs += wordFlow.onEach { action ->
                 handleWordRealtimeAction(action)
@@ -1002,9 +1007,22 @@ class RealtimeSyncEngine @Inject constructor(
                 handleLearningPreferencesRealtimeAction(action)
             }.launchIn(externalScope)
 
+            channelCollectorJobs += deletedAccountFlow.onEach { action ->
+                val deletedUserId = action.record["user_id"]?.toString()?.trim('"')
+                if (deletedUserId == null || deletedUserId == userId) {
+                    externalScope.launch(Dispatchers.IO) {
+                        authRepository.get().verifyAccountStillExists()
+                    }
+                }
+            }.launchIn(externalScope)
+
             channelCollectorJobs += channel.status.onEach { status ->
                 if (status == RealtimeChannel.Status.SUBSCRIBED && activeUserId == userId) {
                     externalScope.launch(Dispatchers.IO) {
+                        val stillExists = runCatching {
+                            authRepository.get().verifyAccountStillExists()
+                        }.getOrDefault(true)
+                        if (!stillExists) return@launch
                         val allSucceeded = runCatching {
                             val elapsedSincePull = System.currentTimeMillis() - lastDeltaPullCompletedAtMs
                             if (elapsedSincePull >= REALTIME_SUBSCRIBED_SKIP_PULL_MS) {
@@ -2296,6 +2314,7 @@ class RealtimeSyncEngine @Inject constructor(
         private const val TABLE_SYNC_META = "user_sync_meta"
         private const val TABLE_LEARNING_SESSIONS = "user_learning_sessions"
         private const val TABLE_LEARNING_PREFERENCES = "user_learning_preferences"
+        private const val TABLE_DELETED_ACCOUNTS = "deleted_accounts"
         private const val PUSH_DEBOUNCE_MS = 200L
         private const val REALTIME_CATCHUP_DEBOUNCE_MS = 2_000L
         private const val BACKGROUND_DISCONNECT_DELAY_MS = 30_000L

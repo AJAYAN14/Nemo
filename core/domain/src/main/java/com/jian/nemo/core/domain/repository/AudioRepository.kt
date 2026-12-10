@@ -80,6 +80,8 @@ sealed interface TtsEvent {
 enum class AudioEffectType {
     CORRECT,
     ERROR,
+    FLIP,
+    COMPLETE,
     GOOD,
     HARD,
     EASY,

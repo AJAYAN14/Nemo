@@ -3,13 +3,13 @@ package com.jian.nemo.core.ui.component.common
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -158,19 +158,22 @@ private fun SwipeableNotificationItem(
     // 拖拽淡出 alpha 动画计算
     val swipeAlpha = (1f - (abs(offsetX.value) / 300f)).coerceIn(0f, 1f)
 
+    val visibleState = remember { MutableTransitionState(false) }
+    LaunchedEffect(stateItem.isVisible) {
+        visibleState.targetState = stateItem.isVisible
+    }
+
     AnimatedVisibility(
-        visible = stateItem.isVisible,
-        enter = slideInVertically(
-            initialOffsetY = { -it },
-            animationSpec = tween(300)
-        ) + fadeIn(animationSpec = tween(250)) + expandVertically(animationSpec = tween(250)),
-        exit = slideOutVertically(
-            targetOffsetY = { -it },
-            animationSpec = tween(250)
-        ) + fadeOut(animationSpec = tween(200)) + shrinkVertically(animationSpec = tween(250))
+        visibleState = visibleState,
+        enter = fadeIn(animationSpec = tween(130)) + expandVertically(
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+            clip = false
+        ),
+        exit = fadeOut(animationSpec = tween(180)) + shrinkVertically(animationSpec = tween(200))
     ) {
         Box(
             modifier = Modifier
+                .then(rememberJellyPopupGraphicsLayerModifier())
                 .widthIn(max = 420.dp)
                 .fillMaxWidth()
                 .offset { IntOffset(offsetX.value.roundToInt(), 0) }

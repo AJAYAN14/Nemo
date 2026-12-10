@@ -62,6 +62,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -407,22 +410,30 @@ private fun HeatmapContent(
 
             Box(modifier = gridContainerModifier) {
                 val primaryColor = MaterialTheme.colorScheme.primary
+                var hoveredGridIndex by remember { mutableIntStateOf(-1) }
 
-                fun handleTouch(offset: Offset, isDrag: Boolean) {
+                fun resolveGridIndex(offset: Offset): Int {
                     val col = (offset.x / stepPx).toInt()
                     val row = ((offset.y - headerHeightPx) / stepPx).toInt()
                     val index = col * 7 + row
-                    if (index in paddedData.indices && col >= 0 && row in 0..6) {
-                        val target = paddedData[index]
-                        if (target != null && index != lastInteractedIndex) {
-                            lastInteractedIndex = index
-                            onDaySelected(target)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    return if (index in paddedData.indices && col >= 0 && row in 0..6 && paddedData[index] != null) {
+                        index
+                    } else {
+                        -1
+                    }
+                }
 
-                            if (isDrag) {
-                                coroutineScope.launch {
-                                    indicatorScale.animateTo(0.92f, spring(stiffness = Spring.StiffnessHigh))
-                                }
+                fun handleTouch(offset: Offset, isDrag: Boolean) {
+                    val index = resolveGridIndex(offset)
+                    if (index != -1 && index != lastInteractedIndex) {
+                        val target = paddedData[index] ?: return
+                        lastInteractedIndex = index
+                        onDaySelected(target)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+
+                        if (isDrag) {
+                            coroutineScope.launch {
+                                indicatorScale.animateTo(0.92f, spring(stiffness = Spring.StiffnessHigh))
                             }
                         }
                     }
@@ -431,6 +442,28 @@ private fun HeatmapContent(
                 Canvas(
                     modifier = Modifier
                         .size(width = gridWidth, height = totalHeight)
+                        .pointerInput(stepPx, headerHeightPx, paddedData.size) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Main)
+                                    val hoverStylus = event.changes.firstOrNull {
+                                        !it.pressed && (it.type == PointerType.Stylus || it.type == PointerType.Eraser)
+                                    }
+                                    when (event.type) {
+                                        PointerEventType.Enter, PointerEventType.Move -> {
+                                            if (hoverStylus != null) {
+                                                hoveredGridIndex = resolveGridIndex(hoverStylus.position)
+                                            } else if (event.changes.any { it.pressed }) {
+                                                hoveredGridIndex = -1
+                                            }
+                                        }
+                                        PointerEventType.Exit -> {
+                                            hoveredGridIndex = -1
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         .pointerInput(stepPx, headerHeightPx, paddedData.size) {
                             detectTapGestures(
                                 onTap = { offset ->
@@ -534,6 +567,21 @@ private fun HeatmapContent(
                                 )
                             }
                         }
+                    }
+
+                    // 绘制电容笔悬停格预览框
+                    if (hoveredGridIndex in paddedData.indices && paddedData[hoveredGridIndex] != null) {
+                        val hoverCol = hoveredGridIndex / 7
+                        val hoverRow = hoveredGridIndex % 7
+                        val hx = hoverCol * stepPx
+                        val hy = headerHeightPx + hoverRow * stepPx
+                        drawRoundRect(
+                            color = primaryColor.copy(alpha = 0.45f),
+                            topLeft = Offset(hx, hy),
+                            size = Size(blockSizePx, blockSizePx),
+                            cornerRadius = CornerRadius(with(density) { (3.5f * sizeScale).dp.toPx() }),
+                            style = Stroke(width = with(density) { 1.4.dp.toPx() })
+                        )
                     }
 
                     // 绘制果冻弹性指示器（Jelly Indicator）

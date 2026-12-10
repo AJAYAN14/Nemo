@@ -1,8 +1,9 @@
 package com.jian.nemo.core.ui.component.liquid
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -21,10 +22,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.jian.nemo.core.designsystem.theme.UiPalette
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -77,7 +82,7 @@ fun LiquidToggle(
     resetSignal: Any? = null,
     optimisticToggle: Boolean = true
 ) {
-    val isLightTheme = !isSystemInDarkTheme()
+    val isLightTheme = MaterialTheme.colorScheme.background.luminance() >= 0.5f
     val actualAccentColor = accentColor ?: MaterialTheme.colorScheme.primary
     val trackColor =
         if (isLightTheme) UiPalette.LiquidTrackLight.copy(0.2f)
@@ -142,6 +147,12 @@ fun LiquidToggle(
 
     val trackBackdrop = rememberLayerBackdrop()
     val effectiveBackdrop = backdrop ?: rememberCanvasBackdrop { drawRect(surfaceColor) }
+    var isStylusHovered by remember { mutableStateOf(false) }
+    val hoverProgress by animateFloatAsState(
+        targetValue = if (isStylusHovered) 1f else 0f,
+        animationSpec = tween(durationMillis = 140),
+        label = "liquidToggleStylusHover"
+    )
 
     // 组合容器：统一全区域手势（捕获按下、拖动与点击，并在拖拽时消费事件锁定外层滚动）
     Box(
@@ -150,13 +161,38 @@ fun LiquidToggle(
             .semantics {
                 role = Role.Switch
             }
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Main)
+                        val hoverStylus = event.changes.firstOrNull {
+                            !it.pressed && (it.type == PointerType.Stylus || it.type == PointerType.Eraser)
+                        }
+                        when (event.type) {
+                            PointerEventType.Enter, PointerEventType.Move -> {
+                                if (hoverStylus != null) {
+                                    isStylusHovered = true
+                                } else if (event.changes.any { it.pressed }) {
+                                    isStylusHovered = false
+                                }
+                            }
+                            PointerEventType.Exit -> {
+                                isStylusHovered = false
+                            }
+                        }
+                    }
+                }
+            }
             .pointerInput(dragWidth, isLtr, optimisticToggle) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    isStylusHovered = false
+                    val isStylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
                     dampedDragAnimation.press()
 
                     var isDragging = false
                     val touchSlop = viewConfiguration.touchSlop
+                    val effectiveTouchSlop = if (isStylus) maxOf(touchSlop, 14f.dp.toPx()) else touchSlop
                     var accumulatedDragX = 0f
                     var wasPastThreshold = fraction >= 0.5f
                     val pointerId = down.id
@@ -166,37 +202,43 @@ fun LiquidToggle(
                         val change = event.changes.fastFirstOrNull { it.id == pointerId }
 
                         if (change == null || change.changedToUpIgnoreConsumed()) {
-                            change?.consume()
-                            if (!isDragging) {
-                                // 点击 (Tap)：切换状态并触发弹簧弹性滑动
-                                val nextState = !currentSelected()
-                                triggerToggleHaptic(nextState)
-                                if (optimisticToggle) {
-                                    fraction = if (nextState) 1f else 0f
-                                    dampedDragAnimation.animateToValue(fraction)
-                                }
-                                onSelect(nextState)
-                            } else {
-                                // 拖拽结束：吸附到 0 或 1
-                                val finalSelected = fraction >= 0.5f
-                                val current = currentSelected()
-                                if (optimisticToggle) {
-                                    fraction = if (finalSelected) 1f else 0f
-                                    dampedDragAnimation.animateToValue(fraction)
-                                    onSelect(finalSelected)
+                            if (change != null && !change.isConsumed) {
+                                change.consume()
+                                if (!isDragging) {
+                                    // 点击 (Tap)：切换状态并触发弹簧弹性滑动
+                                    val nextState = !currentSelected()
+                                    triggerToggleHaptic(nextState)
+                                    if (optimisticToggle) {
+                                        fraction = if (nextState) 1f else 0f
+                                        dampedDragAnimation.animateToValue(fraction)
+                                    }
+                                    onSelect(nextState)
                                 } else {
-                                    fraction = if (current) 1f else 0f
-                                    dampedDragAnimation.animateToValue(fraction)
-                                    if (finalSelected != current) {
+                                    // 拖拽结束：吸附到 0 或 1
+                                    val finalSelected = fraction >= 0.5f
+                                    val current = currentSelected()
+                                    if (optimisticToggle) {
+                                        fraction = if (finalSelected) 1f else 0f
+                                        dampedDragAnimation.animateToValue(fraction)
                                         onSelect(finalSelected)
+                                    } else {
+                                        fraction = if (current) 1f else 0f
+                                        dampedDragAnimation.animateToValue(fraction)
+                                        if (finalSelected != current) {
+                                            onSelect(finalSelected)
+                                        }
                                     }
                                 }
+                            } else if (isDragging) {
+                                val target = if (currentSelected()) 1f else 0f
+                                fraction = target
+                                dampedDragAnimation.animateToValue(target)
                             }
                             dampedDragAnimation.release()
                             break
                         }
 
-                        if (!change.pressed) {
+                        if (!change.pressed || (!isDragging && change.isConsumed)) {
                             dampedDragAnimation.release()
                             break
                         }
@@ -204,7 +246,7 @@ fun LiquidToggle(
                         val dragDelta = change.positionChange()
                         if (!isDragging) {
                             accumulatedDragX += dragDelta.x
-                            if (abs(accumulatedDragX) > touchSlop) {
+                            if (abs(accumulatedDragX) > effectiveTouchSlop) {
                                 isDragging = true
                                 change.consume()
                                 val delta = (dragDelta.x) / dragWidth
@@ -217,6 +259,8 @@ fun LiquidToggle(
                                     triggerToggleHaptic(isNowPastThreshold)
                                 }
                                 dampedDragAnimation.updateValue(fraction)
+                            } else if (isStylus && abs(dragDelta.x) > 0.5f) {
+                                change.consume()
                             }
                         } else {
                             // 拖拽中持续消费事件，彻底锁定外层滚动
@@ -313,6 +357,11 @@ fun LiquidToggle(
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(Color.White.copy(alpha = 1f - progress))
                     }
+                )
+                .stylusHoverOverlay(
+                    shape = Capsule(),
+                    hoverProgress = hoverProgress,
+                    isDarkTheme = !isLightTheme
                 )
                 .size(40f.dp, 24f.dp)
         )

@@ -134,6 +134,8 @@
     <string name="action_hide_whiteboard">隐藏画板</string>
     <string name="action_undo_whiteboard">撤销笔画</string>
     <string name="action_clear_whiteboard">清空画板</string>
+    <string name="action_toggle_stylus_only">切换仅电容笔书写防误触</string>
+    <string name="action_toggle_eraser_mode">切换橡皮擦模式</string>
 
     <!-- LearningFinishedContent -->
     <string name="finish_avg_seconds_format">平均每词 %s 秒</string>

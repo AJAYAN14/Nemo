@@ -41,12 +41,16 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import kotlinx.coroutines.delay
+
+private const val ACTION_TRANSITION_GUARD_MS = 400L
+private const val RATING_COOLDOWN_MS = 450L
 
 private sealed interface ActionAreaState {
     data object ShowAnswer : ActionAreaState
@@ -70,7 +74,8 @@ fun SRSActionArea(
     onShowAnswer: () -> Unit,
     onShowAnswerBlocked: ((Int) -> Unit)? = null,
     onRate: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    itemKey: Any? = null
 ) {
     val graceMs = 150L
     val haptic = LocalHapticFeedback.current
@@ -113,11 +118,38 @@ fun SRSActionArea(
     val remainingSec = ((remainingMs + 999L) / 1000L).toInt()
     val countdownText = if (remainingSec >= 60) "${remainingSec / 60}m ${remainingSec % 60}s" else "${remainingSec}s"
 
-    val lastRateClickTime = androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val lastActionElapsedMs = androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val ratingUnlockAtMs = androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val fallbackCardCycle = androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    val prevAnswerShown = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(isAnswerShown) }
+    if (prevAnswerShown.value && !isAnswerShown) {
+        fallbackCardCycle.intValue += 1
+    }
+    prevAnswerShown.value = isAnswerShown
+
+    val effectiveItemKey = itemKey ?: fallbackCardCycle.intValue
+    val ratedItemKey = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<Any?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(effectiveItemKey, isAnswerShown) {
+        if (isAnswerShown) {
+            val unlockAt = SystemClock.elapsedRealtime() + ACTION_TRANSITION_GUARD_MS
+            if (unlockAt > ratingUnlockAtMs.longValue) {
+                ratingUnlockAtMs.longValue = unlockAt
+            }
+        } else {
+            ratedItemKey.value = null
+        }
+    }
+
     val safeRate: (Int, () -> Unit) -> Unit = { quality, feedback ->
-        val currentTime = System.currentTimeMillis()
-        if (currentTime - lastRateClickTime.longValue >= 200L) {
-            lastRateClickTime.longValue = currentTime
+        val currentElapsed = SystemClock.elapsedRealtime()
+        val isGuardSatisfied = isAnswerShown &&
+            ratedItemKey.value != effectiveItemKey &&
+            currentElapsed >= ratingUnlockAtMs.longValue &&
+            (currentElapsed - lastActionElapsedMs.longValue) >= RATING_COOLDOWN_MS
+        if (isGuardSatisfied) {
+            ratedItemKey.value = effectiveItemKey
+            lastActionElapsedMs.longValue = currentElapsed
             feedback()
             onRate(quality)
         }
@@ -148,6 +180,7 @@ fun SRSActionArea(
         ) { state ->
             when (state) {
                 is ActionAreaState.ShowAnswer -> {
+                    val isShowAnswerButtonEnabled = !isAnswerShown
                     // 显示答案按钮
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -155,7 +188,14 @@ fun SRSActionArea(
                     ) {
                         LiquidButton(
                             onClick = {
+                                if (!isShowAnswerButtonEnabled) return@LiquidButton
+                                val currentElapsed = SystemClock.elapsedRealtime()
+                                if (currentElapsed - lastActionElapsedMs.longValue < ACTION_TRANSITION_GUARD_MS) {
+                                    return@LiquidButton
+                                }
                                 if (canShowAnswer) {
+                                    lastActionElapsedMs.longValue = currentElapsed
+                                    ratingUnlockAtMs.longValue = currentElapsed + ACTION_TRANSITION_GUARD_MS
                                     onShowAnswer()
                                 } else {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -165,6 +205,8 @@ fun SRSActionArea(
                             backgroundColor = if (canShowAnswer) LearningPalette.ActionDarkBg else LearningPalette.ActionMutedText,
                             shape = RoundedRectangle(16.dp),
                             elevation = 0.dp,
+                            enableStylusEnhancement = true,
+                            enabled = isShowAnswerButtonEnabled,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(56.dp)
@@ -198,6 +240,7 @@ fun SRSActionArea(
                     }
                 }
                 is ActionAreaState.Rating -> {
+                    val isRatingButtonsEnabled = isAnswerShown && ratedItemKey.value != effectiveItemKey
                     // 评分按钮网格 (Anki Mode: 4个按钮)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -209,6 +252,7 @@ fun SRSActionArea(
                             time = state.intervals[1] ?: "-",
                             color = effectiveAgainColor,
                             containerColor = effectiveAgainContainer,
+                            enabled = isRatingButtonsEnabled,
                             onClick = { 
                                 safeRate(1) {
                                     view.performHapticFeedback(HapticFeedbackConstants.REJECT)
@@ -223,6 +267,7 @@ fun SRSActionArea(
                             time = state.intervals[3] ?: "-",
                             color = effectiveHardColor,
                             containerColor = effectiveHardContainer,
+                            enabled = isRatingButtonsEnabled,
                             onClick = { 
                                 safeRate(3) {
                                     view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -237,6 +282,7 @@ fun SRSActionArea(
                             time = state.intervals[4] ?: "-",
                             color = effectiveGoodColor,
                             containerColor = effectiveGoodContainer,
+                            enabled = isRatingButtonsEnabled,
                             onClick = { 
                                 safeRate(4) {
                                     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -251,6 +297,7 @@ fun SRSActionArea(
                             time = state.intervals[5] ?: "-",
                             color = effectiveEasyColor,
                             containerColor = effectiveEasyContainer,
+                            enabled = isRatingButtonsEnabled,
                             onClick = { 
                                 safeRate(5) {
                                     view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)

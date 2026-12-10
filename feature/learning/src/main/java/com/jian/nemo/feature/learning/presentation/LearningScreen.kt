@@ -171,6 +171,7 @@ fun LearningScreen(
 
     var isMenuExpanded by remember { mutableStateOf(false) }
     var showSharePosterDialog by remember { mutableStateOf(false) }
+    var shareSavedMessage by remember { mutableStateOf<String?>(null) }
     val finishBackdrop = rememberLayerBackdrop()
     val waitingBackdrop = rememberLayerBackdrop()
     val learningBackdrop = rememberLayerBackdrop()
@@ -372,6 +373,7 @@ fun LearningScreen(
                                 isTabletLandscape = isTabletLandscape,
                                 showShareDialog = showSharePosterDialog,
                                 onDismissShareDialog = { showSharePosterDialog = false },
+                                onShareSaveSuccess = { shareSavedMessage = it },
                                 onShowAnswerBlocked = { remainingSec ->
                                     showAnswerDelayHintSec = remainingSec
                                     showAnswerDelayHint = true
@@ -523,9 +525,22 @@ fun LearningScreen(
             val notificationList = remember(
                 uiState.successMessage,
                 uiState.error,
+                shareSavedMessage,
                 showAnswerDelayHint, showAnswerDelayHintSec
             ) {
                 buildList {
+                    if (shareSavedMessage != null) {
+                        add(
+                            com.jian.nemo.core.ui.component.common.NemoNotificationData(
+                                id = "share_saved_${shareSavedMessage}",
+                                message = shareSavedMessage ?: "",
+                                type = NemoSnackbarType.SUCCESS,
+                                icon = Icons.Rounded.CheckCircle,
+                                autoDismissMs = 3000L,
+                                onDismiss = { shareSavedMessage = null }
+                            )
+                        )
+                    }
                     if (showAnswerDelayHint) {
                         add(
                             com.jian.nemo.core.ui.component.common.NemoNotificationData(
@@ -631,6 +646,7 @@ fun LearningContent(
     isTabletLandscape: Boolean = false,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
+    onShareSaveSuccess: ((String) -> Unit)? = null,
     onShowAnswerBlocked: (Int) -> Unit,
     onBackClick: () -> Unit = {},
     topContentPadding: androidx.compose.ui.unit.Dp = 0.dp
@@ -643,6 +659,7 @@ fun LearningContent(
             isTabletLandscape = isTabletLandscape,
             showShareDialog = showShareDialog,
             onDismissShareDialog = onDismissShareDialog,
+            onShareSaveSuccess = onShareSaveSuccess,
             onShowAnswerBlocked = onShowAnswerBlocked,
             onBackClick = onBackClick,
             topContentPadding = topContentPadding
@@ -655,6 +672,7 @@ fun LearningContent(
             isTabletLandscape = isTabletLandscape,
             showShareDialog = showShareDialog,
             onDismissShareDialog = onDismissShareDialog,
+            onShareSaveSuccess = onShareSaveSuccess,
             onShowAnswerBlocked = onShowAnswerBlocked,
             onBackClick = onBackClick,
             topContentPadding = topContentPadding
@@ -670,6 +688,7 @@ fun WordLearningContent(
     isTabletLandscape: Boolean = false,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
+    onShareSaveSuccess: ((String) -> Unit)? = null,
     onShowAnswerBlocked: (Int) -> Unit,
     onBackClick: () -> Unit = {},
     topContentPadding: androidx.compose.ui.unit.Dp = 0.dp
@@ -796,6 +815,7 @@ fun WordLearningContent(
                     onShowAnswer = { onEvent(LearningEvent.ShowAnswer) },
                     onShowAnswerBlocked = onShowAnswerBlocked,
                     onRate = { quality -> onEvent(LearningEvent.RateWord(quality)) },
+                    itemKey = currentWord.id to uiState.sessionProcessedCount,
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
@@ -822,6 +842,7 @@ fun WordLearningContent(
                     isGrandAchievement = uiState.isTodayFullyCompleted,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
+                    onShareSaveSuccess = onShareSaveSuccess,
                     onConfirmBonus = { bonusCount, bonusMode ->
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Word))
                     },
@@ -851,6 +872,7 @@ fun WordLearningContent(
                     isGrandAchievement = uiState.isTodayFullyCompleted,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
+                    onShareSaveSuccess = onShareSaveSuccess,
                     onConfirmBonus = { bonusCount, bonusMode ->
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Word))
                     },
@@ -881,6 +903,7 @@ fun WordLearningContent(
                     isGrandAchievement = uiState.isTodayFullyCompleted,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
+                    onShareSaveSuccess = onShareSaveSuccess,
                     onConfirmBonus = { bonusCount, bonusMode ->
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Word))
                     },
@@ -911,6 +934,7 @@ fun WordLearningContent(
                     hasSessionActivity = false,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
+                    onShareSaveSuccess = onShareSaveSuccess,
                     onConfirmBonus = { bonusCount, bonusMode ->
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Word))
                     },
@@ -931,6 +955,7 @@ fun GrammarLearningContent(
     isTabletLandscape: Boolean = false,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
+    onShareSaveSuccess: ((String) -> Unit)? = null,
     onShowAnswerBlocked: (Int) -> Unit,
     onBackClick: () -> Unit = {},
     topContentPadding: androidx.compose.ui.unit.Dp = 0.dp
@@ -1042,6 +1067,7 @@ fun GrammarLearningContent(
                     onShowAnswer = { onEvent(LearningEvent.ShowAnswer) },
                     onShowAnswerBlocked = onShowAnswerBlocked,
                     onRate = { quality -> onEvent(LearningEvent.RateGrammar(quality)) },
+                    itemKey = currentGrammar.id to uiState.sessionProcessedCount,
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
@@ -1068,6 +1094,7 @@ fun GrammarLearningContent(
                     isGrandAchievement = uiState.isTodayFullyCompleted,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
+                    onShareSaveSuccess = onShareSaveSuccess,
                     onConfirmBonus = { bonusCount, bonusMode ->
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Grammar))
                     },
@@ -1097,6 +1124,7 @@ fun GrammarLearningContent(
                     isGrandAchievement = uiState.isTodayFullyCompleted,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
+                    onShareSaveSuccess = onShareSaveSuccess,
                     onConfirmBonus = { bonusCount, bonusMode ->
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Grammar))
                     },
@@ -1127,6 +1155,7 @@ fun GrammarLearningContent(
                     isGrandAchievement = uiState.isTodayFullyCompleted,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
+                    onShareSaveSuccess = onShareSaveSuccess,
                     onConfirmBonus = { bonusCount, bonusMode ->
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Grammar))
                     },
@@ -1157,6 +1186,7 @@ fun GrammarLearningContent(
                     hasSessionActivity = false,
                     showShareDialog = showShareDialog,
                     onDismissShareDialog = onDismissShareDialog,
+                    onShareSaveSuccess = onShareSaveSuccess,
                     onConfirmBonus = { bonusCount, bonusMode ->
                         onEvent(LearningEvent.StartBonusLearning(count = bonusCount, bonusMode = bonusMode, mode = LearningMode.Grammar))
                     },

@@ -618,6 +618,49 @@ internal class GlassMenuSession(
         touchStartScroll = scroll
     }
 
+    private fun MotionEvent.isStylusTool(): Boolean {
+        if (pointerCount <= 0) return false
+        val index = actionIndex.coerceIn(0, pointerCount - 1)
+        val toolType = getToolType(index)
+        return toolType == MotionEvent.TOOL_TYPE_STYLUS || toolType == MotionEvent.TOOL_TYPE_ERASER
+    }
+
+    fun onHover(event: MotionEvent) {
+        if (!expanded || touchInside || subTouchInside || anchorLongPressDrag) return
+        val x = event.x
+        val y = event.y
+        if (subOpen) {
+            val sc = subContent ?: return
+            when (event.actionMasked) {
+                MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                    val row = if (subTarget.contains(x, y)) {
+                        sc.rowAt(x - subTarget.left, y - subTarget.top + subScroll)
+                    } else {
+                        null
+                    }
+                    highlightSub(row, immediate = false, emitHaptic = false)
+                }
+                MotionEvent.ACTION_HOVER_EXIT -> {
+                    highlightSub(null, immediate = false, emitHaptic = false)
+                }
+            }
+            return
+        }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE -> {
+                val row = if (target.contains(x, y)) {
+                    content.rowAt(x - target.left, y - target.top + scroll)
+                } else {
+                    null
+                }
+                highlight(row, immediate = false, emitHaptic = false)
+            }
+            MotionEvent.ACTION_HOVER_EXIT -> {
+                highlight(null, immediate = false, emitHaptic = false)
+            }
+        }
+    }
+
     fun onTouch(event: MotionEvent) {
         if (subOpen) {
             onSubTouch(event)
@@ -625,6 +668,7 @@ internal class GlassMenuSession(
         }
         val x = event.x
         val y = event.y
+        val isStylus = event.isStylusTool()
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 anchorLongPressDrag = false
@@ -657,11 +701,12 @@ internal class GlassMenuSession(
                 if (!touchInside) return
                 val dx = x - touchStartX
                 val dy = y - touchStartY
-                val slop = 8f * density
+                val slop = (if (isStylus) StylusLongPressCancelSlop else TouchLongPressCancelSlop) * density
                 if (abs(dx) > slop || abs(dy) > slop) {
                     overlay.removeCallbacks(longPressRunnable)
                 }
-                if (maximumScroll > 0f && (scrolling || abs(dy) > 10f * density)) {
+                val scrollThreshold = (if (isStylus) StylusScrollThreshold else TouchScrollThreshold) * density
+                if (maximumScroll > 0f && (scrolling || abs(dy) > scrollThreshold)) {
                     overlay.removeCallbacks(longPressRunnable)
                     if (!scrolling) {
                         highlight(null, immediate = false)
@@ -698,7 +743,15 @@ internal class GlassMenuSession(
                     highlight(null, immediate = false)
                     return
                 }
-                val row = content.rowAt(x - target.left, y - target.top + scroll)
+                val exactRow = content.rowAt(x - target.left, y - target.top + scroll)
+                val dx = x - touchStartX
+                val dy = y - touchStartY
+                val tapSlop = StylusTapReleaseSlop * density
+                val row = exactRow ?: if (isStylus && dx * dx + dy * dy <= tapSlop * tapSlop) {
+                    rowFor(x, y)
+                } else {
+                    null
+                }
                 when {
                     dismissOnUp -> overlay.requestClose()
                     row != null && !scrolling -> select(row.index)
@@ -718,7 +771,7 @@ internal class GlassMenuSession(
     private fun rowFor(x: Float, y: Float): GlassRow? =
         content.nearestRow(x - target.left, y - target.top + scroll, ScrubSlack * density)
 
-    private fun highlight(row: GlassRow?, immediate: Boolean) {
+    private fun highlight(row: GlassRow?, immediate: Boolean, emitHaptic: Boolean = true) {
         if (row === activeRow) return
         val hadRow = activeRow != null
         activeRow = row
@@ -732,7 +785,7 @@ internal class GlassMenuSession(
             } else {
                 plateTop.target(row.rect.top, PlateSlide)
                 plateHeight.target(row.rect.height(), PlateSlide)
-                overlay.hapticTick()
+                if (emitHaptic) overlay.hapticTick()
             }
             plateVisible = true
             if (immediate) plateAlpha.reset(1f) else plateAlpha.target(1f, PlateFade)
@@ -743,6 +796,7 @@ internal class GlassMenuSession(
         val sc = subContent ?: return
         val x = event.x
         val y = event.y
+        val isStylus = event.isStylusTool()
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 subTouchInside = subTarget.contains(x, y)
@@ -759,7 +813,8 @@ internal class GlassMenuSession(
             MotionEvent.ACTION_MOVE -> {
                 if (!subTouchInside) return
                 val dy = y - subTouchStartY
-                if (subMaximumScroll > 0f && (subScrolling || abs(dy) > 10f * density)) {
+                val scrollThreshold = (if (isStylus) StylusScrollThreshold else TouchScrollThreshold) * density
+                if (subMaximumScroll > 0f && (subScrolling || abs(dy) > scrollThreshold)) {
                     if (!subScrolling) {
                         highlightSub(null, immediate = false)
                     }
@@ -773,7 +828,15 @@ internal class GlassMenuSession(
                 highlightSub(r, immediate = false)
             }
             MotionEvent.ACTION_UP -> {
-                val row = sc.rowAt(x - subTarget.left, y - subTarget.top + subScroll)
+                val exactRow = sc.rowAt(x - subTarget.left, y - subTarget.top + subScroll)
+                val dx = x - subTouchStartX
+                val dy = y - subTouchStartY
+                val tapSlop = StylusTapReleaseSlop * density
+                val row = exactRow ?: if (isStylus && dx * dx + dy * dy <= tapSlop * tapSlop) {
+                    sc.nearestRow(x - subTarget.left, y - subTarget.top + subScroll, ScrubSlack * density)
+                } else {
+                    null
+                }
                 when {
                     subDismissOnUp -> closeSubmenu()
                     row != null && !subScrolling -> selectSubRow(row)
@@ -786,7 +849,7 @@ internal class GlassMenuSession(
         }
     }
 
-    private fun highlightSub(row: GlassRow?, immediate: Boolean) {
+    private fun highlightSub(row: GlassRow?, immediate: Boolean, emitHaptic: Boolean = true) {
         if (row === subActiveRow) return
         val hadRow = subActiveRow != null
         subActiveRow = row
@@ -800,7 +863,7 @@ internal class GlassMenuSession(
             } else {
                 subPlateTop.target(row.rect.top, PlateSlide)
                 subPlateHeight.target(row.rect.height(), PlateSlide)
-                overlay.hapticTick()
+                if (emitHaptic) overlay.hapticTick()
             }
             subPlateVisible = true
             if (immediate) subPlateAlpha.reset(1f) else subPlateAlpha.target(1f, PlateFade)
@@ -855,6 +918,11 @@ internal class GlassMenuSession(
         const val CornerRadius = 34f
         const val PlateInset = 8f
         const val ScrubSlack = 24f
+        const val TouchLongPressCancelSlop = 8f
+        const val StylusLongPressCancelSlop = 14f
+        const val TouchScrollThreshold = 10f
+        const val StylusScrollThreshold = 18f
+        const val StylusTapReleaseSlop = 14f
         const val CaptureMargin = 48f
         const val MinimumRowsScale = 0.25f
         const val NeckSigma = 20f

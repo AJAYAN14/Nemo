@@ -94,6 +94,21 @@ class SettingsRepositoryImpl @Inject constructor(
     override suspend fun clearUserAvatar() {
         dataStore.edit { preferences ->
             preferences.remove(PreferencesKeys.USER_AVATAR_PATH)
+            preferences.remove(PreferencesKeys.PENDING_AVATAR_SYNC_PATH)
+        }
+    }
+
+    override suspend fun getPendingAvatarSyncPath(): String? {
+        return dataStore.data.first()[PreferencesKeys.PENDING_AVATAR_SYNC_PATH]?.takeIf { it.isNotBlank() }
+    }
+
+    override suspend fun setPendingAvatarSyncPath(path: String?) {
+        dataStore.edit { preferences ->
+            if (path.isNullOrBlank()) {
+                preferences.remove(PreferencesKeys.PENDING_AVATAR_SYNC_PATH)
+            } else {
+                preferences[PreferencesKeys.PENDING_AVATAR_SYNC_PATH] = path
+            }
         }
     }
 
@@ -1630,6 +1645,7 @@ class SettingsRepositoryImpl @Inject constructor(
         dataStore.edit { preferences ->
             // 用户设置
             preferences.remove(PreferencesKeys.USER_AVATAR_PATH)
+            preferences.remove(PreferencesKeys.PENDING_AVATAR_SYNC_PATH)
             preferences.remove(PreferencesKeys.DAILY_GOAL)
             preferences.remove(PreferencesKeys.GRAMMAR_DAILY_GOAL)
 

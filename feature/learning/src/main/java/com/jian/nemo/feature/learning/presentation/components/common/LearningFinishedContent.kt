@@ -128,6 +128,7 @@ fun LearningFinishedContent(
     hasSessionActivity: Boolean = true,
     showShareDialog: Boolean = false,
     onDismissShareDialog: () -> Unit = {},
+    onShareSaveSuccess: ((String) -> Unit)? = null,
     onConfirmBonus: (Int, BonusMode) -> Unit = { _, _ -> },
     onBackClick: () -> Unit = {},
     showBonusCard: Boolean = true,
@@ -578,6 +579,7 @@ fun LearningFinishedContent(
                 sessionMaxCombo = sessionMaxCombo,
                 sessionDurationSeconds = sessionDurationSeconds,
                 dailyStreak = dailyStreak,
+                onSaveSuccessNotify = onShareSaveSuccess,
                 onDismissRequest = onDismissShareDialog
             )
         }
