@@ -19,35 +19,26 @@ import com.jian.nemo.core.domain.model.AIExercise
 import com.jian.nemo.core.domain.model.AIGradeResult
 import com.jian.nemo.core.domain.model.AIReadingArticle
 import com.jian.nemo.core.domain.model.AIWordTranslation
+import com.jian.nemo.core.domain.service.AIGrammarContext
+import com.jian.nemo.core.domain.service.AIService
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 class AIClient @Inject constructor(
     private val okHttpClient: OkHttpClient
-) {
+) : AIService {
     private val json = Json { ignoreUnknownKeys = true }
     private val mediaType = "application/json; charset=utf-8".toMediaType()
 
-    /**
-     * 语法专项模式下传递给 AI 的语法信息
-     */
-    data class GrammarInfo(
-        val name: String,          // 语法名称，如 "～あがる"
-        val connection: String,    // 接续方式，如 "动词「ます形」＋あがる"
-        val explanation: String,   // 含义说明
-        val subtype: String?,      // 用法子类型，如 "完成"
-        val notes: String?         // 注意事项
-    )
-
-    suspend fun generateExercise(
+    override suspend fun generateExercise(
         platform: String,
         apiKey: String,
         baseUrl: String?,
         model: String,
         difficulty: String,
-        grammarInfo: GrammarInfo? = null,
-        exerciseType: String = if (kotlin.random.Random.nextBoolean()) "CN_TO_JP" else "JP_TO_CN"
+        grammarInfo: AIGrammarContext?,
+        exerciseType: String
     ): Result<AIExercise> {
         val systemPrompt = if (grammarInfo != null) {
             buildGrammarExercisePrompt(difficulty, grammarInfo, exerciseType)
@@ -119,7 +110,7 @@ class AIClient @Inject constructor(
      * 2. 强制要求标准答案必须使用指定语法点
      * 3. 不发送数据库中的例句，要求 AI 完全原创
      */
-    private fun buildGrammarExercisePrompt(difficulty: String, info: GrammarInfo, exerciseType: String): String {
+    private fun buildGrammarExercisePrompt(difficulty: String, info: AIGrammarContext, exerciseType: String): String {
         val subtypeInfo = if (!info.subtype.isNullOrBlank()) "用法分类：${info.subtype}" else ""
         val notesInfo = if (!info.notes.isNullOrBlank()) "注意事项：${info.notes}" else ""
         val typeDesc = if (exerciseType == "CN_TO_JP") {
@@ -168,14 +159,14 @@ class AIClient @Inject constructor(
         """.trimIndent()
     }
 
-    suspend fun gradeAnswer(
+    override suspend fun gradeAnswer(
         platform: String,
         apiKey: String,
         baseUrl: String?,
         model: String,
         exercise: AIExercise,
         userAnswer: String,
-        grammarInfo: GrammarInfo? = null
+        grammarInfo: AIGrammarContext?
     ): Result<AIGradeResult> {
         val grammarSection = if (grammarInfo != null) {
             if (exercise.type == "CN_TO_JP") {
@@ -495,7 +486,7 @@ class AIClient @Inject constructor(
         """.trimIndent()
     }
 
-    suspend fun generateReadingArticle(
+    override suspend fun generateReadingArticle(
         platform: String,
         apiKey: String,
         baseUrl: String?,
@@ -574,7 +565,7 @@ class AIClient @Inject constructor(
         """.trimIndent()
     }
 
-    suspend fun translateWordOrPhrase(
+    override suspend fun translateWordOrPhrase(
         platform: String,
         apiKey: String,
         baseUrl: String?,

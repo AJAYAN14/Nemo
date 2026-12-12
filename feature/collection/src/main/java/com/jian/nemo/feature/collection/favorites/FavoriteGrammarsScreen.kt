@@ -167,7 +167,8 @@ fun FavoriteGrammarsScreen(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(backdrop),
+                            .layerBackdrop(backdrop)
+                            .background(backgroundColor),
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,

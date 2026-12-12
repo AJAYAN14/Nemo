@@ -99,7 +99,6 @@ import com.jian.nemo.feature.learning.R
 fun HomeScreen(
     onNavigateToLearning: (LearningMode) -> Unit,
     onNavigateToKanaChart: () -> Unit,
-    onNavigateToGrammarList: () -> Unit,
     onNavigateToHeatmap: () -> Unit,
     onNavigateToAIWorkshop: () -> Unit,
     onNavigateToAIReading: () -> Unit,
@@ -359,12 +358,6 @@ fun HomeScreen(
                     )
                 }
             }
-
-            ForcedNotificationPopup(
-                notification = uiState.activeNotification,
-                onDismiss = { viewModel.dismissNotification(it) },
-                canDismissByBackdrop = false
-            )
 
             if (showOfflineBypassDialog) {
                 OfflineBypassConfirmDialog(
@@ -1753,25 +1746,29 @@ private fun BentoStartButton(
 
     LaunchedEffect(shouldRun) {
         if (shouldRun) {
-            launch {
-                pulseAlpha.snapTo(1f)
-                pulseAlpha.animateTo(
-                    targetValue = 0.4f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(1200, easing = LinearEasing),
-                        repeatMode = RepeatMode.Reverse
+            while (true) {
+                val pulseJob = launch {
+                    pulseAlpha.snapTo(1f)
+                    pulseAlpha.animateTo(
+                        targetValue = 0.4f,
+                        animationSpec = tween(700, easing = FastOutSlowInEasing)
                     )
-                )
-            }
-            launch {
+                    pulseAlpha.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(700, easing = FastOutSlowInEasing)
+                    )
+                }
+                val shimmerJob = launch {
+                    shimmerProgress.snapTo(-1.5f)
+                    shimmerProgress.animateTo(
+                        targetValue = 2.5f,
+                        animationSpec = tween(durationMillis = 1400, easing = LinearEasing)
+                    )
+                }
+                pulseJob.join()
+                shimmerJob.join()
                 shimmerProgress.snapTo(-1.5f)
-                shimmerProgress.animateTo(
-                    targetValue = 2.5f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 2400, easing = LinearEasing),
-                        repeatMode = RepeatMode.Restart
-                    )
-                )
+                kotlinx.coroutines.delay(2800L)
             }
         } else {
             pulseAlpha.snapTo(1f)

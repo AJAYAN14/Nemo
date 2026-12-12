@@ -18,7 +18,6 @@ import com.jian.nemo.core.domain.usecase.word.GetDueWordsUseCase
 import com.jian.nemo.core.domain.usecase.word.GetLearningWordsUseCase
 import com.jian.nemo.core.domain.usecase.word.GetNewWordsUseCase
 import com.jian.nemo.core.domain.usecase.word.GetTodayLearnedWordsCountUseCase
-import com.jian.nemo.core.data.manager.CloudBackupManager
 import com.jian.nemo.feature.learning.domain.LearningSessionPolicy
 import com.jian.nemo.feature.learning.domain.SessionLoadResult
 import com.jian.nemo.feature.learning.domain.SessionLoader
@@ -83,7 +82,6 @@ class SessionLifecycleDelegateTest {
     private val getLearningGrammarsUseCase = mockk<GetLearningGrammarsUseCase>(relaxed = true)
     private val getTodayLearnedGrammarsCountUseCase = mockk<GetTodayLearnedGrammarsCountUseCase>(relaxed = true)
     private val settingsRepository = mockk<SettingsRepository>(relaxed = true)
-    private val cloudBackupManager = mockk<CloudBackupManager>(relaxed = true)
     private val settingsDelegate = mockk<SettingsDelegate>(relaxed = true)
     private val undoDelegate = mockk<UndoDelegate>(relaxed = true)
     private val statsTimerDelegate = mockk<StatsTimerDelegate>(relaxed = true)
@@ -141,7 +139,6 @@ class SessionLifecycleDelegateTest {
             getLearningGrammarsUseCase = getLearningGrammarsUseCase,
             getTodayLearnedGrammarsCountUseCase = getTodayLearnedGrammarsCountUseCase,
             settingsRepository = settingsRepository,
-            cloudBackupManager = cloudBackupManager,
             sessionState = sessionState,
             stateUpdater = testStateUpdater,
             scope = testScope,
@@ -255,7 +252,6 @@ class SessionLifecycleDelegateTest {
             getLearningGrammarsUseCase = getLearningGrammarsUseCase,
             getTodayLearnedGrammarsCountUseCase = getTodayLearnedGrammarsCountUseCase,
             settingsRepository = settingsRepository,
-            cloudBackupManager = cloudBackupManager,
             sessionState = sessionState,
             stateUpdater = testStateUpdater,
             scope = testScope,
@@ -337,7 +333,6 @@ class SessionLifecycleDelegateTest {
             getLearningGrammarsUseCase = getLearningGrammarsUseCase,
             getTodayLearnedGrammarsCountUseCase = getTodayLearnedGrammarsCountUseCase,
             settingsRepository = settingsRepository,
-            cloudBackupManager = cloudBackupManager,
             sessionState = sessionState,
             stateUpdater = testStateUpdater,
             scope = testScope,
@@ -411,7 +406,6 @@ class SessionLifecycleDelegateTest {
             getLearningGrammarsUseCase = getLearningGrammarsUseCase,
             getTodayLearnedGrammarsCountUseCase = getTodayLearnedGrammarsCountUseCase,
             settingsRepository = settingsRepository,
-            cloudBackupManager = cloudBackupManager,
             sessionState = sessionState,
             stateUpdater = testStateUpdater,
             scope = testScope,

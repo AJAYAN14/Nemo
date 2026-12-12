@@ -29,8 +29,7 @@ class GetTodayLearnedGrammarsCountUseCase @Inject constructor(
     operator fun invoke(): Flow<Result<Int>> {
         return settingsRepository.learningDayResetHourFlow.flatMapLatest { resetHour ->
             val learningDay = DateTimeUtils.getLearningDay(resetHour)
-            grammarRepository.getTodayLearnedGrammars(learningDay)
-                .map { grammars -> grammars.size }
+            grammarRepository.getTodayLearnedGrammarsCount(learningDay)
         }.asResult()
     }
 }

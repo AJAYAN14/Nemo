@@ -524,6 +524,7 @@ fun TestSettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop, enabled = isTransitionSettled)
+                    .background(backgroundColor)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
             ) {

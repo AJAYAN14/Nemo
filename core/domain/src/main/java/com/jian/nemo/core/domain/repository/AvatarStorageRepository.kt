@@ -30,4 +30,9 @@ interface AvatarStorageRepository {
      * 清理取消或失败场景下遗留的相机临时文件
      */
     suspend fun cleanupTempCapture(tempFilePath: String)
+
+    /**
+     * 将已上传的本地头像文件注册为远程 URL 的持久化镜像
+     */
+    suspend fun seedRemoteAvatarMirror(remoteUrl: String, sourceFilePath: String)
 }

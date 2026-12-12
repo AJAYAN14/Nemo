@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceIn
@@ -60,6 +61,7 @@ import com.kyant.backdrop.backdrops.rememberCombinedBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.colorControls
 import com.kyant.backdrop.effects.lens
 import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.highlight.Highlight
@@ -87,8 +89,8 @@ fun LiquidBottomTabs(
 ) {
     val isLightTheme = !isDarkTheme
     val containerColor =
-        if (isLightTheme) Color.White.copy(alpha = 0.3f)
-        else Color.White.copy(alpha = 0.15f)
+        if (isLightTheme) UiPalette.Ios27GlassFaceLiftLight.copy(alpha = 0.14f)
+        else UiPalette.Ios27GlassSurfaceDark
 
     val tabsBackdrop = rememberLayerBackdrop()
 
@@ -205,8 +207,8 @@ fun LiquidBottomTabs(
         }
 
         val fallbackPanelColor =
-            if (isLightTheme) UiPalette.LiquidTabsBgLight.copy(0.88f)
-            else UiPalette.LiquidTabsBgDark.copy(0.88f)
+            if (isLightTheme) UiPalette.Ios27GlassFallbackBgLight
+            else UiPalette.Ios27GlassFallbackBgDark
 
         var hoveredTabIndex by remember { mutableIntStateOf(-1) }
         val hoverAlpha by animateFloatAsState(
@@ -316,8 +318,27 @@ fun LiquidBottomTabs(
                         backdrop = backdrop,
                         shape = { Capsule() },
                         effects = {
+                            if (!isLightTheme) {
+                                colorControls(brightness = -0.04f, contrast = 0.88f)
+                            }
                             blur(2f.dp.toPx())
-                            lens(12f.dp.toPx(), 24f.dp.toPx(), saturation = 1.5f)
+                            lens(
+                                12f.dp.toPx(),
+                                24f.dp.toPx(),
+                                saturation = 1.4f
+                            )
+                        },
+                        highlight = { null },
+                        shadow = {
+                            if (isLightTheme) {
+                                Shadow(
+                                    radius = 16f.dp,
+                                    offset = DpOffset(0.dp, 6.dp),
+                                    color = UiPalette.ShadowDark.copy(alpha = 0.12f)
+                                )
+                            } else {
+                                null
+                            }
                         },
                         layerBlock = {
                             val progress = dampedDragAnimation.pressProgress
@@ -333,6 +354,11 @@ fun LiquidBottomTabs(
                         .background(fallbackPanelColor)
                 }
             }
+            .ios27RimOptics(
+                shape = Capsule(),
+                isDark = isDarkTheme,
+                isProminent = false
+            )
             .then(interactiveHighlight.modifier)
             .then(interactiveHighlight.gestureModifier)
             .then(hoverGesture)
@@ -400,11 +426,17 @@ fun LiquidBottomTabs(
                                     24f.dp.toPx() * progress
                                 )
                             },
-                            highlight = {
+                            highlight = { null },
+                            shadow = { null },
+                            onDrawSurface = {
                                 val progress = dampedDragAnimation.pressProgress
-                                if (progress > 0f) Highlight.Default.copy(alpha = progress) else null
-                            },
-                            onDrawSurface = { drawRect(containerColor) }
+                                drawRect(containerColor)
+                                drawRect(
+                                    if (isLightTheme) Color.Black.copy(alpha = 0.10f)
+                                    else UiPalette.PureWhite.copy(alpha = 0.10f),
+                                    alpha = 1f - progress
+                                )
+                            }
                         )
                         .then(interactiveHighlight.modifier)
                         .height(56f.dp)
@@ -442,11 +474,15 @@ fun LiquidBottomTabs(
                             },
                             highlight = {
                                 val progress = dampedDragAnimation.pressProgress
-                                if (progress > 0f) Highlight.Default.copy(alpha = progress) else null
+                                if (isLightTheme && progress > 0f) {
+                                    Highlight.Default.copy(alpha = 0.45f * progress)
+                                } else {
+                                    null
+                                }
                             },
                             shadow = {
                                 val progress = dampedDragAnimation.pressProgress
-                                if (progress > 0f) Shadow(alpha = progress) else null
+                                if (isLightTheme && progress > 0f) Shadow(alpha = progress) else null
                             },
                             innerShadow = {
                                 val progress = dampedDragAnimation.pressProgress
@@ -466,20 +502,17 @@ fun LiquidBottomTabs(
                             },
                             onDrawSurface = {
                                 val progress = dampedDragAnimation.pressProgress
-                                drawRect(
-                                    if (isLightTheme) Color.Black.copy(0.1f)
-                                    else Color.White.copy(0.1f),
-                                    alpha = 1f - progress
-                                )
-                                drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                                if (progress > 0f) {
+                                    drawRect(Color.Black.copy(alpha = 0.03f * progress))
+                                }
                             }
                         )
                     } else {
                         mod
                             .clip(Capsule())
                             .background(
-                                if (isLightTheme) Color.Black.copy(0.1f)
-                                else Color.White.copy(0.1f)
+                                if (isLightTheme) Color.Black.copy(alpha = 0.13f)
+                                else UiPalette.PureWhite.copy(alpha = 0.10f)
                             )
                     }
                 }

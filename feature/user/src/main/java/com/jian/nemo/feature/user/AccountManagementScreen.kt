@@ -105,6 +105,7 @@ fun AccountManagementScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop)
+                    .background(backgroundColor)
                     .verticalScroll(scrollState)
                     .padding(
                         top = statusBarTop + 60.dp + 16.dp,

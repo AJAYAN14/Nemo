@@ -104,6 +104,7 @@ fun ForgettingCurveScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop)
+                    .background(backgroundColor)
                     .verticalScroll(rememberScrollState())
                     .padding(
                         top = statusBarTop + 60.dp + 16.dp,

@@ -13,6 +13,7 @@ import com.jian.nemo.feature.learning.presentation.SlideDirection
 import com.jian.nemo.core.domain.model.Grammar
 import com.jian.nemo.core.domain.model.Word
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -465,8 +466,9 @@ class QueueNavigationDelegate(
         val isAnswerShown = uiState.isAnswerShown
         val stepsSnapshot = sessionState.learningSteps.toMap()
         val dueTimesSnapshot = sessionState.learningDueTimes.toMap()
-        scope.launch {
-            when (uiState.learningMode) {
+        val mode = uiState.learningMode
+        scope.launch(Dispatchers.IO) {
+            when (mode) {
                 LearningMode.Word -> settingsRepository.saveWordSession(ids, index, level, stepsSnapshot, waitingUntil, isAnswerShown, dueTimesSnapshot)
                 LearningMode.Grammar -> settingsRepository.saveGrammarSession(ids, index, level, stepsSnapshot, waitingUntil, isAnswerShown, dueTimesSnapshot)
             }
@@ -484,8 +486,9 @@ class QueueNavigationDelegate(
 
     /** 清除会话持久化（原 VM.clearSession） */
     fun clearSession() {
-        scope.launch {
-            when (stateUpdater.currentState.learningMode) {
+        val mode = stateUpdater.currentState.learningMode
+        scope.launch(Dispatchers.IO) {
+            when (mode) {
                 LearningMode.Word -> settingsRepository.clearWordSession()
                 LearningMode.Grammar -> settingsRepository.clearGrammarSession()
             }

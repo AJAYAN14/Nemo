@@ -93,6 +93,7 @@ import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidMenuTrigger
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurLayer
 import com.jian.nemo.core.ui.component.discoverybar.DiscoveryBar
 import com.jian.nemo.core.ui.component.discoverybar.DiscoveryBarStyle
 import com.jian.nemo.core.ui.component.discoverybar.DiscoveryOption
@@ -624,39 +625,18 @@ fun CollapsibleLibraryHeader(
         label = "headerCollapseProgress"
     )
 
-    val gradientStops = remember(backgroundColor) {
-        arrayOf(
-            0.00f to backgroundColor.copy(alpha = 0.98f),
-            0.42f to backgroundColor.copy(alpha = 0.95f),
-            0.72f to backgroundColor.copy(alpha = 0.75f),
-            0.88f to backgroundColor.copy(alpha = 0.35f),
-            1.00f to backgroundColor.copy(alpha = 0f)
-        )
-    }
+    val currentBgHeight = statusBarTop + lerp(128.dp, 72.dp, collapseProgressState.value)
 
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .drawWithCache {
-                val maxBgHeight = (statusBarTop + 128.dp).toPx().coerceAtLeast(1f)
-                val cachedBrush = Brush.verticalGradient(
-                    colorStops = gradientStops,
-                    startY = 0f,
-                    endY = maxBgHeight
-                )
-                onDrawBehind {
-                    val p = collapseProgressState.value
-                    val currentBgHeight = (statusBarTop + lerp(128.dp, 72.dp, p)).toPx()
-                    val scaleY = (currentBgHeight / maxBgHeight).coerceAtLeast(0f)
-                    scale(scaleX = 1f, scaleY = scaleY, pivot = Offset.Zero) {
-                        drawRect(
-                            brush = cachedBrush,
-                            size = Size(size.width, maxBgHeight)
-                        )
-                    }
-                }
-            }
+        modifier = modifier.fillMaxWidth()
     ) {
+        TopProgressiveBlurLayer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(currentBgHeight)
+        )
         if (showBackButton) {
             Box(
                 modifier = Modifier

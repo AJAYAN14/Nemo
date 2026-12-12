@@ -162,7 +162,8 @@ fun StorageManagementScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop),
+                    .layerBackdrop(backdrop)
+                    .background(backgroundColor),
                 contentAlignment = Alignment.TopCenter
             ) {
                 LazyColumn(

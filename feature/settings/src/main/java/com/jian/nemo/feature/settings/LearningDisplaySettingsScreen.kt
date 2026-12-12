@@ -280,6 +280,7 @@ private fun LearningDisplaySettingsContent(
                             .weight(1f)
                             .fillMaxWidth()
                             .layerBackdrop(backdrop)
+                            .background(backgroundColor)
                     ) {
                         AnimatedContent(
                             targetState = controlTabIndex,

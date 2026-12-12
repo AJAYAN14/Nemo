@@ -61,14 +61,33 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.jian.nemo.core.ui.component.update.UpdateDialog
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.jian.nemo.core.ui.component.dialog.ForcedNotificationPopup
 import com.jian.nemo.core.ui.component.dialog.GoogleTtsInstallDialog
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.jian.nemo.core.ui.animation.LocalDecorativeAnimationsPaused
 import com.jian.nemo.core.ui.animation.ThemeRevealContainer
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.core.GlassAppearance
+import io.github.neoruaa.glasmio.core.GlassDimensions
+import io.github.neoruaa.glasmio.core.GlasmioShapes
+import io.github.neoruaa.glasmio.core.GlasmioSpacing
+import io.github.neoruaa.glasmio.core.LocalGlassAppearance
+import io.github.neoruaa.glasmio.core.LocalGlassColors
+import io.github.neoruaa.glasmio.core.LocalGlassDimensions
+import io.github.neoruaa.glasmio.core.LocalGlasmioLetterSpacing
+import io.github.neoruaa.glasmio.core.LocalGlasmioShapes
+import io.github.neoruaa.glasmio.core.LocalGlasmioSpacing
+import io.github.neoruaa.glasmio.core.LocalGlasmioTextStyles
+import io.github.neoruaa.glasmio.core.ProvideGlasmioDisplayCutoutFix
+import io.github.neoruaa.glasmio.core.defaultGlassColors
+import io.github.neoruaa.glasmio.core.glasmioTypography
+import io.github.neoruaa.glasmio.core.rememberGlasmioTextStyles
+import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
+import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import androidx.compose.ui.unit.TextUnit
 import kotlin.time.Duration.Companion.minutes
 
 /**
@@ -110,18 +129,39 @@ class MainActivity : ComponentActivity() {
         }
         super.onCreate(savedInstanceState)
 
-        // 监听并预加载用户头像至 Coil 内存缓存，实现启动首帧秒出
+        // 监听并预加载用户头像至本地镜像与 Coil 内存缓存
         lifecycleScope.launch {
+            var lastObservedAvatarUrl: String? = null
             mainViewModel.uiState.collect { state ->
                 val avatarUrl = state.currentUser?.avatarUrl
+                if (avatarUrl == lastObservedAvatarUrl) return@collect
+                lastObservedAvatarUrl = avatarUrl
+
                 if (!avatarUrl.isNullOrEmpty() && !com.jian.nemo.core.ui.util.PresetAvatars.isPreset(avatarUrl)) {
                     val imageLoader = coil.Coil.imageLoader(this@MainActivity)
-                    val request = coil.request.ImageRequest.Builder(this@MainActivity)
-                        .data(avatarUrl)
-                        .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
-                        .diskCachePolicy(coil.request.CachePolicy.ENABLED)
-                        .build()
-                    imageLoader.enqueue(request)
+                    if (com.jian.nemo.core.ui.util.AvatarCache.isRemoteUrl(avatarUrl)) {
+                        val normalizedUrl = com.jian.nemo.core.ui.util.AvatarCache.normalizeAvatarUrl(avatarUrl) ?: avatarUrl
+                        val localMirror = com.jian.nemo.core.ui.util.AvatarCache.peekLocalMirror(this@MainActivity, normalizedUrl)
+                        if (localMirror != null) {
+                            val cacheKey = "avatar_mirror_${localMirror.name}_${localMirror.lastModified()}"
+                            val request = coil.request.ImageRequest.Builder(this@MainActivity)
+                                .data(localMirror)
+                                .memoryCacheKey(cacheKey)
+                                .diskCachePolicy(coil.request.CachePolicy.DISABLED)
+                                .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                                .build()
+                            imageLoader.enqueue(request)
+                        } else {
+                            com.jian.nemo.core.ui.util.AvatarCache.preloadRemoteAvatar(this@MainActivity, normalizedUrl)
+                        }
+                    } else {
+                        val request = coil.request.ImageRequest.Builder(this@MainActivity)
+                            .data(avatarUrl)
+                            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
+                            .build()
+                        imageLoader.enqueue(request)
+                    }
                 }
             }
         }
@@ -201,8 +241,34 @@ class MainActivity : ComponentActivity() {
                     darkTheme = isDarkTheme,
                     themeColor = themeState.themeColor?.let { Color(it.toULong()) }
                 ) {
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        LocalSettingIconStyle provides themeState.settingIconStyle
+                    ProvideGlasmioDisplayCutoutFix()
+                    val glassAccent = MaterialTheme.colorScheme.primary
+                    val glassColors = remember(isDarkTheme, glassAccent) {
+                        defaultGlassColors(isDark = isDarkTheme, accent = glassAccent)
+                    }
+                    val glassAppearance = remember {
+                        GlassAppearance(
+                            reduceTransparency = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
+                        )
+                    }
+                    val glassDimensions = remember { GlassDimensions() }
+                    val glassShapes = remember { GlasmioShapes() }
+                    val glassSpacing = remember { GlasmioSpacing() }
+                    val glassTypography = remember { glasmioTypography() }
+                    val glassTextStyles = rememberGlasmioTextStyles(
+                        dynamicTypeSize = null,
+                        typography = glassTypography,
+                        letterSpacing = TextUnit.Unspecified
+                    )
+                    CompositionLocalProvider(
+                        LocalSettingIconStyle provides themeState.settingIconStyle,
+                        LocalGlassColors provides glassColors,
+                        LocalGlassAppearance provides glassAppearance,
+                        LocalGlassDimensions provides glassDimensions,
+                        LocalGlasmioShapes provides glassShapes,
+                        LocalGlasmioSpacing provides glassSpacing,
+                        LocalGlasmioTextStyles provides glassTextStyles,
+                        LocalGlasmioLetterSpacing provides TextUnit.Unspecified
                     ) {
                         NemoApp(viewModel = mainViewModel)
                     }
@@ -232,17 +298,22 @@ fun NemoApp(
     // 根据当前路由和主题标准化系统栏配置
     SetupSystemBars(isSplashScreen = isSplashScreen)
 
-    val backdrop = rememberLayerBackdrop()
+    val glasmioBackdrop = rememberLayerBackdrop()
     val isBottomBarInteracting = remember { mutableStateOf(false) }
+    val keepBackdropActive = showBottomBar
 
+    CompositionLocalProvider(
+        LocalGlassBackdrop provides glasmioBackdrop,
+        LocalBlurBackdrop provides glasmioBackdrop
+    ) {
     Scaffold(
         bottomBar = {
             NemoBottomBar(
                 currentRoute = currentRoute,
                 onNavigate = appState::navigateToTopLevelDestination,
                 visible = showBottomBar,
-                backdrop = backdrop,
-                enableBackdrop = true,
+                glasmioBackdrop = glasmioBackdrop,
+                enableBackdrop = keepBackdropActive,
                 onInteractionChanged = { isBottomBarInteracting.value = it },
                 user = uiState.currentUser
             )
@@ -256,9 +327,12 @@ fun NemoApp(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(
-                        backdrop = backdrop,
-                        enabled = showBottomBar
+                    .then(
+                        if (keepBackdropActive) {
+                            Modifier.layerBackdrop(glasmioBackdrop, reuseContent = true)
+                        } else {
+                            Modifier
+                        }
                     )
             ) {
                 CompositionLocalProvider(
@@ -288,6 +362,7 @@ fun NemoApp(
                 )
             }
         }
+    }
     }
 
     // 监听应用更新检查事件
@@ -342,6 +417,15 @@ fun NemoApp(
             onDismissClick = {
                 viewModel.dismissGoogleTtsDialog()
             }
+        )
+    }
+
+    // 全局强制公告弹窗（无更新弹窗且非启动/登录过渡页时展示）
+    if (config == null && !isTransientScreen) {
+        ForcedNotificationPopup(
+            notification = uiState.activeNotification,
+            onDismiss = { viewModel.dismissNotification(it) },
+            canDismissByBackdrop = false
         )
     }
 }

@@ -258,7 +258,8 @@ fun CategoryDashboard(
             columns = GridCells.Fixed(2),
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled),
+                .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
+                .background(backgroundColor),
             verticalArrangement = Arrangement.spacedBy(20.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(
@@ -462,6 +463,7 @@ fun ExpressionBrowser(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
+                .background(backgroundColor)
                 .padding(
                     start = safeStart + 16.dp,
                     end = safeEnd + 16.dp,

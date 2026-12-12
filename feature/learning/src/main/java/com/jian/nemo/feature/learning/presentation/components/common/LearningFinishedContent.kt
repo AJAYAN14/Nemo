@@ -1420,6 +1420,7 @@ private fun FinishedPreviewScaffold(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop)
+                    .background(bgColor)
             ) {
                 LearningFinishedContent(
                     title = stringResource(R.string.learning_finished_default_title),

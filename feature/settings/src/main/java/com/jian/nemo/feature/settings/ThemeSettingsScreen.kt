@@ -123,6 +123,7 @@ fun ThemeSettingsScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop)
+                    .background(backgroundColor)
                     .verticalScroll(scrollState)
                     .padding(
                         start = 16.dp,

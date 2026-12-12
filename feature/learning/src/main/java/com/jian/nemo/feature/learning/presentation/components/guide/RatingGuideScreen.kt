@@ -98,6 +98,7 @@ fun RatingGuideScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
+                .background(backgroundColor)
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,

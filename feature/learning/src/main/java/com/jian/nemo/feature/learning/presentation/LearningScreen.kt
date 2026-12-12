@@ -92,7 +92,7 @@ import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackground
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackgroundDark
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceCard
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
-import com.jian.nemo.feature.learning.presentation.components.dialogs.TypingPracticeDialog
+import com.jian.nemo.core.ui.component.dialog.TypingPracticeDialog
 import com.jian.nemo.feature.learning.presentation.components.cards.GrammarLearningView
 import com.jian.nemo.feature.learning.presentation.components.cards.WordLearningView
 import com.jian.nemo.feature.learning.presentation.components.common.LearningStatusBar
@@ -101,6 +101,7 @@ import com.jian.nemo.feature.learning.presentation.components.guide.RatingGuideS
 import com.jian.nemo.feature.learning.presentation.components.srs.SRSActionArea
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
 
@@ -172,9 +173,10 @@ fun LearningScreen(
     var isMenuExpanded by remember { mutableStateOf(false) }
     var showSharePosterDialog by remember { mutableStateOf(false) }
     var shareSavedMessage by remember { mutableStateOf<String?>(null) }
-    val finishBackdrop = rememberLayerBackdrop()
     val waitingBackdrop = rememberLayerBackdrop()
     val learningBackdrop = rememberLayerBackdrop()
+    val isTransitionSettled = rememberIsTransitionSettled()
+    val activeBackdrop = if (isTransitionSettled) learningBackdrop else null
     var triggerWaitingBlast by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val remainingTaskCount = if (uiState.learningMode == LearningMode.Word)
@@ -215,7 +217,8 @@ fun LearningScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(learningBackdrop)
+                    .then(if (isTransitionSettled) Modifier.layerBackdrop(learningBackdrop) else Modifier)
+                    .background(backgroundColor)
             ) {
                 if (isWaiting) {
                     Box(
@@ -250,18 +253,20 @@ fun LearningScreen(
                     label = "waitingBackgroundAlpha"
                 )
 
-                // 全屏铺设 WebGL 2 原生流光粒子背景（常驻预热消除冷启动延迟，非等待时自动 onPause 零能耗，等待时第 1 帧零延迟平滑呈现）
-                WaitingBackground(
-                    backdrop = waitingBackdrop,
-                    isDark = isDarkTheme,
-                    isActive = isWaiting,
-                    onControllerReady = { trigger ->
-                        triggerWaitingBlast = trigger
-                    },
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .alpha(waitingAlpha)
-                )
+                // 仅在冷却等待态或其淡出过渡期间按需挂载 WebGL 流光背景
+                if (isWaiting || waitingAlpha > 0.001f) {
+                    WaitingBackground(
+                        backdrop = waitingBackdrop,
+                        isDark = isDarkTheme,
+                        isActive = isWaiting,
+                        onControllerReady = { trigger ->
+                            triggerWaitingBlast = trigger
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(waitingAlpha)
+                    )
+                }
 
                 // 页面主体内容 (Z = 0，全屏向上贯穿至状态栏，使得可滚动卡片向上滑动时能够穿透进入顶栏背后)
                 val isPlainCardActive = isPlainCanvas &&
@@ -409,13 +414,13 @@ fun LearningScreen(
                         title = "",
                         onBack = onNavigateBack,
                         backgroundColor = Color.Transparent,
-                        backdrop = learningBackdrop,
+                        backdrop = activeBackdrop,
                         backButtonSize = 48.dp,
                         chromaticAberration = false,
                         actions = {
                             FrostedLiquidGlassButton(
                                 onClick = { showSharePosterDialog = true },
-                                backdrop = learningBackdrop,
+                                backdrop = activeBackdrop,
                                 shape = CircleShape,
                                 hasLens = true,
                                 chromaticAberration = false,
@@ -446,13 +451,13 @@ fun LearningScreen(
                         queueLearningCount = uiState.queueLearningCount,
                         queueReviewCount = uiState.queueReviewCount,
                         queueRelearnCount = uiState.queueRelearnCount,
-                        backdrop = learningBackdrop,
+                        backdrop = activeBackdrop,
                         menu = {
                             if (!showRatingGuide) {
                                 LearnHeaderMoreMenuButton(
                                     isExpanded = isMenuExpanded,
                                     onClick = { isMenuExpanded = !isMenuExpanded },
-                                    backdrop = learningBackdrop
+                                    backdrop = activeBackdrop
                                 )
                             }
                         }
@@ -463,7 +468,7 @@ fun LearningScreen(
             // 2. 页面全屏手势遮罩与液态玻璃悬浮操作菜单 (同级兄弟节点采样 learningBackdrop，背景保持完全透明清晰)
             LearnHeaderMoreMenuOverlay(
                 isVisible = isMenuExpanded,
-                backdrop = learningBackdrop,
+                backdrop = activeBackdrop,
                 anchorBounds = menuAnchorBounds.value,
                 onDismiss = { isMenuExpanded = false },
                 remainingCount = remainingTaskCount,

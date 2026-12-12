@@ -108,6 +108,9 @@ interface WordDao {
     @Query("SELECT id, raw_id FROM words WHERE UPPER(level) = UPPER(:level) AND is_delisted = 0")
     suspend fun getActiveIdAndRawIdsByLevel(level: String): List<WordIdRawIdTuple>
 
+    @Query("SELECT id, raw_id FROM words WHERE id IN (:ids)")
+    suspend fun getIdAndRawIdsByIds(ids: List<Int>): List<WordIdRawIdTuple>
+
     /**
      * 物理删除单词 (仅用于同步或特殊清理)
      */
@@ -264,6 +267,16 @@ interface WordDao {
     """)
     fun getTodayLearnedWords(todayEpochDay: Long): Flow<List<WordEntity>>
 
+    @Query("""
+        SELECT COUNT(*) FROM word_study_states s
+        JOIN words w ON s.word_id = w.id
+        WHERE s.first_learned_date = :todayEpochDay
+        AND (s.is_skipped = 0 OR s.is_skipped IS NULL)
+        AND s.is_deleted = 0
+        AND w.is_delisted = 0
+    """)
+    fun getTodayLearnedWordsCount(todayEpochDay: Long): Flow<Int>
+
     /**
      * 获取今日复习过的单词
      * @param todayEpochDay 今天的Epoch Day
@@ -280,6 +293,18 @@ interface WordDao {
         ORDER BY w.id DESC
     """)
     fun getTodayReviewedWords(todayEpochDay: Long): Flow<List<WordEntity>>
+
+    @Query("""
+        SELECT COUNT(*) FROM word_study_states s
+        JOIN words w ON s.word_id = w.id
+        WHERE s.last_reviewed_date = :todayEpochDay
+        AND s.repetition_count > 0
+        AND s.first_learned_date < :todayEpochDay
+        AND (s.is_skipped = 0 OR s.is_skipped IS NULL)
+        AND s.is_deleted = 0
+        AND w.is_delisted = 0
+    """)
+    fun getTodayReviewedWordsCount(todayEpochDay: Long): Flow<Int>
 
     /**
      * 获取所有已学习的单词 (不包含跳过的)

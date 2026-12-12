@@ -635,7 +635,8 @@ fun VoiceSelectionBottomSheet(
             androidx.compose.foundation.lazy.LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(sheetBackdrop),
+                    .layerBackdrop(sheetBackdrop)
+                    .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     top = 72.dp,
                     bottom = navBarBottom + 24.dp

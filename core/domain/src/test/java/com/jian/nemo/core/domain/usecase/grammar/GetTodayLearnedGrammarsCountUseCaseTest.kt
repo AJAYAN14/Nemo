@@ -49,7 +49,7 @@ class GetTodayLearnedGrammarsCountUseCaseTest {
             createTestGrammar(4),
             createTestGrammar(5)
         )
-        every { grammarRepository.getTodayLearnedGrammars(100L) } returns flowOf(learnedGrammars)
+        every { grammarRepository.getTodayLearnedGrammarsCount(100L) } returns flowOf(learnedGrammars.size)
 
         //When & Then
         useCase().test {
@@ -66,7 +66,7 @@ class GetTodayLearnedGrammarsCountUseCaseTest {
     @Test
     fun `invoke should return zero when no grammars learned today`() = runTest {
         // Given
-        every { grammarRepository.getTodayLearnedGrammars(100L) } returns flowOf(emptyList())
+        every { grammarRepository.getTodayLearnedGrammarsCount(100L) } returns flowOf(0)
 
         // When & Then
         useCase().test {
@@ -84,7 +84,7 @@ class GetTodayLearnedGrammarsCountUseCaseTest {
     fun `invoke should handle repository errors`() = runTest {
         // Given
         val exception = RuntimeException("Database error")
-        every { grammarRepository.getTodayLearnedGrammars(100L) } returns kotlinx.coroutines.flow.flow {
+        every { grammarRepository.getTodayLearnedGrammarsCount(100L) } returns kotlinx.coroutines.flow.flow {
             throw exception
         }
 

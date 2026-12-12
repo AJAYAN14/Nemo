@@ -115,8 +115,9 @@ fun CloudBackupHistoryScreen(
         // 1. 底层滚动内容（被 backdrop 采样源录制）
         Box(
             modifier = Modifier
+                .fillMaxSize()
                 .layerBackdrop(backdrop)
-                .fillMaxSize(),
+                .background(backgroundColor),
             contentAlignment = Alignment.TopCenter
         ) {
             // 如果是从登录页面首次进入且词库仍在同步中，展示全屏准备状态

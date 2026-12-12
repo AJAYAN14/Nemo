@@ -226,6 +226,7 @@ private fun WordDetailContent(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
+                .background(backgroundColor)
                 .verticalScroll(scrollState)
                 .statusBarsPadding()
                 .padding(top = 72.dp, bottom = 48.dp, start = 20.dp, end = 20.dp)

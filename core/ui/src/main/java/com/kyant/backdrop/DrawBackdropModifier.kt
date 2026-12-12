@@ -46,6 +46,7 @@ import com.kyant.backdrop.shadow.ShadowElement
 private val DefaultHighlight = { Highlight.Default }
 private val DefaultShadow = { Shadow.Default }
 private val DefaultOnDrawBackdrop: DrawScope.(DrawScope.() -> Unit) -> Unit = { it() }
+private val DisabledLegacyEffects: BackdropEffectScope.() -> Unit = {}
 
 fun Modifier.drawPlainBackdrop(
     backdrop: Backdrop,
@@ -71,7 +72,7 @@ fun Modifier.drawPlainBackdrop(
             DrawBackdropElement(
                 backdrop = backdrop,
                 shapeProvider = shapeProvider,
-                effects = effects,
+                effects = DisabledLegacyEffects,
                 layerBlock = layerBlock,
                 exportedBackdrop = exportedBackdrop,
                 onDrawBehind = onDrawBehind,
@@ -139,7 +140,7 @@ fun Modifier.drawBackdrop(
             DrawBackdropElement(
                 backdrop = backdrop,
                 shapeProvider = shapeProvider,
-                effects = effects,
+                effects = DisabledLegacyEffects,
                 layerBlock = layerBlock,
                 exportedBackdrop = exportedBackdrop,
                 onDrawBehind = onDrawBehind,

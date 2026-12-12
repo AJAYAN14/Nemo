@@ -144,8 +144,13 @@ internal class GlassMenuContent(
             val fromSystem = runCatching { Typeface.create(family, Typeface.NORMAL) }.getOrNull()
             if (fromSystem != null) return fromSystem
         }
-        return runCatching { Typeface.createFromAsset(context.assets, "fonts/Inter-Regular.ttf") }
-            .getOrDefault(Typeface.DEFAULT)
+        if (!interTypefaceLoaded) {
+            cachedInterTypeface = runCatching {
+                Typeface.createFromAsset(context.assets, "fonts/Inter-Regular.ttf")
+            }.getOrNull()
+            interTypefaceLoaded = true
+        }
+        return cachedInterTypeface ?: Typeface.DEFAULT
     }
 
     fun rowAt(x: Float, y: Float): GlassRow? =
@@ -311,5 +316,11 @@ internal class GlassMenuContent(
         const val PlateDark = 0.155f
         const val PlateShine = 0.03f
         const val PlateLight = 0.09f
+
+        @Volatile
+        private var cachedInterTypeface: Typeface? = null
+
+        @Volatile
+        private var interTypefaceLoaded = false
     }
 }

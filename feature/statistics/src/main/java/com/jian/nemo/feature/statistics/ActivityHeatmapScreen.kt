@@ -45,7 +45,9 @@ import com.jian.nemo.core.domain.usecase.statistics.HeatmapDay
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 
 import com.jian.nemo.core.designsystem.theme.*
+import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.feature.statistics.presentation.components.HeatmapShareBottomSheet
 import com.jian.nemo.feature.statistics.presentation.components.LearningHeatmapCard
@@ -55,6 +57,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -107,6 +111,8 @@ private fun ActivityHeatmapContent(
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val cardColor = if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainer else Color.White
     val backdrop = rememberLayerBackdrop()
+    val isTransitionSettled = rememberIsTransitionSettled()
+    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -131,7 +137,8 @@ private fun ActivityHeatmapContent(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop),
+                    .then(if (isTransitionSettled) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .background(backgroundColor),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(
                     start = horizontalPadding,
@@ -248,33 +255,22 @@ private fun ActivityHeatmapContent(
                 }
             }
 
-            // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0.60f),
-                                backgroundColor.copy(alpha = 0.35f),
-                                backgroundColor.copy(alpha = 0.10f),
-                                backgroundColor.copy(alpha = 0f)
-                            )
-                        )
-                    )
-                    .padding(bottom = 8.dp)
+            // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+            TopProgressiveBlurContainer(
+                backdrop = activeBackdrop,
+                backgroundColor = backgroundColor,
             ) {
                 CommonHeader(
                     title = stringResource(R.string.stats_heatmap_title_screen),
                     onBack = onBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
+                    backdrop = activeBackdrop,
                     backButtonSize = 48.dp,
                     actions = {
                         if (!uiState.isLoading) {
                             FrostedLiquidGlassButton(
                                 onClick = onShareClick,
-                                backdrop = backdrop,
+                                backdrop = activeBackdrop,
                                 shape = CircleShape,
                                 contentPadding = PaddingValues(0.dp),
                                 isInteractive = true,
@@ -545,10 +541,13 @@ private fun MemoryPanoramaCard(
     val isInPreview = LocalInspectionMode.current
     val haptic = LocalHapticFeedback.current
     var selectedBucketId by remember { mutableStateOf<String?>(null) }
+    val isTransitionSettled = rememberIsTransitionSettled()
     var hasEntered by remember { mutableStateOf(isInPreview) }
 
-    LaunchedEffect(Unit) {
-        hasEntered = true
+    LaunchedEffect(isTransitionSettled) {
+        if (isTransitionSettled) {
+            hasEntered = true
+        }
     }
 
     val maxRatio = remember(data.buckets) {
@@ -609,13 +608,9 @@ private fun MemoryPanoramaCard(
                         animationSpec = tween(durationMillis = 200),
                         label = "bucketAlpha"
                     )
-                    val targetFillRatio = if (hasEntered) {
-                        (bucket.ratio / maxRatio).coerceIn(0.30f, 1f)
-                    } else {
-                        0f
-                    }
-                    val animatedFillRatio by animateFloatAsState(
-                        targetValue = targetFillRatio,
+                    val finalFillRatio = (bucket.ratio / maxRatio).coerceIn(0.30f, 1f)
+                    val animatedFillScale by animateFloatAsState(
+                        targetValue = if (hasEntered) 1f else 0f,
                         animationSpec = spring(
                             dampingRatio = 0.78f,
                             stiffness = Spring.StiffnessLow
@@ -685,7 +680,11 @@ private fun MemoryPanoramaCard(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .fillMaxHeight(animatedFillRatio)
+                                    .fillMaxHeight(finalFillRatio)
+                                    .graphicsLayer {
+                                        scaleY = animatedFillScale.coerceAtLeast(0f)
+                                        transformOrigin = TransformOrigin(0.5f, 1f)
+                                    }
                                     .clip(RoundedRectangle(11.dp))
                                     .background(bucketColor)
                                     .padding(top = 6.dp),
@@ -744,12 +743,16 @@ private fun EntranceCountUpText(
     marqueeMinLength: Int = 5
 ) {
     val isInPreview = LocalInspectionMode.current
+    val isTransitionSettled = rememberIsTransitionSettled()
     val animatedProgress = remember { Animatable(if (isInPreview) 1f else 0f) }
     val arrivalScale = remember { Animatable(1f) }
 
-    LaunchedEffect(targetValue, isInPreview) {
+    LaunchedEffect(targetValue, isInPreview, isTransitionSettled) {
         if (isInPreview) {
             animatedProgress.snapTo(1f)
+            arrivalScale.snapTo(1f)
+        } else if (!isTransitionSettled) {
+            animatedProgress.snapTo(0f)
             arrivalScale.snapTo(1f)
         } else if (targetValue > 0) {
             animatedProgress.snapTo(0f)

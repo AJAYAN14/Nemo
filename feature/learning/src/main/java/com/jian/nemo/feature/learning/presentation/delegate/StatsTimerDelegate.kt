@@ -2,7 +2,6 @@ package com.jian.nemo.feature.learning.presentation.delegate
 
 import com.jian.nemo.core.common.Result
 import com.jian.nemo.core.common.util.DateTimeUtils
-import com.jian.nemo.core.data.manager.CloudBackupManager
 import com.jian.nemo.core.domain.repository.GrammarRepository
 import com.jian.nemo.core.domain.repository.WordRepository
 import com.jian.nemo.core.domain.usecase.grammar.GetTodayLearnedGrammarsCountUseCase
@@ -32,7 +31,6 @@ class StatsTimerDelegate(
     private val grammarRepository: GrammarRepository,
     private val getTodayLearnedWordsCountUseCase: GetTodayLearnedWordsCountUseCase,
     private val getTodayLearnedGrammarsCountUseCase: GetTodayLearnedGrammarsCountUseCase,
-    private val cloudBackupManager: CloudBackupManager,
     private val learningTtsManager: LearningTtsManager,
     private val sessionState: LearningSessionState,
     private val stateUpdater: StateUpdater,
@@ -62,9 +60,6 @@ class StatsTimerDelegate(
         resumeJob?.cancel()
         resumeJob = null
         return sessionStatsManager.completeSession(mode, today)
-    }
-
-    fun triggerCloudBackup() {
     }
 
     /** 恢复计时器原始调用（供 SessionLifecycleDelegate 在加载会话时调用，无守卫） */
@@ -122,9 +117,9 @@ class StatsTimerDelegate(
             val newCount = try {
                 if (isDayCrossedMidSession) {
                     if (isWordMode) {
-                        wordRepository.getTodayLearnedWords(today).first().size
+                        wordRepository.getTodayLearnedWordsCount(today).first()
                     } else {
-                        grammarRepository.getTodayLearnedGrammars(today).first().size
+                        grammarRepository.getTodayLearnedGrammarsCount(today).first()
                     }
                 } else if (isWordMode) {
                     getTodayLearnedWordsCountUseCase()
@@ -141,9 +136,9 @@ class StatsTimerDelegate(
 
             val reviewCount = try {
                 if (isWordMode) {
-                    wordRepository.getTodayReviewedWords(today).first().size
+                    wordRepository.getTodayReviewedWordsCount(today).first()
                 } else {
-                    grammarRepository.getTodayReviewedGrammars(today).first().size
+                    grammarRepository.getTodayReviewedGrammarsCount(today).first()
                 }
             } catch (e: Exception) {
                 sessionStatsManager.sessionReviewCount

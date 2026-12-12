@@ -2,6 +2,7 @@ package com.jian.nemo.core.ui.component
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Interests
-import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -39,6 +40,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalView
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeChild
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -53,10 +55,18 @@ import com.jian.nemo.core.ui.component.liquid.stylusButtonEnhancement
 import com.jian.nemo.core.ui.component.liquid.stylusHoverOverlay
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.util.lerp
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -72,8 +82,18 @@ import com.jian.nemo.core.designsystem.theme.NemoBottomBarContainerDark
 import com.jian.nemo.core.designsystem.theme.NemoBottomBarContainerLight
 
 import com.kyant.backdrop.Backdrop
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.ui.component.liquid.LiquidBottomTabs
 import com.jian.nemo.core.ui.component.liquid.LiquidBottomTab
+import androidx.compose.ui.tooling.preview.Preview
+import io.github.neoruaa.glasmio.glass.render.Backdrop as GlasmioBackdrop
+import io.github.neoruaa.glasmio.icons.SfSymbol
+import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
+import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
+import io.github.neoruaa.glasmio.ui.GlasmioTabItem
 
 /**
  * Nemo应用底部导航栏 (液态玻璃版 / 悬浮胶囊版)
@@ -89,6 +109,7 @@ fun NemoBottomBar(
     visible: Boolean = true,
     hazeState: HazeState? = null,
     backdrop: Backdrop? = null,
+    glasmioBackdrop: GlasmioBackdrop? = null,
     enableBackdrop: Boolean = true,
     onInteractionChanged: ((Boolean) -> Unit)? = null,
     user: User? = null
@@ -118,19 +139,139 @@ fun NemoBottomBar(
         activeTabIndex = selectedIndex
     }
 
+    val tabAnimScope = rememberCoroutineScope()
+    val tabAnimProgresses = remember(tabsCount) { List(tabsCount) { Animatable(1f) } }
+    var lastAnimatedTabIndex by remember { mutableIntStateOf(selectedIndex) }
+
+    LaunchedEffect(activeTabIndex) {
+        if (activeTabIndex != lastAnimatedTabIndex) {
+            lastAnimatedTabIndex = activeTabIndex
+            val targetAnim = tabAnimProgresses[activeTabIndex]
+            tabAnimScope.launch {
+                targetAnim.snapTo(0f)
+                targetAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 600, easing = LinearEasing)
+                )
+            }
+        }
+    }
+
     // 主题色
     val themePrimary = MaterialTheme.colorScheme.primary
 
-    AnimatedVisibility(
-        visible = visible,
-        enter = slideInVertically(
-            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-        ) { it } + fadeIn(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)),
-        exit = slideOutVertically(
-            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
-        ) { it } + fadeOut(animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing))
+    var hasEverBeenVisible by remember { mutableStateOf(visible) }
+    if (visible && !hasEverBeenVisible) {
+        hasEverBeenVisible = true
+    }
+    if (!hasEverBeenVisible) return
+
+    val visibilityProgress by animateFloatAsState(
+        targetValue = if (visible) 1f else 0f,
+        animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+        label = "nemoBottomBarVisibility"
+    )
+    val isHidden = !visible && visibilityProgress <= 0.001f
+
+    Box(
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                layout(placeable.width, placeable.height) {
+                    if (isHidden) {
+                        placeable.place(0, placeable.height + 500)
+                    } else {
+                        placeable.place(0, 0)
+                    }
+                }
+            }
+            .graphicsLayer {
+                translationY = size.height * (1f - visibilityProgress)
+                alpha = visibilityProgress
+            }
     ) {
-        if (backdrop != null) {
+        if (glasmioBackdrop != null && enableBackdrop) {
+            val compactProgress = remember { mutableFloatStateOf(0f) }
+            val tabItems = BottomNavItem.entries.mapIndexed { index, item ->
+                val tabTitle = stringResource(item.titleRes)
+                val symbol = when (item) {
+                    BottomNavItem.LEARNING -> SfSymbol.Home
+                    BottomNavItem.PROGRESS -> SfSymbol.BarChart
+                    BottomNavItem.TEST -> SfSymbol.Interests
+                    BottomNavItem.SETTINGS -> SfSymbol.Account
+                }
+                val isAvatarTab = item == BottomNavItem.SETTINGS && user != null
+                GlasmioTabItem(
+                    key = item,
+                    label = tabTitle,
+                    symbol = symbol,
+                    contentDescription = tabTitle,
+                    tintIconWithSelectionFilter = !isAvatarTab,
+                    iconContent = { isSelected, tint, iconSize, iconModifier ->
+                        val iconAnimProgress = tabAnimProgresses[index].value
+                        if (item == BottomNavItem.SETTINGS && user != null) {
+                            val avatarScale = avatarBounceScale(iconAnimProgress)
+                            Box(
+                                modifier = iconModifier.size(iconSize),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AvatarImage(
+                                    username = user.username,
+                                    avatarPath = user.avatarUrl,
+                                    size = 28.dp,
+                                    borderWidth = if (isSelected) 1.5.dp else 0.dp,
+                                    borderColor = if (isSelected) themePrimary else Color.Transparent,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = avatarScale
+                                        scaleY = avatarScale
+                                    }
+                                )
+                            }
+                        } else {
+                            Box(
+                                modifier = iconModifier.size(iconSize),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                AnimatedBottomNavIcon(
+                                    item = item,
+                                    progress = iconAnimProgress,
+                                    contentDescription = tabTitle,
+                                    tint = tint,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        }
+                    }
+                )
+            }
+
+            Box(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                GlasmioNavigationBar(
+                    items = tabItems,
+                    selectedKey = BottomNavItem.entries[activeTabIndex],
+                    onSelected = { item ->
+                        val targetIndex = BottomNavItem.entries.indexOf(item).coerceAtLeast(0)
+                        activeTabIndex = targetIndex
+                        if (item.route != currentRouteState) {
+                            currentOnNavigateState(item.route)
+                        }
+                    },
+                    onExpand = {},
+                    compactProgress = compactProgress,
+                    compactSize = CompactBottomControlSize,
+                    backdrop = glasmioBackdrop,
+                    surfaceHeight = 64.dp,
+                    modifier = Modifier
+                        .widthIn(max = 420.dp)
+                        .fillMaxWidth()
+                )
+            }
+        } else if (backdrop != null) {
             Box(
                 modifier = modifier
                     .fillMaxWidth()
@@ -165,17 +306,24 @@ fun NemoBottomBar(
                                 activeTabIndex = index
                             }
                         ) {
+                            val iconAnimProgress = tabAnimProgresses[index].value
                             if (item == BottomNavItem.SETTINGS && user != null) {
+                                val avatarScale = avatarBounceScale(iconAnimProgress)
                                 AvatarImage(
                                     username = user.username,
                                     avatarPath = user.avatarUrl,
                                     size = 28.dp,
                                     borderWidth = if (isSelected) 1.5.dp else 0.dp,
-                                    borderColor = if (isSelected) themePrimary else Color.Transparent
+                                    borderColor = if (isSelected) themePrimary else Color.Transparent,
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = avatarScale
+                                        scaleY = avatarScale
+                                    }
                                 )
                             } else {
-                                Icon(
-                                    imageVector = item.icon,
+                                AnimatedBottomNavIcon(
+                                    item = item,
+                                    progress = iconAnimProgress,
                                     contentDescription = tabTitle,
                                     modifier = Modifier.size(28.dp)
                                 )
@@ -195,9 +343,9 @@ fun NemoBottomBar(
             }
         } else {
             val containerColor = if (isDarkTheme)
-                NemoBottomBarContainerDark.copy(alpha = 0.4f)
+                NemoBottomBarContainerDark.copy(alpha = 0.85f)
             else
-                NemoBottomBarContainerLight.copy(alpha = 0.4f)
+                NemoBottomBarContainerLight.copy(alpha = 0.85f)
 
             val borderColor = if (isDarkTheme)
                 Color.White.copy(alpha = 0.10f)
@@ -362,8 +510,13 @@ fun NemoBottomBar(
                                 }
                                 .clip(Capsule())
                                 .drawBehind {
-                                    // 纯主题色背景
-                                    drawRect(themePrimary)
+                                    drawRect(
+                                        if (isDarkTheme) {
+                                            Color.White.copy(alpha = 0.14f)
+                                        } else {
+                                            Color.Black.copy(alpha = 0.06f)
+                                        }
+                                    )
                                 }
                         )
                         if (hoverAlpha > 0f && hoveredTabIndex in 0 until tabsCount) {
@@ -591,6 +744,7 @@ fun NemoBottomBar(
                             CapsuleNavItem(
                                 item = item,
                                 activeFraction = activeFraction,
+                                animationProgress = tabAnimProgresses[index].value,
                                 isDarkTheme = isDarkTheme,
                                 user = user,
                                 modifier = Modifier.weight(1f) // 平分 Row 宽度
@@ -624,14 +778,15 @@ private fun snapToNearestTab(currentValue: Float, dragVelocity: Float, tabsCount
 private fun CapsuleNavItem(
     item: BottomNavItem,
     activeFraction: Float,
+    animationProgress: Float,
     isDarkTheme: Boolean,
     user: User? = null,
     modifier: Modifier = Modifier
 ) {
-    val activeContentColor = MaterialTheme.colorScheme.onPrimary
+    val activeContentColor = MaterialTheme.colorScheme.primary
     val inactiveContentColor = if (isDarkTheme) Color.White else Color.Black
 
-    val contentColor = remember(activeFraction, isDarkTheme) {
+    val contentColor = remember(activeFraction, isDarkTheme, activeContentColor) {
         androidx.compose.ui.graphics.lerp(inactiveContentColor, activeContentColor, activeFraction)
     }
 
@@ -643,18 +798,22 @@ private fun CapsuleNavItem(
     ) {
         val tabTitle = stringResource(item.titleRes)
         if (item == BottomNavItem.SETTINGS && user != null) {
-            // 已登录且是“个人”Tab，显示头像
+            val avatarScale = avatarBounceScale(animationProgress)
             AvatarImage(
                 username = user.username,
                 avatarPath = user.avatarUrl,
                 size = 24.dp,
                 borderWidth = 1.5.dp * activeFraction,
-                borderColor = Color.White.copy(alpha = 0.8f * activeFraction)
+                borderColor = activeContentColor.copy(alpha = 0.8f * activeFraction),
+                modifier = Modifier.graphicsLayer {
+                    scaleX = avatarScale
+                    scaleY = avatarScale
+                }
             )
         } else {
-            // 默认显示 Icon
-            Icon(
-                imageVector = item.icon,
+            AnimatedBottomNavIcon(
+                item = item,
+                progress = animationProgress,
                 contentDescription = tabTitle,
                 tint = contentColor,
                 modifier = Modifier.size(24.dp)
@@ -751,8 +910,22 @@ fun NemoNavigationRail(
     }
 
     val offsetIndex = remember { Animatable(selectedIndex.toFloat()) }
+    val railAnimScope = rememberCoroutineScope()
+    val railTabAnimProgresses = remember { List(BottomNavItem.entries.size) { Animatable(1f) } }
+    var lastRailAnimatedIndex by remember { mutableIntStateOf(selectedIndex) }
 
     LaunchedEffect(selectedIndex) {
+        if (selectedIndex != lastRailAnimatedIndex) {
+            lastRailAnimatedIndex = selectedIndex
+            val targetAnim = railTabAnimProgresses[selectedIndex]
+            railAnimScope.launch {
+                targetAnim.snapTo(0f)
+                targetAnim.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 600, easing = LinearEasing)
+                )
+            }
+        }
         offsetIndex.animateTo(
             targetValue = selectedIndex.toFloat(),
             animationSpec = spring(dampingRatio = 0.75f, stiffness = 380f)
@@ -876,17 +1049,24 @@ fun NemoNavigationRail(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
+                            val railAnimProgress = railTabAnimProgresses[index].value
                             if (item == BottomNavItem.SETTINGS && user != null) {
+                                val avatarScale = avatarBounceScale(railAnimProgress)
                                 AvatarImage(
                                     username = user.username,
                                     avatarPath = user.avatarUrl,
                                     size = 22.dp,
                                     borderWidth = 1.5.dp * activeFraction,
-                                    borderColor = Color.White.copy(alpha = 0.9f * activeFraction)
+                                    borderColor = Color.White.copy(alpha = 0.9f * activeFraction),
+                                    modifier = Modifier.graphicsLayer {
+                                        scaleX = avatarScale
+                                        scaleY = avatarScale
+                                    }
                                 )
                             } else {
-                                Icon(
-                                    imageVector = item.icon,
+                                AnimatedBottomNavIcon(
+                                    item = item,
+                                    progress = railAnimProgress,
                                     contentDescription = tabTitle,
                                     tint = contentColor,
                                     modifier = Modifier.size(22.dp)
@@ -906,5 +1086,344 @@ fun NemoNavigationRail(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AnimatedBottomNavIcon(
+    item: BottomNavItem,
+    progress: Float,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current
+) {
+    val homePath = remember { buildHomeBodyPath() }
+    val trianglePath = remember { buildInterestsTrianglePath() }
+    val heartPath = remember { buildInterestsHeartPath() }
+    val shoulderPath = remember { buildProfileShoulderPath() }
+
+    val semanticsModifier = if (contentDescription != null) {
+        modifier.semantics { this.contentDescription = contentDescription }
+    } else {
+        modifier
+    }
+
+    Canvas(modifier = semanticsModifier) {
+        val unit = size.minDimension / 24f
+        val dx = (size.width - unit * 24f) / 2f
+        val dy = (size.height - unit * 24f) / 2f
+
+        withTransform({
+            translate(left = dx, top = dy)
+            scale(scaleX = unit, scaleY = unit, pivot = Offset.Zero)
+        }) {
+            when (item) {
+                BottomNavItem.LEARNING -> drawAnimatedHomeIcon(progress, tint, homePath)
+                BottomNavItem.PROGRESS -> drawAnimatedProgressIcon(progress, tint)
+                BottomNavItem.TEST -> drawAnimatedTestIcon(progress, tint, trianglePath, heartPath)
+                BottomNavItem.SETTINGS -> drawAnimatedProfileIcon(progress, tint, shoulderPath)
+            }
+        }
+    }
+}
+
+private fun DrawScope.drawAnimatedHomeIcon(
+    progress: Float,
+    tint: Color,
+    homePath: Path
+) {
+    val t = progress.coerceIn(0f, 1f)
+    val bodyScaleX = sampleKeyframes(t, 0f to 1f, 0.18f to 1.10f, 0.46f to 0.95f, 0.72f to 1.03f, 1f to 1f)
+    val bodyScaleY = sampleKeyframes(t, 0f to 1f, 0.18f to 0.88f, 0.46f to 1.09f, 0.72f to 0.97f, 1f to 1f)
+    val bodyShiftY = sampleKeyframes(t, 0f to 0f, 0.18f to 1.3f, 0.46f to -2.4f, 0.72f to 0.6f, 1f to 0f)
+    val bodyRotation = sampleKeyframes(t, 0f to 0f, 0.18f to -3f, 0.46f to 4f, 0.72f to -1.5f, 1f to 0f)
+
+    withTransform({
+        translate(left = 0f, top = bodyShiftY)
+        rotate(degrees = bodyRotation, pivot = Offset(12f, 21f))
+        scale(scaleX = bodyScaleX, scaleY = bodyScaleY, pivot = Offset(12f, 21f))
+    }) {
+        drawPath(path = homePath, color = tint)
+    }
+}
+
+private fun DrawScope.drawAnimatedProgressIcon(
+    progress: Float,
+    tint: Color
+) {
+    val t = progress.coerceIn(0f, 1f)
+    val bars = arrayOf(
+        Triple(4.0f, 10.0f, 0.00f),
+        Triple(9.9f, 4.0f, 0.11f),
+        Triple(15.8f, 13.0f, 0.22f)
+    )
+    for ((left, top, delay) in bars) {
+        val localT = ((t - delay) / (1f - delay)).coerceIn(0f, 1f)
+        val barScaleY = sampleKeyframes(
+            localT,
+            0f to 1f,
+            0.20f to 0.34f,
+            0.56f to 1.22f,
+            0.78f to 0.93f,
+            1f to 1f
+        )
+        val height = 20f - top
+        withTransform({
+            scale(scaleX = 1f, scaleY = barScaleY, pivot = Offset(left + 2.1f, 20f))
+        }) {
+            drawRoundRect(
+                color = tint,
+                topLeft = Offset(left, top),
+                size = Size(4.2f, height),
+                cornerRadius = CornerRadius(2.1f, 2.1f)
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawAnimatedTestIcon(
+    progress: Float,
+    tint: Color,
+    trianglePath: Path,
+    heartPath: Path
+) {
+    val t = progress.coerceIn(0f, 1f)
+
+    val t0 = t
+    val s0 = sampleKeyframes(t0, 0f to 1f, 0.25f to 0.84f, 0.62f to 1.14f, 1f to 1f)
+    val d0 = sampleKeyframes(t0, 0f to 0f, 0.25f to -1.4f, 0.62f to 0.5f, 1f to 0f)
+    withTransform({
+        translate(left = d0, top = d0)
+        scale(scaleX = s0, scaleY = s0, pivot = Offset(7.2f, 7.2f))
+    }) {
+        drawCircle(color = tint, radius = 3.7f, center = Offset(7.2f, 7.2f))
+    }
+
+    val t1 = ((t - 0.08f) / 0.92f).coerceIn(0f, 1f)
+    val s1 = sampleKeyframes(t1, 0f to 1f, 0.25f to 0.82f, 0.62f to 1.15f, 1f to 1f)
+    val dx1 = sampleKeyframes(t1, 0f to 0f, 0.25f to 1.5f, 0.62f to -0.4f, 1f to 0f)
+    val dy1 = sampleKeyframes(t1, 0f to 0f, 0.25f to -1.4f, 0.62f to 0.4f, 1f to 0f)
+    val r1 = sampleKeyframes(t1, 0f to 0f, 0.25f to 24f, 0.62f to -10f, 1f to 0f)
+    withTransform({
+        translate(left = dx1, top = dy1)
+        rotate(degrees = r1, pivot = Offset(16.8f, 8.2f))
+        scale(scaleX = s1, scaleY = s1, pivot = Offset(16.8f, 8.2f))
+    }) {
+        drawPath(path = trianglePath, color = tint)
+    }
+
+    val t2 = ((t - 0.14f) / 0.86f).coerceIn(0f, 1f)
+    val s2 = sampleKeyframes(t2, 0f to 1f, 0.25f to 0.82f, 0.62f to 1.14f, 1f to 1f)
+    val dx2 = sampleKeyframes(t2, 0f to 0f, 0.25f to -1.4f, 0.62f to 0.4f, 1f to 0f)
+    val dy2 = sampleKeyframes(t2, 0f to 0f, 0.25f to 1.4f, 0.62f to -0.4f, 1f to 0f)
+    val r2 = sampleKeyframes(t2, 0f to 0f, 0.25f to -26f, 0.62f to 10f, 1f to 0f)
+    withTransform({
+        translate(left = dx2, top = dy2)
+        rotate(degrees = r2, pivot = Offset(7.2f, 16.7f))
+        scale(scaleX = s2, scaleY = s2, pivot = Offset(7.2f, 16.7f))
+    }) {
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(3.7f, 13.2f),
+            size = Size(7f, 7f),
+            cornerRadius = CornerRadius(2f, 2f)
+        )
+    }
+
+    val t3 = ((t - 0.20f) / 0.80f).coerceIn(0f, 1f)
+    val s3 = sampleKeyframes(t3, 0f to 1f, 0.25f to 0.80f, 0.62f to 1.18f, 1f to 1f)
+    val d3 = sampleKeyframes(t3, 0f to 0f, 0.25f to 1.4f, 0.62f to -0.4f, 1f to 0f)
+    val r3 = sampleKeyframes(t3, 0f to 0f, 0.25f to 20f, 0.62f to -8f, 1f to 0f)
+    withTransform({
+        translate(left = d3, top = d3)
+        rotate(degrees = r3, pivot = Offset(16.8f, 17.2f))
+        scale(scaleX = s3, scaleY = s3, pivot = Offset(16.8f, 17.2f))
+    }) {
+        drawPath(path = heartPath, color = tint)
+    }
+}
+
+private fun DrawScope.drawAnimatedProfileIcon(
+    progress: Float,
+    tint: Color,
+    shoulderPath: Path
+) {
+    val t = progress.coerceIn(0f, 1f)
+    val ringScale = sampleKeyframes(t, 0f to 1f, 0.22f to 0.92f, 0.55f to 1.07f, 0.80f to 0.98f, 1f to 1f)
+    val headScale = sampleKeyframes(t, 0f to 1f, 0.22f to 0.92f, 0.52f to 1.14f, 0.76f to 0.97f, 1f to 1f)
+    val headShiftY = sampleKeyframes(t, 0f to 0f, 0.22f to 1.2f, 0.52f to -2.1f, 0.76f to 0.5f, 1f to 0f)
+    val shoulderScale = sampleKeyframes(t, 0f to 1f, 0.25f to 0.96f, 0.58f to 1.06f, 1f to 1f)
+    val shoulderShiftY = sampleKeyframes(t, 0f to 0f, 0.25f to 1.1f, 0.58f to -1.1f, 1f to 0f)
+
+    withTransform({
+        scale(scaleX = ringScale, scaleY = ringScale, pivot = Offset(12f, 12f))
+    }) {
+        drawCircle(
+            color = tint,
+            radius = 9.2f,
+            center = Offset(12f, 12f),
+            style = Stroke(width = 2f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+
+    withTransform({
+        translate(left = 0f, top = headShiftY)
+        scale(scaleX = headScale, scaleY = headScale, pivot = Offset(12f, 9.2f))
+    }) {
+        drawCircle(color = tint, radius = 3.1f, center = Offset(12f, 9.2f))
+    }
+
+    withTransform({
+        translate(left = 0f, top = shoulderShiftY)
+        scale(scaleX = shoulderScale, scaleY = shoulderScale, pivot = Offset(12f, 20.7f))
+    }) {
+        drawPath(path = shoulderPath, color = tint)
+    }
+}
+
+private fun avatarBounceScale(progress: Float): Float {
+    val t = progress.coerceIn(0f, 1f)
+    return sampleKeyframes(t, 0f to 1f, 0.22f to 0.90f, 0.54f to 1.10f, 0.80f to 0.98f, 1f to 1f)
+}
+
+private fun sampleKeyframes(t: Float, vararg frames: Pair<Float, Float>): Float {
+    if (frames.isEmpty()) return 0f
+    if (t <= frames.first().first) return frames.first().second
+    if (t >= frames.last().first) return frames.last().second
+    for (i in 0 until frames.lastIndex) {
+        val (t0, v0) = frames[i]
+        val (t1, v1) = frames[i + 1]
+        if (t in t0..t1) {
+            val rawFraction = if (t1 > t0) (t - t0) / (t1 - t0) else 1f
+            val eased = FastOutSlowInEasing.transform(rawFraction)
+            return lerp(v0, v1, eased)
+        }
+    }
+    return frames.last().second
+}
+
+private fun buildHomeBodyPath(): Path = Path().apply {
+    moveTo(4f, 19f)
+    lineTo(4f, 10f)
+    cubicTo(4f, 9.52f, 4.21f, 9.08f, 4.56f, 8.78f)
+    lineTo(10.8f, 3.9f)
+    cubicTo(11.51f, 3.35f, 12.49f, 3.35f, 13.2f, 3.9f)
+    lineTo(19.44f, 8.78f)
+    cubicTo(19.79f, 9.08f, 20f, 9.52f, 20f, 10f)
+    lineTo(20f, 19f)
+    cubicTo(20f, 20.1f, 19.1f, 21f, 18f, 21f)
+    lineTo(15f, 21f)
+    cubicTo(14.45f, 21f, 14f, 20.55f, 14f, 20f)
+    lineTo(14f, 15.2f)
+    cubicTo(14f, 14.54f, 13.46f, 14f, 12.8f, 14f)
+    lineTo(11.2f, 14f)
+    cubicTo(10.54f, 14f, 10f, 14.54f, 10f, 15.2f)
+    lineTo(10f, 20f)
+    cubicTo(10f, 20.55f, 9.55f, 21f, 9f, 21f)
+    lineTo(6f, 21f)
+    cubicTo(4.9f, 21f, 4f, 20.1f, 4f, 19f)
+    close()
+}
+
+private fun buildInterestsTrianglePath(): Path = Path().apply {
+    moveTo(16.8f, 3.8f)
+    lineTo(20.3f, 9.8f)
+    cubicTo(20.7f, 10.45f, 20.23f, 11.25f, 19.48f, 11.25f)
+    lineTo(14.12f, 11.25f)
+    cubicTo(13.37f, 11.25f, 12.9f, 10.45f, 13.3f, 9.8f)
+    lineTo(16.8f, 3.8f)
+    close()
+}
+
+private fun buildInterestsHeartPath(): Path = Path().apply {
+    moveTo(16.8f, 20.3f)
+    cubicTo(16.55f, 20.3f, 16.32f, 20.2f, 16.14f, 20.04f)
+    lineTo(14.08f, 18.14f)
+    cubicTo(13.18f, 17.32f, 13.18f, 15.92f, 14.08f, 15.1f)
+    cubicTo(14.88f, 14.36f, 16.09f, 14.44f, 16.8f, 15.22f)
+    cubicTo(17.51f, 14.44f, 18.72f, 14.36f, 19.52f, 15.1f)
+    cubicTo(20.42f, 15.92f, 20.42f, 17.32f, 19.52f, 18.14f)
+    lineTo(17.46f, 20.04f)
+    cubicTo(17.28f, 20.2f, 17.05f, 20.3f, 16.8f, 20.3f)
+    close()
+}
+
+private fun buildProfileShoulderPath(): Path = Path().apply {
+    moveTo(6.6f, 18.3f)
+    cubicTo(7.6f, 15.8f, 9.6f, 14.5f, 12f, 14.5f)
+    cubicTo(14.4f, 14.5f, 16.4f, 15.8f, 17.4f, 18.3f)
+    cubicTo(15.9f, 19.8f, 14.05f, 20.7f, 12f, 20.7f)
+    cubicTo(9.95f, 20.7f, 8.1f, 19.8f, 6.6f, 18.3f)
+    close()
+}
+
+@Preview(name = "NemoBottomBar - 浅色模式", showBackground = true, widthDp = 412, heightDp = 220)
+@Composable
+private fun NemoBottomBarLightPreview() {
+    NemoTheme(darkTheme = false) {
+        NemoBottomBarPreviewContent()
+    }
+}
+
+@Preview(name = "NemoBottomBar - 深色模式", showBackground = true, widthDp = 412, heightDp = 220)
+@Composable
+private fun NemoBottomBarDarkPreview() {
+    NemoTheme(darkTheme = true) {
+        NemoBottomBarPreviewContent()
+    }
+}
+
+@Composable
+private fun NemoBottomBarPreviewContent() {
+    val backdrop = rememberLayerBackdrop()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(110.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedRectangle(18.dp))
+                    .padding(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .background(MaterialTheme.colorScheme.primary, RoundedRectangle(10.dp))
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(110.dp)
+                    .background(MaterialTheme.colorScheme.surface, RoundedRectangle(18.dp))
+                    .padding(16.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(16.dp)
+                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f), RoundedRectangle(4.dp))
+                )
+            }
+        }
+
+        NemoBottomBar(
+            currentRoute = BottomNavItem.LEARNING.route,
+            onNavigate = {},
+            backdrop = backdrop,
+            enableBackdrop = true,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
     }
 }

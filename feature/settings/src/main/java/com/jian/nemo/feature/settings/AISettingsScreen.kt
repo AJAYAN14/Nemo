@@ -112,7 +112,8 @@ fun AISettingsScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop),
+                .layerBackdrop(backdrop)
+                .background(backgroundColor),
             contentAlignment = Alignment.TopCenter
         ) {
             if (uiState.isLoading) {

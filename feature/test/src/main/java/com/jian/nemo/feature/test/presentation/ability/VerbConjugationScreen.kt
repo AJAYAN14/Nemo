@@ -98,6 +98,7 @@ fun VerbConjugationScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
+                .background(containerColor)
                 .padding(
                     top = statusBarTop + 60.dp + 16.dp,
                     bottom = navBarBottom + 16.dp
@@ -228,7 +229,8 @@ fun HistoryView(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop),
+                    .layerBackdrop(backdrop)
+                    .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     start = 24.dp,
                     end = 24.dp,

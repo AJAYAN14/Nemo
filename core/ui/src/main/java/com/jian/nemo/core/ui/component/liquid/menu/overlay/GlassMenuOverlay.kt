@@ -193,16 +193,13 @@ internal class GlassMenuOverlay private constructor(
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun drawGlass(canvas: Canvas, active: GlassMenuSession?) {
         val node = backdrop ?: return
-        val clipToRestingAnchors = active == null
-        if (clipToRestingAnchors && !computeRestingClipRect(restClipRect)) {
+        if (!computeBackdropClipRect(active, restClipRect)) {
             return
         }
 
         node.setPosition(limits)
         val recording = node.beginRecording(width, height)
-        if (clipToRestingAnchors) {
-            recording.clipRect(restClipRect)
-        }
+        recording.clipRect(restClipRect)
         val themeAnchor = active?.anchor ?: anchors.lastOrNull { it.isShown && it.effectiveAlpha() > 0f } ?: anchors.firstOrNull()
         recording.drawColor(if (themeAnchor?.isDark() != false) Color.BLACK else Color.WHITE)
         root.background?.draw(recording)
@@ -224,10 +221,11 @@ internal class GlassMenuOverlay private constructor(
         active?.draw(canvas, node, limits)
     }
 
-    private fun computeRestingClipRect(out: Rect): Boolean {
+    private fun computeBackdropClipRect(active: GlassMenuSession?, out: Rect): Boolean {
         var hasVisible = false
         restClipUnion.setEmpty()
         for (anchor in anchors) {
+            if (anchor === active?.anchor) continue
             if (!anchor.drawsGlass || !anchor.isShown || anchor.width == 0 || anchor.height == 0) continue
             if (anchor.effectiveAlpha() <= 0f) continue
             anchorRect(anchor, restRect)
@@ -239,6 +237,20 @@ internal class GlassMenuOverlay private constructor(
                 hasVisible = true
             } else {
                 restClipUnion.union(restRect)
+            }
+        }
+        if (active != null) {
+            active.fillBackdropClipBounds(restRect)
+            if (!restRect.isEmpty) {
+                val blurGuard = max(active.anchor.config.blur, active.anchor.triggerConfig.blur) * density * RestBlurGuardFactor
+                val pad = blurGuard + RestClipSafetyPadding * density
+                restRect.inset(-pad, -pad)
+                if (!hasVisible) {
+                    restClipUnion.set(restRect)
+                    hasVisible = true
+                } else {
+                    restClipUnion.union(restRect)
+                }
             }
         }
         if (!hasVisible) return false

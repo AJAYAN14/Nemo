@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_collapse">收起</string>
+    <string name="action_expand">展开</string>
+
+    <!-- 五十音图 -->
+    <string name="kana_btn_toggle_type">切换假名类型</string>
+    <string name="kana_chart_title">五十音图</string>
+    <string name="kana_desc_dakuon">加上符号，发音就会改变</string>
+    <string name="kana_desc_yoon">加上小写假名，组成新的音节</string>
+    <string name="kana_quick_nav_dakuon">浊音/半浊音</string>
+    <string name="kana_quick_nav_seion">清音</string>
+    <string name="kana_quick_nav_yoon">拗音</string>
+    <string name="kana_section_dakuon">浊音和半浊音</string>
+    <string name="kana_section_seion">清音（五十音）</string>
+    <string name="kana_section_yoon">拗音</string>
+    <string name="kana_tab_hiragana">平假名</string>
+    <string name="kana_tab_katakana">片假名</string>
+
+    <!-- 专项分类卡片浏览 -->
+    <string name="learn_category_answer_sheet_title">编号列表</string>
+    <string name="learn_category_btn_practice">跟打练习</string>
+    <string name="learn_category_desc_answer_sheet">答题卡</string>
+    <string name="learn_category_desc_next">下一个</string>
+    <string name="learn_category_desc_prev">上一个</string>
+    <string name="learn_category_empty_desc">该分类下暂时没有词汇</string>
+    <string name="learn_category_empty_title">暂无词汇</string>
+    <string name="learn_category_error_load_failed">加载失败</string>
+    <string name="learn_category_error_unknown">未知错误</string>
+    <string name="learn_word_card_action_speak">朗读</string>
+    <string name="learn_word_card_hint_tap_to_flip">点 击 翻 转</string>
+    <string name="learn_word_card_label_example">例 句</string>
+    <string name="learn_word_card_label_meaning">词 义</string>
+    <string name="learning_card_preview_mock_chinese">吃</string>
+    <string name="learning_card_preview_mock_example">ご飯を食べる</string>
+    <string name="learning_card_preview_mock_hiragana">たべる</string>
+    <string name="learning_card_preview_mock_japanese">食べる</string>
+    <string name="learning_card_preview_mock_pos">动词</string>
+
+    <!-- 动词活用速查手册 -->
+    <string name="learn_verb_form_causative">使役形</string>
+    <string name="learn_verb_form_causative_passive">使役被动形</string>
+    <string name="learn_verb_form_conditional">条件形 (ば形)</string>
+    <string name="learn_verb_form_dictionary">辞书形 (基本形 / 原形)</string>
+    <string name="learn_verb_form_imperative">命令形</string>
+    <string name="learn_verb_form_masu">ます形 (敬体连用形)</string>
+    <string name="learn_verb_form_nai">ない形 (否定形)</string>
+    <string name="learn_verb_form_passive">被动形 (受身形)</string>
+    <string name="learn_verb_form_potential">可能形</string>
+    <string name="learn_verb_form_prohibitive">禁止形</string>
+    <string name="learn_verb_form_ta">た形 (过去式)</string>
+    <string name="learn_verb_form_te">て形 (中顿 / 请求)</string>
+    <string name="learn_verb_form_volitional">意志形</string>
+    <string name="learn_verb_handbook_title">日语动词活用大全</string>
+    <string name="verb_group_1_desc">词尾是「う」段假名。(如: 買う, 書く)</string>
+    <string name="verb_group_1_title">一类动词 (五段)：</string>
+    <string name="verb_group_2_desc">词尾是「る」，且倒数第二音在い或え段。(如: 食べる, 見る)</string>
+    <string name="verb_group_2_title">二类动词 (一段)：</string>
+    <string name="verb_group_3_desc">只有两个词：する (做), 来る (来)。</string>
+    <string name="verb_group_3_title">三类动词 (不规则)：</string>
+    <string name="verb_handbook_intro_desc">所有的变形规则都是基于这三类动词划分的，学习前必须熟记：</string>
+    <string name="verb_handbook_intro_title">必读：动词三大分类</string>
+    <string name="verb_handbook_warning_common">常见：帰る(回家)、切る(切)、知る(知道)、入る(进入)、走る(跑)</string>
+    <string name="verb_handbook_warning_desc">有极少数动词长着“二类动词”的脸（以「る」结尾且倒数第二音在「い/え」段），但它们其实是 一类动词！必须死记，否则变形全错。</string>
+    <string name="verb_handbook_warning_title">避坑警告：特殊一类动词</string>
+</resources>

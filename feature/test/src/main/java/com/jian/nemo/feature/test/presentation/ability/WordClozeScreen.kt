@@ -131,6 +131,7 @@ fun WordClozeScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
+                .background(containerColor)
                 .padding(
                     top = statusBarTop + 60.dp + 16.dp,
                     bottom = navBarBottom + 16.dp
@@ -1338,7 +1339,8 @@ private fun ClozeHistoryView(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop),
+                    .layerBackdrop(backdrop)
+                    .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     end = 16.dp,

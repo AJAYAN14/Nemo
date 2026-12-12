@@ -18,6 +18,7 @@ import com.jian.nemo.core.domain.repository.WordRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import javax.inject.Inject
@@ -98,7 +99,10 @@ class WordRepositoryImpl @Inject constructor(
     }
 
     override fun getDueWordsCount(today: Long): Flow<Int> {
-        return getDueWords(today).map { it.size }
+        return wordDao.getDueWordsCount(today)
+            .distinctUntilChanged()
+            .catch { emit(0) }
+            .flowOn(kotlinx.coroutines.Dispatchers.IO)
     }
 
     override fun getLearningWords(): Flow<List<Word>> {
@@ -121,6 +125,13 @@ class WordRepositoryImpl @Inject constructor(
             }.flowOn(kotlinx.coroutines.Dispatchers.IO)
     }
 
+    override fun getTodayLearnedWordsCount(today: Long): Flow<Int> {
+        return wordDao.getTodayLearnedWordsCount(today)
+            .distinctUntilChanged()
+            .catch { emit(0) }
+            .flowOn(kotlinx.coroutines.Dispatchers.IO)
+    }
+
     override fun getTodayReviewedWords(today: Long): Flow<List<Word>> {
         return wordDao.getTodayReviewedWords(today)
             .map { entities ->
@@ -129,6 +140,13 @@ class WordRepositoryImpl @Inject constructor(
             .catch { e ->
                 emit(emptyList())
             }.flowOn(kotlinx.coroutines.Dispatchers.IO)
+    }
+
+    override fun getTodayReviewedWordsCount(today: Long): Flow<Int> {
+        return wordDao.getTodayReviewedWordsCount(today)
+            .distinctUntilChanged()
+            .catch { emit(0) }
+            .flowOn(kotlinx.coroutines.Dispatchers.IO)
     }
 
     override fun getFavoriteWords(): Flow<List<Word>> {
@@ -184,6 +202,7 @@ class WordRepositoryImpl @Inject constructor(
 
     override fun getLearnedWordCount(): Flow<Int> {
         return wordDao.getLearnedWordCount()
+            .distinctUntilChanged()
             .catch { e ->
                 emit(0)
             }.flowOn(kotlinx.coroutines.Dispatchers.IO)

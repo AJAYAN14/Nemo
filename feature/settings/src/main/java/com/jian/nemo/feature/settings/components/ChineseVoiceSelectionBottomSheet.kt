@@ -1,5 +1,6 @@
 package com.jian.nemo.feature.settings.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,7 +71,8 @@ fun ChineseVoiceSelectionBottomSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(sheetBackdrop),
+                    .layerBackdrop(sheetBackdrop)
+                    .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     top = 72.dp,
                     bottom = navBarBottom + 24.dp

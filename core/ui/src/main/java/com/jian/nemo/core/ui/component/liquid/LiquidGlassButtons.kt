@@ -48,12 +48,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtMost
 import androidx.compose.ui.util.lerp
 import com.jian.nemo.core.designsystem.shape.Capsule
+import com.jian.nemo.core.designsystem.shape.RoundedRectangle as NemoRoundedRectangle
+import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.effects.vibrancy
 import com.kyant.backdrop.shadow.Shadow
+import com.kyant.capsule.ContinuousRoundedRectangle
+import com.kyant.shapes.Capsule as GlasmioCapsule
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.glass.GlassSurface
+import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
+import io.github.neoruaa.glasmio.glass.render.Backdrop as GlasmioBackdrop
+import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.unit.Density
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -155,6 +166,42 @@ import kotlin.math.tanh
  * @param content 按钮内容
  */
 @Composable
+internal fun rememberGlasmioBackdropAdapter(
+    legacyBackdrop: Backdrop?,
+    fallbackBackground: Color = MaterialTheme.colorScheme.screenBackground,
+): GlasmioBackdrop {
+    if (legacyBackdrop == null) {
+        return rememberCanvasBackdrop(fallbackBackground)
+    }
+    if (legacyBackdrop is com.kyant.backdrop.backdrops.LayerBackdrop) {
+        return legacyBackdrop.glasmioBackdrop
+    }
+    return remember(legacyBackdrop, fallbackBackground) {
+        object : GlasmioBackdrop {
+            override val isCoordinatesDependent: Boolean
+                get() = legacyBackdrop.isCoordinatesDependent
+
+            override fun DrawScope.drawBackdrop(
+                density: Density,
+                coordinates: LayoutCoordinates?,
+                layerBlock: (GraphicsLayerScope.() -> Unit)?,
+            ) {
+                drawRect(fallbackBackground)
+                with(legacyBackdrop) {
+                    drawBackdrop(density, coordinates, layerBlock)
+                }
+            }
+        }
+    }
+}
+
+private fun Shape.toGlasmioShape(): Shape = when (this) {
+    is Capsule -> GlasmioCapsule()
+    is NemoRoundedRectangle -> ContinuousRoundedRectangle(this.cornerRadius)
+    else -> this
+}
+
+@Composable
 fun LiquidGlassButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -172,10 +219,6 @@ fun LiquidGlassButton(
     content: @Composable RowScope.() -> Unit
 ) {
     val debouncedOnClick = rememberDebouncedOnClick(onClick = onClick)
-    val animationScope = rememberCoroutineScope()
-    val interactiveHighlight = remember(isInteractive, animationScope) {
-        if (isInteractive) InteractiveHighlight(animationScope = animationScope) else null
-    }
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     var isStylusHovered by remember(enableStylusEnhancement) { mutableStateOf(false) }
     val hoverProgress by animateFloatAsState(
@@ -183,120 +226,27 @@ fun LiquidGlassButton(
         animationSpec = tween(durationMillis = 140),
         label = "liquidGlassButtonStylusHover"
     )
+    val glasmioBackdrop = rememberGlasmioBackdropAdapter(backdrop)
+    val glasmioShape = remember(shape) { shape.toGlasmioShape() }
 
-    val glassRenderModifier = if (backdrop != null) {
-        Modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                if (!hasLens) vibrancy()
-                blur(2f.dp.toPx())
-                if (hasLens) {
-                    lens(
-                        12f.dp.toPx(),
-                        24f.dp.toPx(),
-                        chromaticAberration = chromaticAberration,
-                        saturation = 1.5f
-                    )
-                }
-            },
-            layerBlock = if (interactiveHighlight != null) {
-                {
-                    val width = size.width
-                    val height = size.height
-
-                    val progress = interactiveHighlight.pressProgress
-                    val scale = lerp(1f, 1f + 4f.dp.toPx() / size.height, progress)
-
-                    val maxOffset = size.minDimension
-                    val initialDerivative = 0.05f
-                    val offset = interactiveHighlight.offset
-                    translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
-                    translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
-
-                    val maxDragScale = 4f.dp.toPx() / size.height
-                    val offsetAngle = atan2(offset.y, offset.x)
-                    scaleX =
-                        scale +
-                                maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) *
-                                (width / height).fastCoerceAtMost(1f)
-                    scaleY =
-                        scale +
-                                maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
-                                (height / width).fastCoerceAtMost(1f)
-                }
-            } else {
-                null
-            },
-            onDrawSurface = {
-                if (tint.isSpecified) {
-                    drawRect(tint, blendMode = BlendMode.Hue)
-                    drawRect(tint.copy(alpha = tintAlpha))
-                }
-                if (surfaceColor.isSpecified) {
-                    drawRect(surfaceColor)
-                }
-            }
-        )
-    } else {
-        val fallbackBg = when {
-            tint.isSpecified -> tint.copy(alpha = tintAlpha)
-            surfaceColor.isSpecified -> surfaceColor
-            else -> Color.White.copy(alpha = if (isDark) 0.12f else 0.35f)
-        }
-        Modifier
-            .then(
-                if (interactiveHighlight != null) {
-                    Modifier.graphicsLayer {
-                        val width = size.width
-                        val height = size.height
-
-                        val progress = interactiveHighlight.pressProgress
-                        val scale = lerp(1f, 1f + 4f.dp.toPx() / size.height, progress)
-
-                        val maxOffset = size.minDimension
-                        val initialDerivative = 0.05f
-                        val offset = interactiveHighlight.offset
-                        translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
-                        translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
-
-                        val maxDragScale = 4f.dp.toPx() / size.height
-                        val offsetAngle = atan2(offset.y, offset.x)
-                        scaleX =
-                            scale +
-                                    maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) *
-                                    (width / height).fastCoerceAtMost(1f)
-                        scaleY =
-                            scale +
-                                    maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
-                                    (height / width).fastCoerceAtMost(1f)
-                    }
-                } else {
-                    Modifier
-                }
-            )
-            .clip(shape)
-            .background(fallbackBg, shape)
+    val isClear = !tint.isSpecified && !surfaceColor.isSpecified
+    val emphasis = if (tint.isSpecified) GlassEmphasis.Prominent else GlassEmphasis.Regular
+    val material = if (isClear) NavigationGlassMaterial.Clear else null
+    val resolvedSurfaceColor = when {
+        tint.isSpecified -> tint
+        else -> null
     }
 
-    Row(
+    GlassSurface(
         modifier = modifier
-            .then(
-                if (border != null) Modifier.border(border, shape) else Modifier
-            )
-            .then(glassRenderModifier)
+            .then(if (border != null) Modifier.border(border, glasmioShape) else Modifier)
             .then(
                 if (hoverProgress > 0f) {
-                    Modifier.stylusHoverOverlay(shape = shape, hoverProgress = hoverProgress, isDarkTheme = isDark)
-                } else {
-                    Modifier
-                }
-            )
-            .then(
-                if (interactiveHighlight != null) {
-                    Modifier
-                        .then(interactiveHighlight.modifier)
-                        .then(interactiveHighlight.gestureModifier)
+                    Modifier.stylusHoverOverlay(
+                        shape = glasmioShape,
+                        hoverProgress = hoverProgress,
+                        isDarkTheme = isDark
+                    )
                 } else {
                     Modifier
                 }
@@ -305,18 +255,36 @@ fun LiquidGlassButton(
                 enabled = enableStylusEnhancement,
                 onHoverChange = { isStylusHovered = it },
                 onStylusTap = debouncedOnClick
-            )
-            .clickable(
-                interactionSource = null,
-                indication = if (isInteractive) null else LocalIndication.current,
-                role = Role.Button,
-                onClick = debouncedOnClick
-            )
-            .padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content
-    )
+            ),
+        backdrop = glasmioBackdrop,
+        shape = glasmioShape,
+        navigationSurfaceColor = resolvedSurfaceColor,
+        emphasis = emphasis,
+        enabled = true,
+        sampleBackdrop = backdrop != null,
+        onClick = if (isInteractive) debouncedOnClick else null,
+        material = material,
+    ) {
+        Row(
+            modifier = Modifier
+                .then(
+                    if (!isInteractive) {
+                        Modifier.clickable(
+                            interactionSource = null,
+                            indication = LocalIndication.current,
+                            role = Role.Button,
+                            onClick = debouncedOnClick
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(contentPadding),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+            content = content
+        )
+    }
 }
 
 /**
@@ -683,7 +651,7 @@ private fun GraphicsLayerScope.applyIos27PressTransform(
         (height / width).fastCoerceAtMost(1f)
 }
 
-private fun Modifier.ios27RimOptics(
+internal fun Modifier.ios27RimOptics(
     shape: Shape,
     isDark: Boolean,
     isProminent: Boolean

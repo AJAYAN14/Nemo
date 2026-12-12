@@ -101,6 +101,9 @@ interface GrammarDao {
     @Query("SELECT raw_id FROM grammars WHERE id = :id LIMIT 1")
     suspend fun getRawIdByIdSync(id: Int): String?
 
+    @Query("SELECT id, raw_id FROM grammars WHERE id IN (:ids)")
+    suspend fun getIdAndRawIdsByIds(ids: List<Int>): List<GrammarIdRawIdTuple>
+
     @Transaction
     @Query("SELECT * FROM grammars WHERE id = :id LIMIT 1")
     suspend fun getGrammarWithUsagesSync(id: Int): GrammarWithUsages?
@@ -259,6 +262,16 @@ interface GrammarDao {
     """)
     fun getTodayLearnedGrammarsWithUsages(todayEpochDay: Long): Flow<List<GrammarWithUsages>>
 
+    @Query("""
+        SELECT COUNT(*) FROM grammar_study_states s
+        JOIN grammars g ON s.grammar_id = g.id
+        WHERE s.first_learned_date = :todayEpochDay
+        AND (s.is_skipped = 0 OR s.is_skipped IS NULL)
+        AND s.is_deleted = 0
+        AND g.is_delisted = 0
+    """)
+    fun getTodayLearnedGrammarsCount(todayEpochDay: Long): Flow<Int>
+
     @Transaction
     @Query("""
         SELECT g.* FROM grammars g
@@ -272,6 +285,18 @@ interface GrammarDao {
         ORDER BY g.id DESC
     """)
     fun getTodayReviewedGrammarsWithUsages(todayEpochDay: Long): Flow<List<GrammarWithUsages>>
+
+    @Query("""
+        SELECT COUNT(*) FROM grammar_study_states s
+        JOIN grammars g ON s.grammar_id = g.id
+        WHERE s.last_reviewed_date = :todayEpochDay
+        AND s.repetition_count > 0
+        AND s.first_learned_date < :todayEpochDay
+        AND (s.is_skipped = 0 OR s.is_skipped IS NULL)
+        AND s.is_deleted = 0
+        AND g.is_delisted = 0
+    """)
+    fun getTodayReviewedGrammarsCount(todayEpochDay: Long): Flow<Int>
 
     @Transaction
     @Query("""
@@ -702,4 +727,10 @@ data class GrammarReviewForecastTuple(
 data class GrammarLevelCountTuple(
     val level: String,
     val count: Int
+)
+
+data class GrammarIdRawIdTuple(
+    val id: Int,
+    @androidx.room.ColumnInfo(name = "raw_id")
+    val rawId: String
 )

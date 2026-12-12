@@ -44,6 +44,7 @@ import io.ktor.http.ContentType
 import java.io.File
 import javax.inject.Inject
 import com.jian.nemo.core.common.di.ApplicationScope
+import com.jian.nemo.core.domain.repository.AvatarStorageRepository
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.LibraryPreloadCache
 import com.jian.nemo.core.domain.repository.UserScopedCacheCleaner
@@ -64,6 +65,7 @@ class AuthRepositoryImpl @Inject constructor(
     private val dictionarySyncManager: dagger.Lazy<DictionarySyncManager>,
     private val libraryPreloadCache: LibraryPreloadCache,
     private val userScopedCacheCleaners: Set<@JvmSuppressWildcards UserScopedCacheCleaner>,
+    private val avatarStorageRepository: AvatarStorageRepository,
     @ApplicationScope private val externalScope: CoroutineScope
 ) : AuthRepository {
 
@@ -301,6 +303,9 @@ class AuthRepositoryImpl @Inject constructor(
             val publicUrl = bucket.publicUrl(path)
             val timestamp = System.currentTimeMillis()
             val versionedUrl = "$publicUrl?t=$timestamp"
+            runCatching {
+                avatarStorageRepository.seedRemoteAvatarMirror(versionedUrl, file.absolutePath)
+            }
             updateUserAvatarUrl(versionedUrl)
 
             val obsoletePaths = AvatarImageCompressor.SUPPORTED_EXTENSIONS

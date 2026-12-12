@@ -74,10 +74,10 @@ class GetLearningStatsUseCase @Inject constructor(
             val dueCountsFlow = combine(
                 wordRepository.getDueWordsCount(today),
                 grammarRepository.getDueGrammarsCount(today),
-                wordRepository.getTodayLearnedWords(today).map { it.size },
-                grammarRepository.getTodayLearnedGrammars(today).map { it.size },
-                wordRepository.getTodayReviewedWords(today).map { it.size },
-                grammarRepository.getTodayReviewedGrammars(today).map { it.size }
+                wordRepository.getTodayLearnedWordsCount(today),
+                grammarRepository.getTodayLearnedGrammarsCount(today),
+                wordRepository.getTodayReviewedWordsCount(today),
+                grammarRepository.getTodayReviewedGrammarsCount(today)
             ) { args: Array<Int> ->
                 DueCountsData(
                     dueWords = args[0],
@@ -91,8 +91,8 @@ class GetLearningStatsUseCase @Inject constructor(
 
             // 已掌握数量 (repetitionCount > 0 且未跳过) & 总数
             val totalAndMasteredFlow = combine(
-                wordRepository.getAllLearnedWords().map { it.size },
-                grammarRepository.getAllLearnedGrammars().map { it.size },
+                wordRepository.getLearnedWordCount(),
+                grammarRepository.getLearnedGrammarCount(),
                 wordRepository.getWordTotalCountsByLevel(),
                 grammarRepository.getGrammarTotalCountsByLevel()
             ) { masteredWords, masteredGrammars, wordCountsByLevel, grammarCountsByLevel ->

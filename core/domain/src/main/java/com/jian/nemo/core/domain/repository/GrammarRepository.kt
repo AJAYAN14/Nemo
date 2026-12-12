@@ -4,6 +4,7 @@ import com.jian.nemo.core.common.Result
 import com.jian.nemo.core.domain.model.Grammar
 import com.jian.nemo.core.domain.model.ReviewForecast
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * 语法 Repository 接口
@@ -60,9 +61,21 @@ interface GrammarRepository {
     fun getTodayLearnedGrammars(today: Long): Flow<List<Grammar>>
 
     /**
+     * 获取今日首次学习的语法数量
+     */
+    fun getTodayLearnedGrammarsCount(today: Long): Flow<Int> =
+        getTodayLearnedGrammars(today).map { it.size }
+
+    /**
      * 获取今日复习过的语法
      */
     fun getTodayReviewedGrammars(today: Long): Flow<List<Grammar>>
+
+    /**
+     * 获取今日复习过的语法数量
+     */
+    fun getTodayReviewedGrammarsCount(today: Long): Flow<Int> =
+        getTodayReviewedGrammars(today).map { it.size }
 
 
     /**

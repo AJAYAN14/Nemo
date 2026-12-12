@@ -1,7 +1,6 @@
 package com.jian.nemo.feature.learning.presentation
 
 import android.content.Context
-import com.jian.nemo.core.data.manager.CloudBackupManager
 import com.jian.nemo.core.domain.model.Grammar
 import com.jian.nemo.core.domain.model.LearningMode
 import com.jian.nemo.core.domain.model.Word
@@ -109,7 +108,6 @@ class LearningViewModelSoundEffectTest {
             learningTtsManager = learningTtsManager,
             playSoundEffectUseCase = playSoundEffectUseCase,
             contentReportRepository = mockk<ContentReportRepository>(relaxed = true),
-            cloudBackupManager = mockk<CloudBackupManager>(relaxed = true),
             reviewLogRepository = mockk<ReviewLogRepository>(relaxed = true),
             getLearningStatsUseCase = getLearningStatsUseCase,
             sessionStatsManager = mockk<LearningSessionStatsManager>(relaxed = true),

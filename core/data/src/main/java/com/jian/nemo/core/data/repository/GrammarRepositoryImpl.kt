@@ -13,6 +13,7 @@ import com.jian.nemo.core.domain.repository.GrammarRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flowOn
 import javax.inject.Inject
@@ -81,7 +82,10 @@ class GrammarRepositoryImpl @Inject constructor(
     }
 
     override fun getDueGrammarsCount(today: Long): Flow<Int> {
-        return getDueGrammars(today).map { it.size }
+        return grammarDao.getDueGrammarsCount(today)
+            .distinctUntilChanged()
+            .catch { emit(0) }
+            .flowOn(Dispatchers.IO)
     }
 
     override fun getLearningGrammars(): Flow<List<Grammar>> {
@@ -108,7 +112,14 @@ class GrammarRepositoryImpl @Inject constructor(
             .catch { e ->
                 println("❌ 获取今日学习语法失败: error=${e.message}")
                 emit(emptyList())
-            }
+            }.flowOn(Dispatchers.IO)
+    }
+
+    override fun getTodayLearnedGrammarsCount(today: Long): Flow<Int> {
+        return grammarDao.getTodayLearnedGrammarsCount(today)
+            .distinctUntilChanged()
+            .catch { emit(0) }
+            .flowOn(Dispatchers.IO)
     }
 
     override fun getTodayReviewedGrammars(today: Long): Flow<List<Grammar>> {
@@ -117,7 +128,14 @@ class GrammarRepositoryImpl @Inject constructor(
             .catch { e ->
                 println("❌ 获取今日复习语法失败: error=${e.message}")
                 emit(emptyList())
-            }
+            }.flowOn(Dispatchers.IO)
+    }
+
+    override fun getTodayReviewedGrammarsCount(today: Long): Flow<Int> {
+        return grammarDao.getTodayReviewedGrammarsCount(today)
+            .distinctUntilChanged()
+            .catch { emit(0) }
+            .flowOn(Dispatchers.IO)
     }
 
     override fun getFavoriteGrammars(): Flow<List<Grammar>> {
@@ -150,6 +168,7 @@ class GrammarRepositoryImpl @Inject constructor(
 
     override fun getLearnedGrammarCount(): Flow<Int> {
         return grammarDao.getLearnedGrammarCount()
+            .distinctUntilChanged()
             .catch { e ->
                 println("❌ 获取已学语法总数失败: error=${e.message}")
                 emit(0)

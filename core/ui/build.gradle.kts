@@ -6,10 +6,10 @@ plugins {
 
 android {
     namespace = "com.jian.nemo.core.ui"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
-        minSdk = 24
+        minSdk = 26
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
@@ -53,6 +53,7 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
+    api(project(":glasmio-ui"))
     api(libs.haze)
 
     debugImplementation(libs.androidx.compose.ui.tooling)

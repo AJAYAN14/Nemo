@@ -1,6 +1,7 @@
 package com.jian.nemo.core.data.repository
 
 import com.jian.nemo.core.domain.model.AppNotification
+import com.jian.nemo.core.domain.repository.NotificationRepository
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
@@ -19,14 +20,14 @@ import javax.inject.Singleton
 class NotificationRepositoryImpl @Inject constructor(
     private val supabaseClient: SupabaseClient,
     private val settingsRepository: SettingsRepository
-) {
+) : NotificationRepository {
 
     /**
      * 获取第一条未读且有效的通知
      *
      * @return 未读通知，若无则返回 null
      */
-    suspend fun getActiveNotification(): AppNotification? = withContext(Dispatchers.IO) {
+    override suspend fun getActiveNotification(): AppNotification? = withContext(Dispatchers.IO) {
         try {
             val all = supabaseClient.postgrest["notifications"]
                 .select {
@@ -47,7 +48,7 @@ class NotificationRepositoryImpl @Inject constructor(
     /**
      * 标记通知为已读
      */
-    suspend fun dismiss(id: String) {
+    override suspend fun dismiss(id: String) {
         settingsRepository.addDismissedNotificationId(id)
     }
 }

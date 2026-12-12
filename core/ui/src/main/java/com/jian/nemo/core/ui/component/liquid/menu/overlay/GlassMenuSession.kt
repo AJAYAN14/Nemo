@@ -247,6 +247,13 @@ internal class GlassMenuSession(
         )
     }
 
+    fun fillBackdropClipBounds(out: RectF) {
+        out.set(captureBounds)
+        if (subProgress.value > 0.001f && !subCaptureBounds.isEmpty) {
+            out.union(subCaptureBounds)
+        }
+    }
+
     private fun liveBounds(out: RectF) {
         out.set(motion.frame.bounds)
         jelly.deformMenu(out, if (opensFromRight) -1f else 1f, if (opensAbove) -1f else 1f, density, anchor.config.jelly)

@@ -29,7 +29,6 @@ import com.jian.nemo.core.domain.usecase.word.GetNewWordsUseCase
 import com.jian.nemo.core.domain.usecase.word.GetTodayLearnedWordsCountUseCase
 import com.jian.nemo.core.domain.usecase.word.UpdateWordUseCase
 import com.jian.nemo.core.domain.repository.ContentReportRepository
-import com.jian.nemo.core.data.manager.CloudBackupManager
 import com.jian.nemo.core.domain.sync.SyncEventBus
 import com.jian.nemo.core.ui.component.dialog.BonusMode
 import com.jian.nemo.feature.learning.domain.LearningSessionPolicy
@@ -111,7 +110,6 @@ class LearningViewModel @Inject constructor(
     private val learningTtsManager: LearningTtsManager,
     private val playSoundEffectUseCase: PlaySoundEffectUseCase,
     private val contentReportRepository: ContentReportRepository,
-    private val cloudBackupManager: CloudBackupManager,
     private val reviewLogRepository: com.jian.nemo.core.domain.repository.ReviewLogRepository,
     private val getLearningStatsUseCase: com.jian.nemo.core.domain.usecase.statistics.GetLearningStatsUseCase,
     private val sessionStatsManager: LearningSessionStatsManager,
@@ -156,7 +154,7 @@ class LearningViewModel @Inject constructor(
     private val statsTimerDelegate = StatsTimerDelegate(
         wordRepository, grammarRepository,
         getTodayLearnedWordsCountUseCase, getTodayLearnedGrammarsCountUseCase,
-        cloudBackupManager, learningTtsManager, sessionState, this, viewModelScope,
+        learningTtsManager, sessionState, this, viewModelScope,
         undoDelegate, queueNavigationDelegate, sessionStatsManager,
     )
     init {
@@ -193,7 +191,7 @@ class LearningViewModel @Inject constructor(
         sessionLoader, learningSessionPolicy, wordRepository, grammarRepository,
         getNewWordsUseCase, getDueWordsUseCase, getLearningWordsUseCase, getTodayLearnedWordsCountUseCase,
         getNewGrammarsUseCase, getDueGrammarsUseCase, getLearningGrammarsUseCase, getTodayLearnedGrammarsCountUseCase,
-        settingsRepository, cloudBackupManager,
+        settingsRepository,
         sessionState, this, viewModelScope,
         settingsDelegate, undoDelegate, statsTimerDelegate, queueNavigationDelegate, srsIntervalPreview,
         dictionarySyncManager = dictionarySyncManager,

@@ -50,6 +50,10 @@ import com.jian.nemo.core.domain.repository.AvatarStorageRepository
 import com.jian.nemo.core.data.repository.DefaultAvatarStorageRepository
 import com.jian.nemo.core.data.sync.RealtimeSyncEngine
 import com.jian.nemo.core.domain.sync.RealtimeSyncController
+import com.jian.nemo.core.data.repository.NotificationRepositoryImpl
+import com.jian.nemo.core.domain.repository.NotificationRepository
+import com.jian.nemo.core.data.util.AIClient
+import com.jian.nemo.core.domain.service.AIService
 
 /**
  * Repository 依赖注入模块
@@ -239,4 +243,16 @@ abstract class RepositoryModule {
     abstract fun bindCloudBackupCacheCleaner(
         impl: CloudBackupManager
     ): UserScopedCacheCleaner
+
+    @Binds
+    @Singleton
+    abstract fun bindNotificationRepository(
+        impl: NotificationRepositoryImpl
+    ): NotificationRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindAIService(
+        impl: AIClient
+    ): AIService
 }

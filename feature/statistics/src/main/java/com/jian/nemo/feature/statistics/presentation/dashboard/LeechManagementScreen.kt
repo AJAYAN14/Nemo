@@ -133,6 +133,7 @@ fun LeechManagementScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop)
+                    .background(backgroundColor)
                     .padding(
                         top = statusBarTop + 60.dp + 16.dp,
                         bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp

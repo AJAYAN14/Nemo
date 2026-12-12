@@ -17,31 +17,32 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.request.CachePolicy
+import coil.request.ImageRequest
 import com.jian.nemo.core.ui.R
 import com.jian.nemo.core.designsystem.theme.UiPalette
+import com.jian.nemo.core.ui.util.AvatarCache
+import com.jian.nemo.core.ui.util.AvatarLoadState
+import com.jian.nemo.core.ui.util.PresetAvatars
 
 /**
  * 可复用的头像组件
- * 支持图片头像和基于用户名的文字头像
  *
- * @param username 用户名，用于生成文字头像
- * @param avatarPath 头像图片路径，如果为空则显示文字头像
+ * @param username 用户名，用于生成默认兜底预设头像
+ * @param avatarPath 头像图片路径（预设标识、本地文件路径或远程 URL）
  * @param size 头像大小
- * @param borderWidth 边框宽度，默认为0
+ * @param borderWidth 边框宽度，默认为 0
  * @param borderColor 边框颜色
  * @param padding 头像与边框之间的内边距
  * @param useGradientBorder 是否使用渐变色边框
@@ -62,20 +63,22 @@ fun AvatarImage(
 ) {
     val context = LocalContext.current
     val fallbackPreset = remember(username) {
-        com.jian.nemo.core.ui.util.PresetAvatars.getRecommendedForUser(username)
+        PresetAvatars.getRecommendedForUser(username)
     }
 
     val presetAvatar = remember(avatarPath) {
-        com.jian.nemo.core.ui.util.PresetAvatars.getPresetId(avatarPath)?.let {
-            com.jian.nemo.core.ui.util.PresetAvatars.getById(it)
+        PresetAvatars.getPresetId(avatarPath)?.let {
+            PresetAvatars.getById(it)
         }
     }
 
-    val isImageAvatar = !avatarPath.isNullOrEmpty() && !com.jian.nemo.core.ui.util.PresetAvatars.isPreset(avatarPath)
+    val isImageAvatar = !avatarPath.isNullOrEmpty() && !PresetAvatars.isPreset(avatarPath)
 
     val gradientColors = remember {
         UiPalette.AvatarGlowGradient
     }
+
+    val placeholderColor = MaterialTheme.colorScheme.surfaceVariant
 
     Box(
         modifier = modifier
@@ -105,7 +108,6 @@ fun AvatarImage(
         contentAlignment = Alignment.Center
     ) {
         val safeSize: Dp = size - (borderWidth * 2) - (padding * 2)
-        val innerSize = safeSize * 0.4f
 
         Box(
             modifier = Modifier
@@ -117,53 +119,125 @@ fun AvatarImage(
                 presetAvatar != null -> {
                     PresetAvatarContent(
                         preset = presetAvatar,
-                        shape = shape,
-                        targetSize = safeSize
+                        shape = shape
                     )
                 }
-                isImageAvatar -> {
-                    val resolvedAvatarPath = remember(avatarPath) {
-                        upgradeGoogleAvatarUrl(avatarPath)
+                isImageAvatar && AvatarCache.isRemoteUrl(avatarPath) -> {
+                    val resolvedUrl = remember(avatarPath) {
+                        AvatarCache.normalizeAvatarUrl(avatarPath) ?: avatarPath!!
                     }
-                    val request = remember(resolvedAvatarPath, context) {
-                        coil.request.ImageRequest.Builder(context)
-                            .data(resolvedAvatarPath)
-                            .crossfade(200)
-                            .diskCachePolicy(coil.request.CachePolicy.ENABLED)
-                            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
+                    val loadStateFlow = remember(resolvedUrl, context) {
+                        AvatarCache.observeRemoteAvatar(context, resolvedUrl)
+                    }
+                    val loadState by loadStateFlow.collectAsState()
+
+                    val lifecycleOwner = LocalLifecycleOwner.current
+                    DisposableEffect(lifecycleOwner, resolvedUrl, context) {
+                        val observer = LifecycleEventObserver { _, event ->
+                            if (event == Lifecycle.Event.ON_RESUME) {
+                                AvatarCache.retryIfFailed(context, resolvedUrl)
+                            }
+                        }
+                        lifecycleOwner.lifecycle.addObserver(observer)
+                        onDispose {
+                            lifecycleOwner.lifecycle.removeObserver(observer)
+                        }
+                    }
+
+                    when (val state = loadState) {
+                        AvatarLoadState.Loading -> {
+                            AvatarLoadingPlaceholder(
+                                color = placeholderColor,
+                                shape = shape
+                            )
+                        }
+                        is AvatarLoadState.Ready -> {
+                            val localFile = state.localFile
+                            val cacheKey = remember(localFile.absolutePath, localFile.lastModified()) {
+                                "avatar_mirror_${localFile.name}_${localFile.lastModified()}"
+                            }
+                            val request = remember(localFile.absolutePath, cacheKey, context) {
+                                ImageRequest.Builder(context)
+                                    .data(localFile)
+                                    .memoryCacheKey(cacheKey)
+                                    .diskCachePolicy(CachePolicy.DISABLED)
+                                    .memoryCachePolicy(CachePolicy.ENABLED)
+                                    .build()
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(placeholderColor, shape)
+                            ) {
+                                AsyncImage(
+                                    model = request,
+                                    contentDescription = context.getString(R.string.core_ui_avatar_cd_image, username),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .clip(shape),
+                                    contentScale = ContentScale.Crop,
+                                    filterQuality = FilterQuality.High,
+                                    onState = { painterState ->
+                                        if (painterState is AsyncImagePainter.State.Error) {
+                                            AvatarCache.markMirrorCorrupted(context, resolvedUrl)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        AvatarLoadState.Failed -> {
+                            PresetAvatarContent(
+                                preset = fallbackPreset,
+                                shape = shape
+                            )
+                        }
+                    }
+                }
+                isImageAvatar -> {
+                    val localPath = avatarPath!!
+                    val request = remember(localPath, context) {
+                        ImageRequest.Builder(context)
+                            .data(localPath)
+                            .diskCachePolicy(CachePolicy.ENABLED)
+                            .memoryCachePolicy(CachePolicy.ENABLED)
                             .build()
                     }
 
-                    var isError by remember(resolvedAvatarPath) { mutableStateOf(false) }
+                    var isError by remember(localPath) { mutableStateOf(false) }
 
                     if (isError) {
                         PresetAvatarContent(
                             preset = fallbackPreset,
-                            shape = shape,
-                            targetSize = safeSize
+                            shape = shape
                         )
                     } else {
-                        AsyncImage(
-                            model = request,
-                            contentDescription = context.getString(R.string.core_ui_avatar_cd_image, username),
+                        Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .clip(shape),
-                            contentScale = ContentScale.Crop,
-                            filterQuality = FilterQuality.High,
-                            onState = { state ->
-                                if (state is coil.compose.AsyncImagePainter.State.Error) {
-                                    isError = true
+                                .background(placeholderColor, shape)
+                        ) {
+                            AsyncImage(
+                                model = request,
+                                contentDescription = context.getString(R.string.core_ui_avatar_cd_image, username),
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(shape),
+                                contentScale = ContentScale.Crop,
+                                filterQuality = FilterQuality.High,
+                                onState = { painterState ->
+                                    if (painterState is AsyncImagePainter.State.Error) {
+                                        isError = true
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     }
                 }
                 else -> {
                     PresetAvatarContent(
                         preset = fallbackPreset,
-                        shape = shape,
-                        targetSize = safeSize
+                        shape = shape
                     )
                 }
             }
@@ -172,80 +246,29 @@ fun AvatarImage(
 }
 
 @Composable
-private fun PresetAvatarContent(
-    preset: com.jian.nemo.core.ui.util.PresetAvatars.PresetAvatar,
-    shape: Shape,
-    targetSize: Dp
+private fun AvatarLoadingPlaceholder(
+    color: Color,
+    shape: Shape
 ) {
-    if (LocalInspectionMode.current) {
-        Image(
-            painter = painterResource(id = preset.drawableRes),
-            contentDescription = stringResource(id = preset.nameRes),
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .clip(shape)
-        )
-        return
-    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(shape)
+            .background(color)
+    )
+}
 
-    val context = LocalContext.current
-    val targetPx = with(LocalDensity.current) { targetSize.roundToPx().coerceAtLeast(64) }
-    val request = remember(preset.drawableRes, targetPx, context) {
-        coil.request.ImageRequest.Builder(context)
-            .data(preset.drawableRes)
-            .size(targetPx, targetPx)
-            .precision(coil.size.Precision.EXACT)
-            .memoryCachePolicy(coil.request.CachePolicy.ENABLED)
-            .build()
-    }
-
-    AsyncImage(
-        model = request,
+@Composable
+private fun PresetAvatarContent(
+    preset: PresetAvatars.PresetAvatar,
+    shape: Shape
+) {
+    Image(
+        painter = painterResource(id = preset.drawableRes),
         contentDescription = stringResource(id = preset.nameRes),
         contentScale = ContentScale.Crop,
-        filterQuality = FilterQuality.High,
         modifier = Modifier
             .fillMaxSize()
             .clip(shape)
     )
-}
-
-private val GOOGLE_AVATAR_EQUALS_SIZE_REGEX = Regex("=s(\\d+)(-[^&/?#]+)?")
-private val GOOGLE_AVATAR_QUERY_SIZE_REGEX = Regex("([?&]sz=)(\\d+)")
-private val GOOGLE_AVATAR_PATH_SIZE_REGEX = Regex("/s(\\d+)(-c)?/")
-private const val GOOGLE_AVATAR_MIN_SIZE_PX = 512
-
-private fun upgradeGoogleAvatarUrl(url: String?): String? {
-    if (url.isNullOrBlank()) return url
-    if (!url.contains("googleusercontent.com", ignoreCase = true)) return url
-
-    var upgraded = GOOGLE_AVATAR_EQUALS_SIZE_REGEX.replace(url) { match ->
-        val currentSize = match.groupValues[1].toIntOrNull() ?: 0
-        if (currentSize >= GOOGLE_AVATAR_MIN_SIZE_PX) {
-            match.value
-        } else {
-            "=s$GOOGLE_AVATAR_MIN_SIZE_PX${match.groupValues[2]}"
-        }
-    }
-    if (upgraded != url) return upgraded
-
-    upgraded = GOOGLE_AVATAR_QUERY_SIZE_REGEX.replace(url) { match ->
-        val currentSize = match.groupValues[2].toIntOrNull() ?: 0
-        if (currentSize >= GOOGLE_AVATAR_MIN_SIZE_PX) {
-            match.value
-        } else {
-            "${match.groupValues[1]}$GOOGLE_AVATAR_MIN_SIZE_PX"
-        }
-    }
-    if (upgraded != url) return upgraded
-
-    return GOOGLE_AVATAR_PATH_SIZE_REGEX.replace(url) { match ->
-        val currentSize = match.groupValues[1].toIntOrNull() ?: 0
-        if (currentSize >= GOOGLE_AVATAR_MIN_SIZE_PX) {
-            match.value
-        } else {
-            "/s$GOOGLE_AVATAR_MIN_SIZE_PX${match.groupValues[2]}/"
-        }
-    }
 }

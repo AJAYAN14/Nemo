@@ -18,6 +18,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileNotFoundException
+import java.security.MessageDigest
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -40,6 +41,8 @@ class DefaultAvatarStorageRepository @Inject constructor(
     companion object {
         private const val CAMERA_TEMP_DIR_NAME = "camera_avatars"
         private const val STAGING_TEMP_DIR_NAME = "avatar_staging"
+        private const val MIRROR_DIR_NAME = "avatar_mirrors"
+        private const val MAX_MIRROR_FILES = 5
     }
 
     override suspend fun saveAvatarFromUri(uriString: String): AvatarStorageResult =
@@ -199,6 +202,62 @@ class DefaultAvatarStorageRepository @Inject constructor(
             }
             Unit
         }
+
+    override suspend fun seedRemoteAvatarMirror(remoteUrl: String, sourceFilePath: String) =
+        withContext(ioDispatcher) {
+            if (remoteUrl.isBlank() || sourceFilePath.isBlank()) return@withContext
+            val sourceFile = File(sourceFilePath)
+            if (!sourceFile.exists() || sourceFile.length() <= 0L) return@withContext
+
+            val mirrorDir = File(context.filesDir, MIRROR_DIR_NAME)
+            if (!mirrorDir.exists() && !mirrorDir.mkdirs()) return@withContext
+
+            val targetFile = File(mirrorDir, "mirror_${sha256Prefix(remoteUrl)}.img")
+            val tempFile = File(mirrorDir, "${targetFile.name}.${System.nanoTime()}.tmp")
+            try {
+                sourceFile.copyTo(tempFile, overwrite = true)
+                if (targetFile.exists()) {
+                    runCatching { targetFile.delete() }
+                }
+                if (!tempFile.renameTo(targetFile)) {
+                    tempFile.copyTo(targetFile, overwrite = true)
+                    runCatching { tempFile.delete() }
+                }
+                targetFile.setLastModified(System.currentTimeMillis())
+                pruneOldMirrors(mirrorDir, keepFile = targetFile)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                if (tempFile.exists()) {
+                    runCatching { tempFile.delete() }
+                }
+            }
+            Unit
+        }
+
+    private fun pruneOldMirrors(dir: File, keepFile: File) {
+        val mirrors = dir.listFiles { file ->
+            file.isFile && file.name.startsWith("mirror_") && file.name.endsWith(".img")
+        } ?: return
+        if (mirrors.size <= MAX_MIRROR_FILES) return
+
+        mirrors
+            .filter { it.absolutePath != keepFile.absolutePath }
+            .sortedByDescending { it.lastModified() }
+            .drop(MAX_MIRROR_FILES - 1)
+            .forEach { obsolete -> runCatching { obsolete.delete() } }
+    }
+
+    private fun sha256Prefix(input: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        return buildString(24) {
+            for (i in 0 until 12) {
+                val hex = (digest[i].toInt() and 0xFF).toString(16)
+                if (hex.length == 1) append('0')
+                append(hex)
+            }
+        }
+    }
 
     private fun queryKnownSizeBytes(uri: Uri): Long? {
         val queriedSize = runCatching {

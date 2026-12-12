@@ -644,14 +644,25 @@ class RealtimeSyncEngine @Inject constructor(
         isCleared: Boolean,
         lastModifiedTime: Long,
         triggerPush: Boolean = true
-    ) {
-        val userId = resolveBoundUserId() ?: return
+    ) = withContext(Dispatchers.IO) {
+        val userId = resolveBoundUserId() ?: return@withContext
         val deviceId = metadataStore.getOrCreateDeviceId()
 
-        val idToRawMap = if (mode == "word") {
-            wordDao.getAllWordsSync().associate { it.id to it.rawId }
+        val idToRawMap = if (isCleared) {
+            emptyMap()
         } else {
-            grammarDao.getAllGrammarsSync().associate { it.id to it.rawId }
+            val targetIds = (ids + steps.keys).distinct()
+            if (targetIds.isEmpty()) {
+                emptyMap()
+            } else if (mode == "word") {
+                targetIds.chunked(900)
+                    .flatMap { chunk -> wordDao.getIdAndRawIdsByIds(chunk) }
+                    .associate { it.id to it.rawId }
+            } else {
+                targetIds.chunked(900)
+                    .flatMap { chunk -> grammarDao.getIdAndRawIdsByIds(chunk) }
+                    .associate { it.id to it.rawId }
+            }
         }
 
         val rawIds = if (isCleared) emptyList() else ids.mapNotNull { idToRawMap[it] }

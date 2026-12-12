@@ -94,7 +94,8 @@ fun AbilityWorkshopScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop, enabled = isTransitionSettled),
+                .layerBackdrop(backdrop, enabled = isTransitionSettled)
+                .background(backgroundColor),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,

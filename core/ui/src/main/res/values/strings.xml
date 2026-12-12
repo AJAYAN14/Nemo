@@ -207,4 +207,15 @@
     <string name="report_err_other">其他问题</string>
     <string name="report_other_desc_required">请详细描述错误内容（必填，100字以内）</string>
     <string name="report_other_desc_placeholder">补充具体错误细节（选填，100字以内）</string>
+
+    <!-- 强制推送通知弹窗 -->
+    <string name="core_ui_notification_btn_got_it">我知道了</string>
+
+    <!-- 跟打练习弹窗 -->
+    <string name="core_ui_typing_dialog_title">跟打练习</string>
+    <string name="core_ui_typing_label_kana">假名</string>
+    <string name="core_ui_typing_label_kanji">汉字</string>
+    <string name="core_ui_typing_btn_clear">清空</string>
+    <string name="core_ui_typing_feedback_correct">回答正确！</string>
+    <string name="core_ui_typing_feedback_wrong">回答错误，请检查您的输入</string>
 </resources>

@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.kotlin.serialization)
 }
 
 android {
@@ -45,10 +44,10 @@ android {
 dependencies {
     // Core modules
 
+    implementation(project(":core:common"))
     implementation(project(":core:domain"))
     implementation(project(":core:ui"))
     implementation(project(":core:designsystem"))
-    implementation(project(":core:data"))
 
     // AndroidX Core
     implementation(libs.androidx.core.ktx)
@@ -65,7 +64,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.konfetti.compose)
-    implementation(libs.lottie.compose)
 
     // Hilt
     implementation(libs.hilt.android)
@@ -91,9 +89,6 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
-
-    // Serialization
-    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
     // Hilt Testing
     androidTestImplementation(libs.hilt.android.testing)

@@ -6,6 +6,7 @@ import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.domain.model.ReviewForecast
 import com.jian.nemo.core.domain.model.TestRecord
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 /**
  * 单词 Repository 接口
@@ -53,9 +54,21 @@ interface WordRepository {
     fun getTodayLearnedWords(today: Long): Flow<List<Word>>
 
     /**
+     * 获取今日首次学习的单词数量
+     */
+    fun getTodayLearnedWordsCount(today: Long): Flow<Int> =
+        getTodayLearnedWords(today).map { it.size }
+
+    /**
      * 获取今日复习过的单词
      */
     fun getTodayReviewedWords(today: Long): Flow<List<Word>>
+
+    /**
+     * 获取今日复习过的单词数量
+     */
+    fun getTodayReviewedWordsCount(today: Long): Flow<Int> =
+        getTodayReviewedWords(today).map { it.size }
 
     /**
      * 获取收藏的单词

@@ -115,7 +115,7 @@ class SettingsRepositoryImpl @Inject constructor(
 /** 每日学习目标 Flow */
     override val dailyGoalFlow: Flow<Int> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.DAILY_GOAL] ?: 20
-    }
+    }.distinctUntilChanged()
 
     /**
      * 设置每日目标 (立即生效)
@@ -134,7 +134,7 @@ class SettingsRepositoryImpl @Inject constructor(
     /** 每日语法学习目标 Flow */
     override val grammarDailyGoalFlow: Flow<Int> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.GRAMMAR_DAILY_GOAL] ?: 10
-    }
+    }.distinctUntilChanged()
 
     /** 默认加餐单组数量 Flow */
     override val defaultBonusBatchSizeFlow: Flow<Int> = dataStore.data.map { preferences ->
@@ -237,7 +237,7 @@ class SettingsRepositoryImpl @Inject constructor(
         } else {
             null  // null = 跟随系统
         }
-    }
+    }.distinctUntilChanged()
 
     /**
      * 设置深色模式
@@ -302,7 +302,7 @@ class SettingsRepositoryImpl @Inject constructor(
     /** 学习日重置时间 Flow (默认 4:00) */
     override val learningDayResetHourFlow: Flow<Int> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.LEARNING_DAY_RESET_HOUR] ?: 4
-    }
+    }.distinctUntilChanged()
 
     /**
      * 设置学习日重置时间
@@ -843,7 +843,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val lastLearningModeFlow: Flow<String> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.LAST_LEARNING_MODE] ?: "word"
-    }
+    }.distinctUntilChanged()
 
     override suspend fun setLastLearningMode(mode: String) {
         dataStore.edit { preferences ->
@@ -1153,13 +1153,15 @@ class SettingsRepositoryImpl @Inject constructor(
 
     // ========== Leech/Lapse Management (Phase 3) ==========
 
-    override val wordLapsesFlow: Flow<Map<Int, Int>> = dataStore.data.map { preferences ->
-        parseLapseMap(preferences[PreferencesKeys.KEY_WORD_LAPSES])
-    }
+    override val wordLapsesFlow: Flow<Map<Int, Int>> = dataStore.data
+        .map { preferences -> preferences[PreferencesKeys.KEY_WORD_LAPSES] }
+        .distinctUntilChanged()
+        .map { parseLapseMap(it) }
 
-    override val grammarLapsesFlow: Flow<Map<Int, Int>> = dataStore.data.map { preferences ->
-        parseLapseMap(preferences[PreferencesKeys.KEY_GRAMMAR_LAPSES])
-    }
+    override val grammarLapsesFlow: Flow<Map<Int, Int>> = dataStore.data
+        .map { preferences -> preferences[PreferencesKeys.KEY_GRAMMAR_LAPSES] }
+        .distinctUntilChanged()
+        .map { parseLapseMap(it) }
 
     override suspend fun incrementWordLapse(wordId: Int) {
         dataStore.edit { preferences ->
@@ -1396,7 +1398,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val leechThresholdFlow: Flow<Int> = dataStore.data.map { preferences ->
         (preferences[PreferencesKeys.LEECH_THRESHOLD] ?: 5).coerceAtLeast(1)
-    }
+    }.distinctUntilChanged()
 
     override suspend fun setLeechThreshold(threshold: Int) {
         val validThreshold = threshold.coerceAtLeast(1)
@@ -1409,7 +1411,7 @@ class SettingsRepositoryImpl @Inject constructor(
     override val leechActionFlow: Flow<String> = dataStore.data.map { preferences ->
         val raw = preferences[PreferencesKeys.LEECH_ACTION] ?: "skip"
         if (raw == "skip" || raw == "bury_today") raw else "skip"
-    }
+    }.distinctUntilChanged()
 
     override suspend fun setLeechAction(action: String) {
         val normalized = if (action == "bury_today") "bury_today" else "skip"
@@ -1432,7 +1434,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val targetRetentionFlow: Flow<Float> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.TARGET_RETENTION] ?: 0.9f
-    }
+    }.distinctUntilChanged()
 
     override suspend fun setTargetRetention(retention: Float) {
         val validRetention = if (retention.isNaN()) LearningPreferencesDefaults.TARGET_RETENTION else retention.coerceIn(0.7f, 0.99f)
@@ -1477,7 +1479,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val ttsSpeechRateFlow: Flow<Float> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.TTS_SPEECH_RATE] ?: 1.0f
-    }
+    }.distinctUntilChanged()
 
     override suspend fun setTtsSpeechRate(rate: Float) {
         dataStore.edit { preferences ->
@@ -1487,7 +1489,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val ttsPitchFlow: Flow<Float> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.TTS_PITCH] ?: 1.0f
-    }
+    }.distinctUntilChanged()
 
     override suspend fun setTtsPitch(pitch: Float) {
         dataStore.edit { preferences ->
@@ -1497,7 +1499,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val ttsVoiceNameFlow: Flow<String?> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.TTS_VOICE_NAME]
-    }
+    }.distinctUntilChanged()
 
     override suspend fun setTtsVoiceName(voiceName: String?) {
         dataStore.edit { preferences ->
@@ -1511,7 +1513,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val ttsChineseVoiceNameFlow: Flow<String?> = dataStore.data.map { preferences ->
         preferences[PreferencesKeys.TTS_CHINESE_VOICE_NAME]
-    }
+    }.distinctUntilChanged()
 
     override suspend fun setTtsChineseVoiceName(voiceName: String?) {
         dataStore.edit { preferences ->
@@ -1525,6 +1527,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val isAutoPlayAudioEnabledFlow: Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[PreferencesKeys.IS_AUTO_PLAY_AUDIO_ENABLED] ?: true }
+        .distinctUntilChanged()
 
     override suspend fun setAutoPlayAudioEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
@@ -1534,6 +1537,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val isWhiteboardEnabledFlow: Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[PreferencesKeys.IS_WHITEBOARD_ENABLED] ?: true }
+        .distinctUntilChanged()
 
     override suspend fun setWhiteboardEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
@@ -1543,6 +1547,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val whiteboardPenColorIndexFlow: Flow<Int> = dataStore.data
         .map { preferences -> (preferences[PreferencesKeys.WHITEBOARD_PEN_COLOR_INDEX] ?: 0).coerceIn(0, 3) }
+        .distinctUntilChanged()
 
     override suspend fun setWhiteboardPenColorIndex(index: Int) {
         dataStore.edit { preferences ->
@@ -1567,6 +1572,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val isAutoRevealAnswerEnabledFlow: Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[PreferencesKeys.IS_AUTO_REVEAL_ANSWER_ENABLED] ?: false }
+        .distinctUntilChanged()
 
     override suspend fun setAutoRevealAnswerEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
@@ -1579,6 +1585,7 @@ class SettingsRepositoryImpl @Inject constructor(
         .map { preferences ->
             (preferences[PreferencesKeys.AUTO_REVEAL_ANSWER_MS] ?: 5000L).coerceIn(1000L, 20000L)
         }
+        .distinctUntilChanged()
 
     override suspend fun setAutoRevealAnswerMs(ms: Long) {
         dataStore.edit { preferences ->
@@ -1589,6 +1596,7 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val isGrammarAutoRevealAnswerEnabledFlow: Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[PreferencesKeys.IS_GRAMMAR_AUTO_REVEAL_ANSWER_ENABLED] ?: false }
+        .distinctUntilChanged()
 
     override suspend fun setGrammarAutoRevealAnswerEnabled(enabled: Boolean) {
         dataStore.edit { preferences ->
@@ -1601,6 +1609,7 @@ class SettingsRepositoryImpl @Inject constructor(
         .map { preferences ->
             (preferences[PreferencesKeys.GRAMMAR_AUTO_REVEAL_ANSWER_MS] ?: 10000L).coerceIn(1000L, 20000L)
         }
+        .distinctUntilChanged()
 
     override suspend fun setGrammarAutoRevealAnswerMs(ms: Long) {
         dataStore.edit { preferences ->
@@ -1611,9 +1620,11 @@ class SettingsRepositoryImpl @Inject constructor(
 
     override val isShowAnswerDelayEnabledFlow: Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[PreferencesKeys.IS_SHOW_ANSWER_DELAY_ENABLED] ?: false }
+        .distinctUntilChanged()
 
     override val isGrammarShowAnswerDelayEnabledFlow: Flow<Boolean> = dataStore.data
         .map { preferences -> preferences[PreferencesKeys.IS_GRAMMAR_SHOW_ANSWER_DELAY_ENABLED] ?: false }
+        .distinctUntilChanged()
 
     override suspend fun setShowAnswerDelayEnabled(enabled: Boolean, isGrammar: Boolean) {
         dataStore.edit { preferences ->
@@ -1627,11 +1638,13 @@ class SettingsRepositoryImpl @Inject constructor(
         .map { preferences ->
             (preferences[PreferencesKeys.SHOW_ANSWER_DELAY_MS] ?: 5000L).coerceIn(1000L, 20000L)
         }
+        .distinctUntilChanged()
 
     override val grammarShowAnswerDelayMsFlow: Flow<Long> = dataStore.data
         .map { preferences ->
             (preferences[PreferencesKeys.GRAMMAR_SHOW_ANSWER_DELAY_MS] ?: 5000L).coerceIn(1000L, 20000L)
         }
+        .distinctUntilChanged()
 
     override suspend fun setShowAnswerDelayMs(ms: Long, isGrammar: Boolean) {
         dataStore.edit { preferences ->
@@ -2322,7 +2335,7 @@ class SettingsRepositoryImpl @Inject constructor(
             SettingIconStyle.SOFT_TRANSLUCENT.name -> SettingIconStyle.SOFT_TRANSLUCENT
             else -> SettingIconStyle.VIBRANT_SOLID
         }
-    }
+    }.distinctUntilChanged()
 
     /** 设置图标视觉风格 */
     override suspend fun setSettingIconStyle(style: SettingIconStyle) {

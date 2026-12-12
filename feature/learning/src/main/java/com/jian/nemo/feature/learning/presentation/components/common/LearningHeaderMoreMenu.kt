@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +56,11 @@ internal val ActiveNativeLearnMenuLongActionHandler = mutableStateOf<((String) -
  * 全局共享的原生学习菜单展开状态
  */
 internal val ActiveNativeLearnMenuOpenState = mutableStateOf(false)
+
+/**
+ * 菜单关闭动画完成后执行的延迟动作
+ */
+internal val ActiveNativeLearnMenuPendingAction = mutableStateOf<(() -> Unit)?>(null)
 
 /**
  * 具有连续平滑弹性形变动效的菜单/关闭图标（圆润三横 <-> ✕）
@@ -109,6 +115,15 @@ fun LearnHeaderMoreMenuButton(
                 ActiveNativeLearnMenuOpenState.value = open
                 if (open != isExpanded) {
                     onClick()
+                }
+            },
+            onActiveChange = { active ->
+                if (!active) {
+                    val pending = ActiveNativeLearnMenuPendingAction.value
+                    if (pending != null) {
+                        ActiveNativeLearnMenuPendingAction.value = null
+                        pending()
+                    }
                 }
             },
             contentWithOpen = if (useComposeResting) {
@@ -453,12 +468,30 @@ fun LearnHeaderMoreMenuOverlay(
                     id.removePrefix("auto_reveal_sec_").toIntOrNull()?.let { onSelectAutoRevealAnswerSeconds?.invoke(it) }
                 }
                 id == "whiteboard" -> onToggleWhiteboard?.invoke(!isWhiteboardEnabled)
-                id == "theme_system" -> if (onSelectDarkMode != null) onSelectDarkMode(null) else onCycleDarkMode()
-                id == "theme_dark" -> if (onSelectDarkMode != null) onSelectDarkMode(true) else onCycleDarkMode()
-                id == "theme_light" -> if (onSelectDarkMode != null) onSelectDarkMode(false) else onCycleDarkMode()
+                id == "theme_system" -> {
+                    ActiveNativeLearnMenuPendingAction.value = {
+                        if (onSelectDarkMode != null) onSelectDarkMode(null) else onCycleDarkMode()
+                    }
+                }
+                id == "theme_dark" -> {
+                    ActiveNativeLearnMenuPendingAction.value = {
+                        if (onSelectDarkMode != null) onSelectDarkMode(true) else onCycleDarkMode()
+                    }
+                }
+                id == "theme_light" -> {
+                    ActiveNativeLearnMenuPendingAction.value = {
+                        if (onSelectDarkMode != null) onSelectDarkMode(false) else onCycleDarkMode()
+                    }
+                }
             }
         }
         ActiveNativeLearnMenuLongActionHandler.value = null
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            ActiveNativeLearnMenuPendingAction.value = null
+        }
     }
 }
 

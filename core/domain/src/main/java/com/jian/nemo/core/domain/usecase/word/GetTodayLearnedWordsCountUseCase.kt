@@ -31,8 +31,7 @@ class GetTodayLearnedWordsCountUseCase @Inject constructor(
     operator fun invoke(): Flow<Result<Int>> {
         return settingsRepository.learningDayResetHourFlow.flatMapLatest { resetHour ->
             val learningDay = DateTimeUtils.getLearningDay(resetHour)
-            wordRepository.getTodayLearnedWords(learningDay)
-                .map { words -> words.size }
+            wordRepository.getTodayLearnedWordsCount(learningDay)
         }.asResult()
     }
 }

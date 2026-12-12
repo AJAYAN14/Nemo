@@ -74,8 +74,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jian.nemo.core.common.util.DateTimeUtils
 import com.jian.nemo.core.domain.usecase.statistics.HeatmapDay
+import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.core.designsystem.theme.HeatmapPalette
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.sin
@@ -221,11 +223,7 @@ private fun HeatmapContent(
     // 周一对齐填充
     val paddedData = remember(data) {
         if (data.isEmpty()) return@remember emptyList<HeatmapDay?>()
-        val calendar = java.util.Calendar.getInstance().apply {
-            timeZone = java.util.TimeZone.getTimeZone("UTC")
-            timeInMillis = data[0].date * 86400000L
-        }
-        val firstDayOfWeek = (calendar.get(java.util.Calendar.DAY_OF_WEEK) - java.util.Calendar.MONDAY + 7) % 7
+        val firstDayOfWeek = LocalDate.ofEpochDay(data[0].date).dayOfWeek.value - 1
         List(firstDayOfWeek) { null } + data
     }
 
@@ -238,11 +236,7 @@ private fun HeatmapContent(
         var currentMonth = -1
         paddedData.forEachIndexed { index, day ->
             if (day != null) {
-                val calendar = java.util.Calendar.getInstance().apply {
-                    timeZone = java.util.TimeZone.getTimeZone("UTC")
-                    timeInMillis = day.date * 86400000L
-                }
-                val month = calendar.get(java.util.Calendar.MONTH)
+                val month = LocalDate.ofEpochDay(day.date).monthValue - 1
                 val weekIndex = index / 7
                 if (month != currentMonth) {
                     if (labels.isEmpty() || weekIndex > labels.last().second + 2) {
@@ -257,9 +251,10 @@ private fun HeatmapContent(
 
     // --- 对角线波前扩散入场动效驱动 (从左下角到右上角，微晶弹泡弹性生长) ---
     val isInPreview = LocalInspectionMode.current
+    val isTransitionSettled = rememberIsTransitionSettled()
     val entranceProgress = remember { Animatable(if (isInPreview) 1f else 0f) }
-    LaunchedEffect(isInPreview) {
-        if (!isInPreview) {
+    LaunchedEffect(isInPreview, isTransitionSettled) {
+        if (!isInPreview && isTransitionSettled && entranceProgress.value < 1f) {
             entranceProgress.animateTo(
                 targetValue = 1f,
                 animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
@@ -267,26 +262,33 @@ private fun HeatmapContent(
         }
     }
 
-    // --- 点阵正弦波呼吸驱动 ---
-    val infiniteTransition = rememberInfiniteTransition(label = "HeatmapPulse")
-    val pulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.82f,
-        targetValue = 1.0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "PulseAlpha"
-    )
-    val waveOffset by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * Math.PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(4200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "WaveOffset"
-    )
+    // --- 点阵正弦波呼吸驱动（仅在转场就位后运行，并在 Canvas 绘制阶段读取） ---
+    val pulseAlpha = remember { Animatable(1.0f) }
+    val waveOffset = remember { Animatable(0f) }
+    LaunchedEffect(isInPreview, isTransitionSettled) {
+        if (!isInPreview && isTransitionSettled) {
+            launch {
+                pulseAlpha.snapTo(0.82f)
+                pulseAlpha.animateTo(
+                    targetValue = 1.0f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(2200, easing = FastOutSlowInEasing),
+                        repeatMode = RepeatMode.Reverse
+                    )
+                )
+            }
+            launch {
+                waveOffset.snapTo(0f)
+                waveOffset.animateTo(
+                    targetValue = (2 * Math.PI).toFloat(),
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(4200, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    )
+                )
+            }
+        }
+    }
 
     // --- 果冻弹性指示器位置与形变 ---
     val indicatorX = remember { Animatable(-100f) }
@@ -555,8 +557,8 @@ private fun HeatmapContent(
                                     cornerRadius = drawCornerRadius
                                 )
                             } else {
-                                val wave = sin(col * 0.35f + row * 0.2f + waveOffset)
-                                val dynamicAlpha = ((pulseAlpha + wave * 0.08f).coerceIn(0.7f, 1.0f)) * cellEntranceAlpha
+                                val wave = sin(col * 0.35f + row * 0.2f + waveOffset.value)
+                                val dynamicAlpha = ((pulseAlpha.value + wave * 0.08f).coerceIn(0.7f, 1.0f)) * cellEntranceAlpha
                                 val renderColor = baseColor.copy(alpha = dynamicAlpha)
 
                                 drawRoundRect(

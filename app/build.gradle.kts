@@ -25,7 +25,7 @@ val supabaseAnonKey: String? = localProperties.getProperty("SUPABASE_ANON_KEY")
 
 android {
     namespace = "com.jian.nemo"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.jian.nemo"
@@ -116,6 +116,7 @@ dependencies {
     implementation(project(":core:ui"))
 
     // Feature Modules
+    implementation(project(":feature:ai"))
     implementation(project(":feature:collection"))
     implementation(project(":feature:learning"))
     implementation(project(":feature:library"))

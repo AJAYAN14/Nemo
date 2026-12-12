@@ -4,6 +4,7 @@ import com.jian.nemo.core.data.local.NemoDatabase
 import com.jian.nemo.core.data.local.dao.UserDao
 import com.jian.nemo.core.data.local.entity.UserEntity
 import com.jian.nemo.core.data.util.DataSeedService
+import com.jian.nemo.core.domain.repository.AvatarStorageRepository
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.LibraryPreloadCache
 import com.jian.nemo.core.domain.repository.SettingsRepository
@@ -57,6 +58,7 @@ class AuthRepositoryImplTest {
     private lateinit var dictionarySyncManager: DictionarySyncManager
     private lateinit var libraryPreloadCache: LibraryPreloadCache
     private lateinit var userScopedCacheCleaner: UserScopedCacheCleaner
+    private lateinit var avatarStorageRepository: AvatarStorageRepository
 
     private var storedUser: UserEntity? = null
     private var lastOwnerUserId: String? = null
@@ -106,6 +108,7 @@ class AuthRepositoryImplTest {
         coEvery { dictionarySyncManager.isDictionaryReady() } returns true
         libraryPreloadCache = mockk(relaxed = true)
         userScopedCacheCleaner = mockk(relaxed = true)
+        avatarStorageRepository = mockk(relaxed = true)
     }
 
     @After
@@ -125,6 +128,7 @@ class AuthRepositoryImplTest {
             dictionarySyncManager = dagger.Lazy { dictionarySyncManager },
             libraryPreloadCache = libraryPreloadCache,
             userScopedCacheCleaners = setOf(userScopedCacheCleaner),
+            avatarStorageRepository = avatarStorageRepository,
             externalScope = externalScope
         ).apply {
             remoteAccountDeletionChecker = { remoteAccountDeletedResult }

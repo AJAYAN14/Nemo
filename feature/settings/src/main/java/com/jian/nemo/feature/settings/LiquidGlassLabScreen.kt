@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOn
@@ -36,6 +34,7 @@ import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,27 +45,21 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.SettingsPalette
-import com.jian.nemo.core.designsystem.theme.UiPalette
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.ui.component.common.CommonHeader
-import com.jian.nemo.core.ui.component.liquid.ClearLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.Ios27GlassButtonStyle
-import com.jian.nemo.core.ui.component.liquid.Ios27LiquidGlassButton
 import com.jian.nemo.feature.settings.components.PremiumCard
 import com.jian.nemo.feature.settings.components.SettingsSectionTitle
 import com.jian.nemo.feature.settings.components.SquircleSettingItem
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import io.github.neoruaa.glasmio.glass.GlassEmphasis
+import io.github.neoruaa.glasmio.ui.GlasmioButton
+import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
+import io.github.neoruaa.glasmio.ui.GlasmioIconButton
 
 private const val LAB_GROUP_COUNT = 6
 private const val LAB_ITEMS_PER_GROUP = 4
@@ -109,6 +102,7 @@ fun LiquidGlassLabScreen(
     isEmbedded: Boolean = false
 ) {
     val backdrop = rememberLayerBackdrop()
+    val glasmioBackdrop = backdrop.glasmioBackdrop
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -122,7 +116,8 @@ fun LiquidGlassLabScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop),
+                .layerBackdrop(backdrop)
+                .background(backgroundColor),
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -202,126 +197,44 @@ fun LiquidGlassLabScreen(
                 }
             }
 
-            ClearLiquidGlassButton(
+            GlasmioButton(
                 onClick = {},
-                backdrop = backdrop,
-                shape = Capsule(),
-                modifier = Modifier.height(48.dp)
+                backdrop = glasmioBackdrop,
+                size = GlasmioButtonSize.Large
             ) {
-                BasicText(
-                    stringResource(R.string.settings_liquid_lab_btn_clear),
-                    style = TextStyle(
-                        MaterialTheme.colorScheme.onSurface,
-                        15f.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                )
+                Text(stringResource(R.string.settings_liquid_lab_btn_frosted))
             }
 
-            FrostedLiquidGlassButton(
+            GlasmioButton(
                 onClick = {},
-                backdrop = backdrop,
-                surfaceColor = Color.White.copy(alpha = 0.3f),
-                shape = Capsule(),
-                modifier = Modifier.height(48.dp)
+                backdrop = glasmioBackdrop,
+                emphasis = GlassEmphasis.Prominent,
+                navigationSurfaceColor = SettingsPalette.BackupGlassTint,
+                size = GlasmioButtonSize.Large
             ) {
-                BasicText(
-                    stringResource(R.string.settings_liquid_lab_btn_frosted),
-                    style = TextStyle(Color.Black, 15f.sp, fontWeight = FontWeight.Medium)
-                )
+                Text(stringResource(R.string.settings_liquid_lab_btn_colored_blue))
             }
 
-            ColoredLiquidGlassButton(
+            GlasmioButton(
                 onClick = {},
-                backdrop = backdrop,
-                tint = SettingsPalette.BackupGlassTint,
-                surfaceColor = Color.Unspecified,
-                shape = Capsule(),
-                modifier = Modifier.height(48.dp)
+                backdrop = glasmioBackdrop,
+                emphasis = GlassEmphasis.Prominent,
+                navigationSurfaceColor = SettingsPalette.LiquidOrange,
+                size = GlasmioButtonSize.Large
             ) {
-                BasicText(
-                    stringResource(R.string.settings_liquid_lab_btn_colored_blue),
-                    style = TextStyle(Color.White, 15f.sp, fontWeight = FontWeight.Medium)
-                )
+                Text(stringResource(R.string.settings_liquid_lab_btn_colored_orange))
             }
 
-            ColoredLiquidGlassButton(
+            GlasmioIconButton(
                 onClick = {},
-                backdrop = backdrop,
-                tint = SettingsPalette.LiquidOrange,
-                surfaceColor = Color.Unspecified,
-                shape = Capsule(),
-                modifier = Modifier.height(48.dp)
-            ) {
-                BasicText(
-                    stringResource(R.string.settings_liquid_lab_btn_colored_orange),
-                    style = TextStyle(Color.White, 15f.sp, fontWeight = FontWeight.Medium)
-                )
-            }
-
-            FrostedLiquidGlassButton(
-                onClick = {},
-                backdrop = backdrop,
-                surfaceColor = Color.White.copy(alpha = 0.3f),
-                shape = CircleShape,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(48.dp)
+                backdrop = glasmioBackdrop,
+                size = 48.dp
             ) {
                 Icon(
                     painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
                     contentDescription = stringResource(R.string.settings_liquid_lab_btn_back),
-                    tint = Color.Black,
+                    tint = LocalContentColor.current,
                     modifier = Modifier.size(26.dp)
-                )
-            }
-
-            Ios27LiquidGlassButton(
-                onClick = {},
-                backdrop = backdrop,
-                style = Ios27GlassButtonStyle.Filled,
-                shape = Capsule(),
-                modifier = Modifier.height(48.dp)
-            ) {
-                BasicText(
-                    stringResource(R.string.settings_liquid_lab_btn_ios27_filled),
-                    style = TextStyle(
-                        MaterialTheme.colorScheme.onSurface,
-                        15f.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                )
-            }
-
-            Ios27LiquidGlassButton(
-                onClick = {},
-                backdrop = backdrop,
-                style = Ios27GlassButtonStyle.Prominent,
-                shape = Capsule(),
-                modifier = Modifier.height(48.dp)
-            ) {
-                BasicText(
-                    stringResource(R.string.settings_liquid_lab_btn_ios27_prominent),
-                    style = TextStyle(
-                        UiPalette.PureWhite,
-                        15f.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                )
-            }
-
-            Ios27LiquidGlassButton(
-                onClick = {},
-                backdrop = backdrop,
-                style = Ios27GlassButtonStyle.Filled,
-                shape = CircleShape,
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.size(48.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.AutoAwesome,
-                    contentDescription = stringResource(R.string.settings_liquid_lab_btn_ios27_icon),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(22.dp)
                 )
             }
         }

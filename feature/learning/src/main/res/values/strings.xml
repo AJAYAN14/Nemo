@@ -174,34 +174,6 @@
     <!-- KanaChartScreen -->
     <string name="kana_btn_toggle_type">切换假名类型</string>
 
-    <!-- AIReadingHistoryScreen -->
-    <string name="ai_reading_history_title">阅读历史</string>
-    <string name="ai_reading_clear_all">清空所有</string>
-    <string name="ai_reading_confirm_clear_title">确认清空</string>
-    <string name="ai_reading_confirm_clear_desc">您确定要清除所有的阅读和答题历史记录吗？此操作无法恢复。</string>
-    <string name="ai_reading_btn_clear">清除</string>
-    <string name="ai_reading_btn_cancel">取消</string>
-    <string name="ai_reading_score_format">得分 %1$d/%2$d</string>
-    <string name="ai_reading_status_ongoing">进行中</string>
-    <string name="ai_reading_delete_item">删除该历史</string>
-    <string name="ai_reading_empty_title">暂无阅读历史</string>
-    <string name="ai_reading_empty_desc">在这里记录并恢复您的 AI 日语阅读及答题表现</string>
-    <string name="ai_reading_btn_start">开始阅读</string>
-    <string name="ai_reading_history_eyebrow_format">NEMO READING · %1$s</string>
-    <string name="ai_reading_history_vocab_count_format">核心生词 %1$d 个</string>
-    <string name="ai_reading_history_btn_delete_item">删除此篇</string>
-    <string name="ai_reading_history_btn_open_article">打开全文与解析</string>
-
-    <!-- AIWorkshopScreen -->
-    <string name="workshop_mode_free">自由模式</string>
-    <string name="workshop_mode_grammar">语法专项</string>
-    <string name="workshop_ai_generating">AI 正在生成例文与场景运用</string>
-    <string name="status_completed">已完成</string>
-    <string name="workshop_hint_prefix">提示: %s</string>
-
-    <!-- AIReadingScreen -->
-    <string name="ai_reading_building_training">AI 正在构建智能阅读训练</string>
-
     <!-- LearningCommonComponents -->
     <string name="cooldown_cooling_title">复习冷却中</string>
     <string name="cooldown_no_expired_cards">暂无已到期的卡片</string>
@@ -215,19 +187,6 @@
     <string name="cooldown_cooling_status">正在冷却</string>
     <string name="cooldown_btn_review_ahead">提前复习</string>
     <string name="cooldown_btn_take_rest">稍后复习，去休息片刻</string>
-
-    <!-- AI 工坊与打字练习 -->
-    <string name="workshop_btn_start_practice">开始练习</string>
-    <string name="workshop_btn_submit_eval">提交 AI 评分</string>
-    <string name="workshop_btn_next_question">下一题</string>
-    <string name="typing_dialog_label_kana">假名</string>
-    <string name="typing_dialog_label_kanji">汉字</string>
-
-    <!-- AI 阅读界面操作文案 -->
-    <string name="ai_reading_btn_confirm">确定</string>
-    <string name="ai_reading_btn_back_to_config">返回配置</string>
-    <string name="ai_reading_btn_switch_article">换一篇短文</string>
-    <string name="ai_reading_btn_regenerate">重新生成</string>
 
     <!-- 首页问候语副标题数组 -->
     <string-array name="home_greeting_subtitles_morning">
@@ -449,163 +408,6 @@
     <string name="learn_cooldown_btn_review_ahead">提前复习</string>
     <string name="learn_cooldown_btn_take_rest">稍后复习，去休息片刻</string>
 
-    <!-- AIReadingScreen -->
-    <string name="learn_reading_title">AI 日语阅读</string>
-    <string name="learn_reading_desc_history">阅读历史</string>
-    <string name="learn_reading_desc_settings">AI设置</string>
-    <string name="learn_reading_select_level">JLPT 难度</string>
-    <string name="learn_reading_level_subtitle">按等级匹配篇幅与词汇</string>
-    <string name="learn_reading_level_n5_tag">约 150 字 · 2 分钟</string>
-    <string name="learn_reading_level_n5_desc">基础日常会话与简短句型</string>
-    <string name="learn_reading_level_n4_tag">约 250 字 · 3 分钟</string>
-    <string name="learn_reading_level_n4_desc">常见生活叙述与复合句</string>
-    <string name="learn_reading_level_n3_tag">约 400 字 · 4 分钟</string>
-    <string name="learn_reading_level_n3_desc">生活随笔与完整话题段落</string>
-    <string name="learn_reading_level_n2_tag">约 550 字 · 6 分钟</string>
-    <string name="learn_reading_level_n2_desc">报刊社论与观点长文</string>
-    <string name="learn_reading_level_n1_tag">约 700 字 · 8 分钟</string>
-    <string name="learn_reading_level_n1_desc">文学评论与深度社科论述</string>
-    <string name="learn_reading_level_adaptive_tag">自适应</string>
-    <string name="learn_reading_level_adaptive_desc">根据水平匹配篇幅与词汇</string>
-    <string name="learn_reading_select_theme">话题切换</string>
-    <string name="learn_reading_theme_subtitle">选择感兴趣的话题</string>
-    <string name="learn_reading_theme_count">6 个话题</string>
-    <string name="learn_reading_btn_start_training">开始阅读</string>
-    <string name="learn_reading_building_training">AI 正在构建智能阅读训练</string>
-    <string name="learn_reading_status_completed">已完成</string>
-    <string name="learn_reading_btn_confirm">确定</string>
-    <string name="learn_reading_snackbar_copied">日文原文已复制到剪贴板</string>
-    <string name="learn_reading_btn_copy">复制原文</string>
-    <string name="learn_reading_hide_translation">隐藏中文对照</string>
-    <string name="learn_reading_show_translation">查看中文对照</string>
-    <string name="learn_reading_section_vocab">核心重点词汇</string>
-    <string name="learn_reading_section_quiz">阅读理解小测验</string>
-    <string name="learn_reading_quiz_all_correct">完璧！全部答对！</string>
-    <string name="learn_reading_quiz_score_format">继续加油！答对 %1$d/%2$d 道题</string>
-    <string name="learn_reading_quiz_all_correct_sub">太棒了，您的阅读理解能力无懈可击！</string>
-    <string name="learn_reading_quiz_review_sub">阅读中还有细节需要厘清，查看下方解析学习吧！</string>
-    <string name="learn_reading_btn_submit_score">提交答题并查看评分</string>
-    <string name="learn_reading_btn_complete_all_questions">请先完成所有题目</string>
-    <string name="learn_reading_btn_back_to_config">返回配置</string>
-    <string name="learn_reading_btn_switch_article">换一篇短文</string>
-    <string name="learn_reading_desc_correct">正确</string>
-    <string name="learn_reading_desc_incorrect">错误</string>
-    <string name="learn_reading_question_analysis">题目解析</string>
-    <string name="learn_reading_error_generate_failed">生成短文失败</string>
-    <string name="learn_reading_btn_regenerate">重新生成</string>
-    <string name="learn_reading_error_not_configured_title">尚未配置 AI 模型</string>
-    <string name="learn_reading_error_not_configured_desc">配置任意模型密钥后，即可根据你的 JLPT 等级实时生成专属日语短文与练习题。</string>
-    <string name="learn_reading_btn_go_to_settings">前往配置模型</string>
-
-    <!-- AIWorkshopScreen -->
-    <string name="learn_workshop_title">AI 例文工坊</string>
-    <string name="learn_workshop_desc_history">历史记录</string>
-    <string name="learn_workshop_desc_help">帮助</string>
-    <string name="learn_workshop_btn_start_practice">开始练习</string>
-    <string name="learn_workshop_ai_generating">AI 正在生成例文与场景运用</string>
-    <string name="learn_workshop_status_completed">已完成</string>
-    <string name="learn_workshop_error_retry">操作失败，请重试</string>
-    <string name="learn_workshop_mode_free">自由模式</string>
-    <string name="learn_workshop_mode_grammar">语法专项</string>
-    <string name="learn_workshop_empty_grammar_title">本地暂无该等级语法数据</string>
-    <string name="learn_workshop_empty_grammar_desc">请先返回主页同步数据\n或切换到「自由模式」进行练习</string>
-    <string name="learn_workshop_hero_title_grammar">语法专项训练</string>
-    <string name="learn_workshop_hero_title_free">开启智能练习</string>
-    <string name="learn_workshop_hero_desc_grammar">AI 将从本地语法库中随机抽取\n一个语法点为您生成针对性练习</string>
-    <string name="learn_workshop_hero_desc_free">AI 将根据您的日语等级\n为您实时生成专属的翻译例文</string>
-    <string name="learn_workshop_type_cn_to_jp">中翻日</string>
-    <string name="learn_workshop_type_jp_to_cn">日翻中</string>
-    <string name="learn_workshop_desc_speak">朗读</string>
-    <string name="learn_workshop_desc_refresh">换一题</string>
-    <string name="learn_workshop_hint_prefix">提示: %1$s</string>
-    <string name="learn_workshop_input_placeholder">在这里输入您的翻译答案...</string>
-    <string name="learn_workshop_btn_submit_eval">提交 AI 评分</string>
-    <string name="learn_workshop_feedback_great">完成得很棒！</string>
-    <string name="learn_workshop_feedback_keep_going">继续加油！</string>
-    <string name="learn_workshop_feedback_score_title">AI 综合评分结果</string>
-    <string name="learn_workshop_feedback_score_format">%1$d 分</string>
-    <string name="learn_workshop_label_my_answer">我的答案</string>
-    <string name="learn_workshop_label_standard_answer">标准参考答案</string>
-    <string name="learn_workshop_label_ai_review">AI 详细点评</string>
-    <string name="learn_workshop_btn_next_question">下一题</string>
-    <string name="learn_workshop_config_required_title">未配置 AI 服务</string>
-    <string name="learn_workshop_config_required_desc">请前往“设置 -> AI 工坊配置”\n填写 API Key 即可开启智能练习</string>
-    <string name="learn_workshop_btn_go_config">立即去配置</string>
-    <string name="learn_workshop_help_title">工坊使用指南</string>
-    <string name="learn_workshop_help_btn_confirm">我知道了</string>
-    <string name="learn_workshop_help_item_1_title">定制化练习</string>
-    <string name="learn_workshop_help_item_1_desc">AI 会根据您设置的日语等级（N1-N5）生成针对性的练习题。</string>
-    <string name="learn_workshop_help_item_2_title">多样化题型</string>
-    <string name="learn_workshop_help_item_2_desc">包含中译日和日译中两种类型，全面提升翻译和表达能力。</string>
-    <string name="learn_workshop_help_item_3_title">专业反馈</string>
-    <string name="learn_workshop_help_item_3_desc">提交后 AI 会即时评分并提供详细的语法及用词点评建议。</string>
-    <string name="learn_workshop_help_item_4_title">记录回顾</string>
-    <string name="learn_workshop_help_item_4_desc">所有练习均保存 30 天，可随时通过顶部历史图标回顾。</string>
-
-    <!-- AIWordTranslationSheet -->
-    <string name="learn_reading_sheet_analyzing">AI 正在分析语义...</string>
-    <string name="learn_reading_sheet_desc_speak">朗读</string>
-    <string name="learn_reading_sheet_meaning_title">释义</string>
-
-    <!-- CustomTextToolbar -->
-    <string name="learn_toolbar_copy">复制</string>
-    <string name="learn_toolbar_select_all">全选</string>
-    <string name="learn_toolbar_translate">翻译</string>
-
-    <!-- AIAuroraBackground -->
-    <string name="learn_aurora_preset_classic">经典极光</string>
-    <string name="learn_aurora_preset_nordic">霓虹天际</string>
-    <string name="learn_aurora_preset_polar_dawn">极昼破晓</string>
-    <string name="learn_aurora_preset_glacier">冰川青碧</string>
-    <string name="learn_aurora_preset_dusk">暮色紫霞</string>
-
-    <!-- CategoryCardBrowseScreen -->
-    <string name="learn_category_desc_answer_sheet">答题卡</string>
-    <string name="learn_category_error_load_failed">加载失败</string>
-    <string name="learn_category_error_unknown">未知错误</string>
-    <string name="learn_category_empty_title">暂无词汇</string>
-    <string name="learn_category_empty_desc">该分类下暂时没有词汇</string>
-    <string name="learn_category_desc_prev">上一个</string>
-    <string name="learn_category_btn_practice">跟打练习</string>
-    <string name="learn_category_desc_next">下一个</string>
-    <string name="learn_category_answer_sheet_title">编号列表</string>
-
-    <!-- 学习模块补充文本 -->
-    <string name="learn_ai_detail_title">练习详情</string>
-    <string name="learn_ai_detail_cn_question">中文题目</string>
-    <string name="learn_ai_detail_jp_question">日文题目</string>
-    <string name="learn_ai_detail_my_answer">你的答案</string>
-    <string name="learn_ai_detail_ref_answer">参考答案</string>
-    <string name="learn_ai_detail_eval_title">AI 评价与解析</string>
-    <string name="learn_ai_detail_difficulty_format">题目难度: %1$s</string>
-    <string name="learn_ai_detail_score_title">AI 综合评分</string>
-    <string name="learn_ai_detail_score_excellent">表现卓越！</string>
-    <string name="learn_ai_detail_score_pass">合格</string>
-    <string name="learn_ai_detail_score_need_work">需继续努力</string>
-
-    <string name="learn_ai_history_title">练习历史</string>
-    <string name="learn_ai_history_cd_clear">清空历史</string>
-    <string name="learn_ai_history_dialog_clear_title">清空历史记录</string>
-    <string name="learn_ai_history_dialog_clear_msg">确定要清空所有的练习历史吗？此操作不可撤销。</string>
-    <string name="learn_ai_history_confirm_clear">确认清空</string>
-    <string name="learn_ai_history_empty_title">暂无练习历史</string>
-    <string name="learn_ai_history_empty_desc">在这里记录并回顾您的 AI 翻译与语法练习表现</string>
-    <string name="learn_ai_history_difficulty_format">难度: %1$s</string>
-    <string name="learn_ai_history_cn_to_jp">中翻日</string>
-    <string name="learn_ai_history_jp_to_cn">日翻中</string>
-    <string name="learn_ai_history_btn_start">开始练习</string>
-    <string name="learn_ai_history_eyebrow_format">AI WORKSHOP · %1$s · %2$s</string>
-    <string name="learn_ai_history_score_format">%1$d 分</string>
-    <string name="learn_ai_history_label_question">题目原句</string>
-    <string name="learn_ai_history_label_user_answer">你的作答</string>
-    <string name="learn_ai_history_label_feedback">AI 批改评语</string>
-    <string name="learn_ai_history_btn_open_detail">查看完整解析与朗读</string>
-
-    <string name="learn_typing_dialog_title">跟打练习</string>
-    <string name="learn_typing_btn_clear">清空</string>
-    <string name="learn_typing_feedback_correct">回答正确！</string>
-    <string name="learn_typing_feedback_wrong">回答错误，请检查您的输入</string>
-
     <string name="learn_srs_rating_again">重来</string>
     <string name="learn_srs_rating_hard">困难</string>
     <string name="learn_srs_rating_good">良好</string>
@@ -613,7 +415,6 @@
     <string name="learn_srs_rating_easy_alt">容易</string>
     <string name="learn_srs_rating_forgot">完全忘记</string>
 
-    <string name="learn_notification_btn_got_it">我知道了</string>
     <string name="learn_streak_days_format">%1$d 天</string>
 
     <string name="learn_verb_handbook_title">日语动词活用大全</string>

@@ -52,11 +52,11 @@ import com.jian.nemo.feature.user.AuthViewModel
 import com.jian.nemo.core.ui.animation.NemoNavigationAnimations
 import com.jian.nemo.core.ui.animation.SubScreenContainer
 import com.jian.nemo.feature.learning.presentation.home.HomeScreen
-import com.jian.nemo.feature.learning.presentation.ai.AIWorkshopScreen
-import com.jian.nemo.feature.learning.presentation.ai.AIReadingScreen
-import com.jian.nemo.feature.learning.presentation.ai.AIHistoryScreen
-import com.jian.nemo.feature.learning.presentation.ai.AIReadingHistoryScreen
-import com.jian.nemo.feature.learning.presentation.ai.AIReadingViewModel
+import com.jian.nemo.feature.ai.presentation.AIWorkshopScreen
+import com.jian.nemo.feature.ai.presentation.AIReadingScreen
+import com.jian.nemo.feature.ai.presentation.AIHistoryScreen
+import com.jian.nemo.feature.ai.presentation.AIReadingHistoryScreen
+import com.jian.nemo.feature.ai.presentation.AIReadingViewModel
 import com.jian.nemo.feature.test.presentation.ability.AbilityWorkshopScreen
 
 
@@ -74,7 +74,7 @@ import com.jian.nemo.feature.settings.AboutScreen
 
 import com.jian.nemo.feature.learning.presentation.LearningScreen
 import com.jian.nemo.core.domain.model.LearningMode
-import com.jian.nemo.feature.learning.presentation.kana.KanaChartScreen
+import com.jian.nemo.feature.library.presentation.kana.KanaChartScreen
 import com.jian.nemo.feature.collection.navigation.favoritesScreen
 import com.jian.nemo.feature.collection.navigation.mistakesScreen
 import com.jian.nemo.feature.collection.navigation.wrongWordsScreen
@@ -373,9 +373,6 @@ fun NemoNavHost(
                 },
                 onNavigateToKanaChart = {
                     navController.safeNavigate(NavDestination.KANA_CHART)
-                },
-                onNavigateToGrammarList = {
-                    navController.safeNavigate(NavDestination.GRAMMAR_LIST)
                 },
                 onNavigateToHeatmap = {
                     navController.safeNavigate(NavDestination.ACTIVITY_HEATMAP)
@@ -689,7 +686,7 @@ fun NemoNavHost(
         }
 
         composable(NavDestination.VERB_CONJUGATION_HANDBOOK) {
-            com.jian.nemo.feature.learning.presentation.verb.VerbConjugationHandbookScreen(
+            com.jian.nemo.feature.library.presentation.verb.VerbConjugationHandbookScreen(
                 onNavigateBack = { navController.safePopBackStack() }
             )
         }
@@ -720,20 +717,24 @@ fun NemoNavHost(
             route = NavDestination.WORD_LEARNING,
             arguments = listOf(navArgument("level") { type = NavType.StringType })
         ) { backStackEntry ->
-            LearningScreen(
-                initialMode = LearningMode.Word,
-                onNavigateBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                LearningScreen(
+                    initialMode = LearningMode.Word,
+                    onNavigateBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
         composable(
             route = NavDestination.GRAMMAR_LEARNING,
             arguments = listOf(navArgument("level") { type = NavType.StringType })
         ) { backStackEntry ->
-            LearningScreen(
-                initialMode = LearningMode.Grammar,  // 初始化为语法模式
-                onNavigateBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                LearningScreen(
+                    initialMode = LearningMode.Grammar,  // 初始化为语法模式
+                    onNavigateBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
 
@@ -1065,7 +1066,7 @@ fun NemoNavHost(
             val category = backStackEntry.arguments?.getString("category") ?: ""
             val categoryTitle = backStackEntry.arguments?.getString("categoryTitle") ?: ""
 
-            com.jian.nemo.feature.learning.presentation.category.CategoryCardBrowseScreen(
+            com.jian.nemo.feature.library.presentation.category.CategoryCardBrowseScreen(
                 category = category,
                 categoryTitle = categoryTitle,
                 onNavigateBack = { navController.safePopBackStack() }
@@ -1119,9 +1120,11 @@ fun NemoNavHost(
 
         // 学习热力图
         composable(NavDestination.ACTIVITY_HEATMAP) {
-            com.jian.nemo.feature.statistics.ActivityHeatmapScreen(
-                onBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                com.jian.nemo.feature.statistics.ActivityHeatmapScreen(
+                    onBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
         // 五十音图

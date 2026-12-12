@@ -204,6 +204,7 @@ internal fun CategoryClassificationContent(
                 modifier = Modifier
                     .fillMaxSize()
                     .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
+                    .background(backgroundColor)
                     .verticalScroll(rememberScrollState())
                     .padding(
                         start = safeStart + 16.dp,

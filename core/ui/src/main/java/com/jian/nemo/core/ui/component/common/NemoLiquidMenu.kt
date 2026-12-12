@@ -175,6 +175,7 @@ fun NemoNativeLiquidMenuTrigger(
     onSelect: (item: GlassMenuItemRecord, index: Int) -> Unit = { _, _ -> },
     onLongSelect: ((item: GlassMenuItemRecord, index: Int) -> Unit)? = null,
     onOpenChange: (Boolean) -> Unit = {},
+    onActiveChange: ((Boolean) -> Unit)? = null,
     contentWithOpen: (@Composable (openMenu: () -> Unit) -> Unit)? = null,
     content: (@Composable () -> Unit)? = null
 ) {
@@ -192,6 +193,7 @@ fun NemoNativeLiquidMenuTrigger(
         onSelect = onSelect,
         onLongSelect = onLongSelect,
         onOpenChange = onOpenChange,
+        onActiveChange = onActiveChange,
         contentWithOpen = contentWithOpen,
         content = content
     )
@@ -248,6 +250,7 @@ private fun NemoNativeLiquidMenuTriggerHost(
     onSelect: (item: GlassMenuItemRecord, index: Int) -> Unit,
     onLongSelect: ((item: GlassMenuItemRecord, index: Int) -> Unit)?,
     onOpenChange: (Boolean) -> Unit,
+    onActiveChange: ((Boolean) -> Unit)? = null,
     contentWithOpen: (@Composable (openMenu: () -> Unit) -> Unit)?,
     content: (@Composable () -> Unit)?
 ) {
@@ -257,6 +260,7 @@ private fun NemoNativeLiquidMenuTriggerHost(
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentOnLongSelect by rememberUpdatedState(onLongSelect)
     val currentOnOpenChange by rememberUpdatedState(onOpenChange)
+    val currentOnActiveChange by rememberUpdatedState(onActiveChange)
     val currentContentWithOpen by rememberUpdatedState(contentWithOpen)
     val currentContent by rememberUpdatedState(content)
     val isTransitionSettled = com.jian.nemo.core.ui.animation.rememberIsTransitionSettled()
@@ -282,7 +286,10 @@ private fun NemoNativeLiquidMenuTriggerHost(
                         this.onItemSelect = { item, index -> currentOnSelect(item, index) }
                         this.onItemLongSelect = currentOnLongSelect?.let { cb -> { item, index -> cb(item, index) } }
                         this.onMenuOpenChange = { open -> currentOnOpenChange(open) }
-                        this.onMenuActiveChange = { active -> isMenuVisualActive = active }
+                        this.onMenuActiveChange = { active ->
+                            isMenuVisualActive = active
+                            currentOnActiveChange?.invoke(active)
+                        }
                         menuViewRef = this
                     }
                 },
@@ -300,7 +307,10 @@ private fun NemoNativeLiquidMenuTriggerHost(
                     view.onItemSelect = { item, index -> currentOnSelect(item, index) }
                     view.onItemLongSelect = currentOnLongSelect?.let { cb -> { item, index -> cb(item, index) } }
                     view.onMenuOpenChange = { open -> currentOnOpenChange(open) }
-                    view.onMenuActiveChange = { active -> isMenuVisualActive = active }
+                    view.onMenuActiveChange = { active ->
+                        isMenuVisualActive = active
+                        currentOnActiveChange?.invoke(active)
+                    }
                 }
             )
 
@@ -385,6 +395,7 @@ private fun NemoNativeLiquidMenuTriggerHost(
                 this.onItemSelect = { item, index -> currentOnSelect(item, index) }
                 this.onItemLongSelect = currentOnLongSelect?.let { cb -> { item, index -> cb(item, index) } }
                 this.onMenuOpenChange = { open -> currentOnOpenChange(open) }
+                this.onMenuActiveChange = { active -> currentOnActiveChange?.invoke(active) }
                 if (currentContentWithOpen != null || currentContent != null) {
                     val menuView = this
                     val composeView = ComposeView(context).apply {
@@ -419,6 +430,7 @@ private fun NemoNativeLiquidMenuTriggerHost(
             view.onItemSelect = { item, index -> currentOnSelect(item, index) }
             view.onItemLongSelect = currentOnLongSelect?.let { cb -> { item, index -> cb(item, index) } }
             view.onMenuOpenChange = { open -> currentOnOpenChange(open) }
+            view.onMenuActiveChange = { active -> currentOnActiveChange?.invoke(active) }
         }
     )
 }

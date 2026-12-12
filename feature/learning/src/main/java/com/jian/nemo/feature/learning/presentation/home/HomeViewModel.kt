@@ -2,11 +2,8 @@ package com.jian.nemo.feature.learning.presentation.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jian.nemo.core.data.repository.NotificationRepositoryImpl
-import com.jian.nemo.core.domain.model.AppNotification
 import com.jian.nemo.core.domain.model.User
 import com.jian.nemo.core.domain.repository.AuthRepository
-import com.jian.nemo.core.domain.repository.ConfigRepository
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.DictionarySyncStatus
 import com.jian.nemo.core.domain.repository.SettingIconStyle
@@ -29,8 +26,6 @@ import javax.inject.Inject
 class HomeViewModel @Inject constructor(
     private val getLearningStatsUseCase: com.jian.nemo.core.domain.usecase.statistics.GetLearningStatsUseCase,
     private val settingsRepository: com.jian.nemo.core.domain.repository.SettingsRepository,
-    private val notificationRepository: NotificationRepositoryImpl,
-    private val configRepository: ConfigRepository,
     private val getUserFlowUseCase: GetUserFlowUseCase,
     private val authRepository: AuthRepository,
     private val dictionarySyncManager: DictionarySyncManager,
@@ -144,26 +139,6 @@ class HomeViewModel @Inject constructor(
                 }
             }
         }
-
-        // 查询远程通知 (增加优先级逻辑：如果已经有更新弹窗显示，则不显示通知)
-        viewModelScope.launch {
-            try {
-                // 1. 检查是否有应用更新
-                val updateConfig = configRepository.getUpdateConfig()
-                val currentVersion = configRepository.getCurrentVersionCode()
-                val hasUpdate = updateConfig != null && updateConfig.versionCode > currentVersion
-                
-                // 2. 如果没有更新，再尝试获取通知
-                if (!hasUpdate) {
-                    val notification = notificationRepository.getActiveNotification()
-                    _uiState.update { it.copy(activeNotification = notification) }
-                }
-            } catch (e: Exception) {
-                // 如果检查更新失败，仍可以尝试显示通知（降级策略）
-                val notification = notificationRepository.getActiveNotification()
-                _uiState.update { it.copy(activeNotification = notification) }
-            }
-        }
     }
 
     fun setLearningMode(mode: LearningMode) {
@@ -190,13 +165,6 @@ class HomeViewModel @Inject constructor(
 
 
 
-    fun dismissNotification(id: String) {
-        viewModelScope.launch {
-            notificationRepository.dismiss(id)
-            _uiState.update { it.copy(activeNotification = null) }
-        }
-    }
-
     fun retryDataPreparation() {
         if (_uiState.value.readinessState == HomeReadinessState.ForegroundSyncFailed) {
             realtimeSyncController.retryForegroundSync()
@@ -221,9 +189,6 @@ data class HomeUiState(
     // [SRS Optimization] Session Awareness
     val hasActiveWordSession: Boolean = false,
     val hasActiveGrammarSession: Boolean = false,
-
-    // 通知状态
-    val activeNotification: AppNotification? = null,
 
     // UI Resources (Derived)
     val bgTextResId: Int = R.string.bg_text_word,

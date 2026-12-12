@@ -1095,22 +1095,22 @@ object LearningPalette {
     val SrsRoseTextDark = Color(0xFFFDA4AF)
     val SrsRoseTextLight = Color(0xFFBE123C)
     val SrsRoseBgDark = Color(0xFF4C0519)
-    val SrsRoseBgLight = Color(0xFFFFE4E6)
+    val SrsRoseBgLight = Color(0xFFFFD6DB)
 
     val SrsOrangeTextDark = Color(0xFFFDBA74)
     val SrsOrangeTextLight = Color(0xFFEA580C)
     val SrsOrangeBgDark = Color(0xFF7C2D12)
-    val SrsOrangeBgLight = Color(0xFFFFF7ED)
+    val SrsOrangeBgLight = Color(0xFFFFE4C4)
 
     val SrsBlueTextDark = Color(0xFF93C5FD)
     val SrsBlueTextLight = Color(0xFF2563EB)
     val SrsBlueBgDark = Color(0xFF1E3A8A)
-    val SrsBlueBgLight = Color(0xFFEFF6FF)
+    val SrsBlueBgLight = Color(0xFFD9E9FF)
 
     val SrsEmeraldTextDark = Color(0xFF6EE7B7)
     val SrsEmeraldTextLight = Color(0xFF059669)
     val SrsEmeraldBgDark = Color(0xFF064E3B)
-    val SrsEmeraldBgLight = Color(0xFFECFDF5)
+    val SrsEmeraldBgLight = Color(0xFFD1FAE5)
 
     val StarAmber = Color(0xFFFACC15)
     val ActionDarkBg = Color(0xFF111827)

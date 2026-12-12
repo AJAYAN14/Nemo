@@ -11,8 +11,13 @@ import com.jian.nemo.core.domain.repository.GrammarRepository
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.domain.repository.SettingsRepository
 import com.jian.nemo.core.domain.repository.WordRepository
+import com.jian.nemo.core.designsystem.theme.StabilityDevelopingHex
+import com.jian.nemo.core.designsystem.theme.StabilityEarlyHex
+import com.jian.nemo.core.designsystem.theme.StabilityExpertHex
+import com.jian.nemo.core.designsystem.theme.StabilityMatureHex
 import com.jian.nemo.core.domain.usecase.statistics.GetAllLearnedGrammarsUseCase
 import com.jian.nemo.core.domain.usecase.statistics.GetAllLearnedWordsUseCase
+import com.jian.nemo.core.domain.usecase.statistics.GetHeatmapDataUseCase
 import com.jian.nemo.core.domain.usecase.statistics.GetLearnedGrammarsForDateUseCase
 import com.jian.nemo.core.domain.usecase.statistics.GetLearnedWordsForDateUseCase
 import com.jian.nemo.core.domain.usecase.statistics.GetLearningStatsUseCase
@@ -20,6 +25,7 @@ import com.jian.nemo.core.domain.usecase.statistics.GetRecentRecordsUseCase
 import com.jian.nemo.core.domain.usecase.statistics.GetReviewForecastUseCase
 import com.jian.nemo.core.domain.usecase.statistics.GetReviewedGrammarsForDateUseCase
 import com.jian.nemo.core.domain.usecase.statistics.GetReviewedWordsForDateUseCase
+import com.jian.nemo.core.domain.usecase.statistics.HeatmapDay
 import com.jian.nemo.feature.statistics.model.StatisticDisplayItem
 import com.jian.nemo.feature.statistics.model.StatisticSource
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -75,6 +81,21 @@ data class HistoricalStatisticsSnapshot(
 )
 
 /**
+ * 学习热力图与数据高光预加载快照
+ */
+data class ActivityHeatmapSnapshot(
+    val heatmapData: List<HeatmapDay>,
+    val panoramaData: MemoryPanoramaData,
+    val streak: Int,
+    val longestStreak: Int,
+    val totalActiveDays: Int,
+    val bestDayCount: Int,
+    val bestDayDate: Long,
+    val dailyAverage: Int,
+    val todayCount: Int
+)
+
+/**
  * 统计数据单例预加载缓存
  *
  * 在进度页进场动画稳定后于后台预热今日统计与历史统计数据，
@@ -84,6 +105,7 @@ data class HistoricalStatisticsSnapshot(
 class StatisticsPreloadCache @Inject constructor(
     private val getAllLearnedWordsUseCase: GetAllLearnedWordsUseCase,
     private val getAllLearnedGrammarsUseCase: GetAllLearnedGrammarsUseCase,
+    private val getHeatmapDataUseCase: GetHeatmapDataUseCase,
     private val getLearnedWordsForDateUseCase: GetLearnedWordsForDateUseCase,
     private val getLearnedGrammarsForDateUseCase: GetLearnedGrammarsForDateUseCase,
     private val getReviewedWordsForDateUseCase: GetReviewedWordsForDateUseCase,
@@ -99,6 +121,7 @@ class StatisticsPreloadCache @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Any()
     private val isStarted = AtomicBoolean(false)
+    private val isHeatmapStarted = AtomicBoolean(false)
     private var warmupJob: Job? = null
 
     private val todayRefreshVersion = MutableStateFlow(0)
@@ -120,6 +143,9 @@ class StatisticsPreloadCache @Inject constructor(
 
     private val _historicalState = MutableStateFlow<HistoricalStatisticsSnapshot?>(null)
     val historicalState: StateFlow<HistoricalStatisticsSnapshot?> = _historicalState.asStateFlow()
+
+    private val _heatmapState = MutableStateFlow<ActivityHeatmapSnapshot?>(null)
+    val heatmapState: StateFlow<ActivityHeatmapSnapshot?> = _heatmapState.asStateFlow()
 
     private val _settingIconStyleState = MutableStateFlow(SettingIconStyle.VIBRANT_SOLID)
     val settingIconStyleState: StateFlow<SettingIconStyle> = _settingIconStyleState.asStateFlow()
@@ -185,6 +211,14 @@ class StatisticsPreloadCache @Inject constructor(
         }.flowOn(Dispatchers.Default)
     }
 
+    /**
+     * 立即激活热力图聚合快照收集
+     */
+    fun ensureHeatmapStarted() {
+        if (!isHeatmapStarted.compareAndSet(false, true)) return
+        scope.launch { observeHeatmapPipeline() }
+    }
+
     private fun startPipelinesOnce() {
         if (!isStarted.compareAndSet(false, true)) return
         scope.launch {
@@ -194,6 +228,7 @@ class StatisticsPreloadCache @Inject constructor(
         }
         scope.launch { observeTodayPipeline() }
         scope.launch { observeHistoricalPipeline() }
+        ensureHeatmapStarted()
     }
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -343,6 +378,136 @@ class StatisticsPreloadCache @Inject constructor(
             grammarPredictions = grammarPredictions,
             wordOverallPrediction = wordOverall,
             grammarOverallPrediction = grammarOverall
+        )
+    }
+
+    private suspend fun observeHeatmapPipeline() {
+        combine(
+            getHeatmapDataUseCase(),
+            wordRepository.getAllLearnedWords(),
+            grammarRepository.getAllLearnedGrammars()
+        ) { heatmap, learnedWords, learnedGrammars ->
+            Triple(heatmap, learnedWords, learnedGrammars)
+        }
+            .debounceAfterFirst(250L)
+            .map { (heatmap, learnedWords, learnedGrammars) ->
+                buildHeatmapSnapshot(heatmap, learnedWords, learnedGrammars)
+            }
+            .flowOn(Dispatchers.Default)
+            .catch { }
+            .collect { snapshot ->
+                _heatmapState.value = snapshot
+            }
+    }
+
+    private fun buildHeatmapSnapshot(
+        heatmap: List<HeatmapDay>,
+        learnedWords: List<Word>,
+        learnedGrammars: List<Grammar>
+    ): ActivityHeatmapSnapshot {
+        val allItems = learnedWords.filter { !it.isDelisted } + learnedGrammars.filter { !it.isDelisted }
+        val totalCount = allItems.size
+
+        var earlyCount = 0
+        var developingCount = 0
+        var matureCount = 0
+        var expertCount = 0
+        for (item in allItems) {
+            val s = item.stability
+            when {
+                s < 3f -> earlyCount++
+                s < 21f -> developingCount++
+                s < 90f -> matureCount++
+                else -> expertCount++
+            }
+        }
+
+        val buckets = listOf(
+            createHeatmapBucket("young_early", context.getString(R.string.stats_heatmap_bucket_early), earlyCount, totalCount, StabilityEarlyHex),
+            createHeatmapBucket("young_developing", context.getString(R.string.stats_heatmap_bucket_developing), developingCount, totalCount, StabilityDevelopingHex),
+            createHeatmapBucket("mature", context.getString(R.string.stats_heatmap_bucket_mature), matureCount, totalCount, StabilityMatureHex),
+            createHeatmapBucket("expert", context.getString(R.string.stats_heatmap_bucket_expert), expertCount, totalCount, StabilityExpertHex)
+        )
+        val panoramaData = MemoryPanoramaData(totalCount, buckets)
+
+        val activeDays = heatmap.filter { it.count > 0 }
+        val totalActiveDays = activeDays.size
+        val dailyAverage = if (totalActiveDays > 0) activeDays.sumOf { it.count } / totalActiveDays else 0
+
+        val bestDay = activeDays.maxByOrNull { it.count }
+        val bestDayCount = bestDay?.count ?: 0
+        val bestDayDate = bestDay?.date ?: 0L
+
+        val sortedActiveDates = activeDays.map { it.date }.sorted()
+        val activeDateSet = HashSet<Long>(sortedActiveDates.size * 2)
+        var maxStreak = 0
+        var tempStreak = 0
+        var lastDate = -1L
+
+        for (date in sortedActiveDates) {
+            activeDateSet.add(date)
+            if (lastDate == -1L) {
+                tempStreak = 1
+            } else if (date == lastDate + 1) {
+                tempStreak++
+            } else {
+                maxStreak = maxOf(maxStreak, tempStreak)
+                tempStreak = 1
+            }
+            lastDate = date
+        }
+        maxStreak = maxOf(maxStreak, tempStreak)
+
+        val todayEpoch = DateTimeUtils.timestampToEpochDay(DateTimeUtils.getCurrentCompensatedMillis())
+        val todayCount = heatmap.find { it.date == todayEpoch }?.count ?: 0
+        val currentStreak = when {
+            activeDateSet.contains(todayEpoch) -> {
+                var streak = 0
+                var checkDate = todayEpoch
+                while (activeDateSet.contains(checkDate)) {
+                    streak++
+                    checkDate--
+                }
+                streak
+            }
+            activeDateSet.contains(todayEpoch - 1) -> {
+                var streak = 0
+                var checkDate = todayEpoch - 1
+                while (activeDateSet.contains(checkDate)) {
+                    streak++
+                    checkDate--
+                }
+                streak
+            }
+            else -> 0
+        }
+
+        return ActivityHeatmapSnapshot(
+            heatmapData = heatmap,
+            panoramaData = panoramaData,
+            streak = currentStreak,
+            longestStreak = maxStreak,
+            totalActiveDays = totalActiveDays,
+            bestDayCount = bestDayCount,
+            bestDayDate = bestDayDate,
+            dailyAverage = dailyAverage,
+            todayCount = todayCount
+        )
+    }
+
+    private fun createHeatmapBucket(
+        id: String,
+        label: String,
+        count: Int,
+        total: Int,
+        color: String
+    ): PanoramaBucket {
+        return PanoramaBucket(
+            id = id,
+            label = label,
+            count = count,
+            ratio = if (total > 0) count.toFloat() / total else 0f,
+            color = color
         )
     }
 

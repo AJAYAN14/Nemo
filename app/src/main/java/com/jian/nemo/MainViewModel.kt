@@ -10,9 +10,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.jian.nemo.core.common.util.DownloadState
 import com.jian.nemo.core.common.util.Downloader
+import com.jian.nemo.core.domain.model.AppNotification
 import com.jian.nemo.core.domain.model.AppUpdateConfig
 import com.jian.nemo.core.domain.model.AppVersionInfo
 import com.jian.nemo.core.domain.repository.ConfigRepository
+import com.jian.nemo.core.domain.repository.NotificationRepository
 import com.jian.nemo.core.domain.repository.AudioRepository
 import com.jian.nemo.core.domain.repository.AuthRepository
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
@@ -39,6 +41,7 @@ import javax.inject.Inject
 @HiltViewModel
 class MainViewModel @Inject constructor(
     private val configRepository: ConfigRepository,
+    private val notificationRepository: NotificationRepository,
     private val authRepository: AuthRepository,
     private val dictionarySyncManager: DictionarySyncManager,
     private val realtimeSyncController: RealtimeSyncController,
@@ -109,13 +112,21 @@ class MainViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
+            var hasUpdate = false
             try {
                 val checkOnStartup = settingsRepository.checkUpdateOnStartupFlow.first()
                 if (checkOnStartup) {
-                    checkUpdate(appVersionInfo.versionCode, isManual = false)
+                    val config = configRepository.getUpdateConfig(forceRefresh = false)
+                    if (config != null && config.versionCode > appVersionInfo.versionCode) {
+                        hasUpdate = true
+                        _uiState.update { it.copy(updateConfig = config) }
+                    }
                 }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to read startup update check setting", e)
+            }
+            if (!hasUpdate) {
+                loadActiveNotification()
             }
         }
     }
@@ -321,6 +332,22 @@ class MainViewModel @Inject constructor(
         _uiState.update { it.copy(showGoogleTtsDialog = false) }
     }
 
+    private suspend fun loadActiveNotification() {
+        try {
+            val notification = notificationRepository.getActiveNotification()
+            _uiState.update { it.copy(activeNotification = notification) }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to fetch active notification", e)
+        }
+    }
+
+    fun dismissNotification(id: String) {
+        viewModelScope.launch {
+            notificationRepository.dismiss(id)
+            _uiState.update { it.copy(activeNotification = null) }
+        }
+    }
+
     suspend fun shouldRequireInitialSync(): Boolean {
         if (!dictionarySyncManager.isDictionaryReady()) return true
         return !realtimeSyncController.isInitialSyncCompletedForCurrentUser()
@@ -345,7 +372,8 @@ data class MainUiState(
     val showGoogleTtsDialog: Boolean = false,
     val isDownloadingGoogleTts: Boolean = false,
     val googleTtsDownloadProgress: Float = 0f,
-    val currentUser: User? = null
+    val currentUser: User? = null,
+    val activeNotification: AppNotification? = null
 )
 
 sealed interface UpdateCheckEvent {

@@ -51,6 +51,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.jian.nemo.core.designsystem.theme.*
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.LiquidScrollToTopButton
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import androidx.compose.foundation.lazy.rememberLazyListState
 import com.jian.nemo.core.ui.navigation.DetailContextHolder
 import com.jian.nemo.feature.statistics.model.StatisticDisplayItem
@@ -115,7 +116,8 @@ fun StatisticsScreen(
                 .layerBackdrop(
                     backdrop = backdrop,
                     enabled = isTransitionSettled
-                ),
+                )
+                .background(backgroundColor),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -189,21 +191,10 @@ fun StatisticsScreen(
             bottomPadding = navBarBottom + if (isEmbedded) 104.dp else 20.dp
         )
 
-        // 3. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f),
-                            backgroundColor.copy(alpha = 0.75f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // 3. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = if (isTransitionSettled) backdrop else null,
+            backgroundColor = backgroundColor,
         ) {
             CommonHeader(
                 title = stringResource(R.string.stats_screen_title_screen),

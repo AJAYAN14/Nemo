@@ -167,6 +167,7 @@ private fun StatisticsContent(
             modifier = Modifier
                 .fillMaxSize()
                 .layerBackdrop(backdrop)
+                .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 20.dp),
             contentPadding = PaddingValues(top = 10.dp, bottom = bottomPadding)
         ) {

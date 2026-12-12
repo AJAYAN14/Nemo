@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import com.jian.nemo.feature.learning.R
 import com.jian.nemo.core.common.Result
 import com.jian.nemo.core.common.util.DateTimeUtils
-import com.jian.nemo.core.data.manager.CloudBackupManager
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.DictionarySyncStatus
 import com.jian.nemo.core.domain.repository.GrammarRepository
@@ -64,7 +63,6 @@ class SessionLifecycleDelegate(
     private val getLearningGrammarsUseCase: GetLearningGrammarsUseCase,
     private val getTodayLearnedGrammarsCountUseCase: GetTodayLearnedGrammarsCountUseCase,
     private val settingsRepository: SettingsRepository,
-    private val cloudBackupManager: CloudBackupManager,
     private val sessionState: LearningSessionState,
     private val stateUpdater: StateUpdater,
     private val scope: CoroutineScope,
@@ -619,8 +617,6 @@ class SessionLifecycleDelegate(
                 statsTimerDelegate.checkAndRestoreOrReset()
                 val todayEpoch = sessionState.lockedDayOrToday()
                 val totalDuration = statsTimerDelegate.completeSessionStats(mode, todayEpoch)
-                // 触发即时自动备份
-                statsTimerDelegate.triggerCloudBackup()
                 statsTimerDelegate.syncTodayCounts()
                 stateUpdater.update {
                     it.copy(
