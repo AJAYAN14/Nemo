@@ -27,10 +27,10 @@ dependencyResolutionManagement {
 
 rootProject.name = "Nemo"
 include(":app")
-include(":glasmio-core")
-include(":glasmio-icons")
-include(":glasmio-glass")
-include(":glasmio-ui")
+include(":nemo-glass-core")
+include(":nemo-glass-icons")
+include(":nemo-glass-engine")
+include(":nemo-glass-ui")
 include(":core:common")
 include(":core:domain")
 include(":core:data")

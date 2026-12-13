@@ -48,7 +48,7 @@ class AvatarFileWriter @Inject constructor() {
         inputStream: InputStream,
         sourceDescriptor: String = "",
         knownSizeBytes: Long? = null,
-        availableSpaceBytes: Long = targetDir.usableSpace,
+        availableSpaceBytes: Long? = null,
         maxBytes: Long = DEFAULT_MAX_AVATAR_BYTES,
         minFreeSpaceBytes: Long = DEFAULT_MIN_FREE_SPACE_BYTES,
         fileNameProvider: () -> String = ::generateAvatarFileName,
@@ -64,25 +64,26 @@ class AvatarFileWriter @Inject constructor() {
             )
         }
 
+        if (!targetDir.exists() && !targetDir.mkdirs()) {
+            runCatching { inputStream.close() }
+            return AvatarStorageResult.Failure(AvatarStorageFailure.SaveFailed())
+        }
+
+        val resolvedAvailableSpaceBytes = availableSpaceBytes ?: targetDir.usableSpace
         val requiredBytes = if (knownSizeBytes != null && knownSizeBytes > 0L) {
             maxOf(minFreeSpaceBytes, knownSizeBytes)
         } else {
             minFreeSpaceBytes
         }
 
-        if (availableSpaceBytes < requiredBytes) {
+        if (resolvedAvailableSpaceBytes < requiredBytes) {
             runCatching { inputStream.close() }
             return AvatarStorageResult.Failure(
                 AvatarStorageFailure.StorageFull(
-                    availableBytes = availableSpaceBytes,
+                    availableBytes = resolvedAvailableSpaceBytes,
                     requiredBytes = requiredBytes
                 )
             )
-        }
-
-        if (!targetDir.exists() && !targetDir.mkdirs()) {
-            runCatching { inputStream.close() }
-            return AvatarStorageResult.Failure(AvatarStorageFailure.SaveFailed())
         }
 
         val finalName = fileNameProvider()
@@ -165,7 +166,7 @@ class AvatarFileWriter @Inject constructor() {
     suspend fun persistLocalFile(
         targetDir: File,
         sourceFile: File,
-        availableSpaceBytes: Long = targetDir.usableSpace,
+        availableSpaceBytes: Long? = null,
         maxBytes: Long = DEFAULT_MAX_AVATAR_BYTES,
         minFreeSpaceBytes: Long = DEFAULT_MIN_FREE_SPACE_BYTES,
         fileNameProvider: () -> String = ::generateAvatarFileName,
@@ -208,23 +209,24 @@ class AvatarFileWriter @Inject constructor() {
         targetDir: File,
         bytes: ByteArray,
         fileName: String,
-        availableSpaceBytes: Long = targetDir.usableSpace,
+        availableSpaceBytes: Long? = null,
         minFreeSpaceBytes: Long = DEFAULT_MIN_FREE_SPACE_BYTES
     ): AvatarStorageResult {
         if (bytes.isEmpty()) {
             return AvatarStorageResult.Failure(AvatarStorageFailure.InvalidImage)
         }
+        if (!targetDir.exists() && !targetDir.mkdirs()) {
+            return AvatarStorageResult.Failure(AvatarStorageFailure.SaveFailed())
+        }
+        val resolvedAvailableSpaceBytes = availableSpaceBytes ?: targetDir.usableSpace
         val requiredBytes = maxOf(minFreeSpaceBytes, bytes.size.toLong())
-        if (availableSpaceBytes < requiredBytes) {
+        if (resolvedAvailableSpaceBytes < requiredBytes) {
             return AvatarStorageResult.Failure(
                 AvatarStorageFailure.StorageFull(
-                    availableBytes = availableSpaceBytes,
+                    availableBytes = resolvedAvailableSpaceBytes,
                     requiredBytes = requiredBytes
                 )
             )
-        }
-        if (!targetDir.exists() && !targetDir.mkdirs()) {
-            return AvatarStorageResult.Failure(AvatarStorageFailure.SaveFailed())
         }
 
         val tempFile = File(targetDir, "$fileName.tmp")

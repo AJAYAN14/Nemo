@@ -89,11 +89,11 @@ import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.ui.component.liquid.LiquidBottomTabs
 import com.jian.nemo.core.ui.component.liquid.LiquidBottomTab
 import androidx.compose.ui.tooling.preview.Preview
-import io.github.neoruaa.glasmio.glass.render.Backdrop as GlasmioBackdrop
-import io.github.neoruaa.glasmio.icons.SfSymbol
-import io.github.neoruaa.glasmio.ui.CompactBottomControlSize
-import io.github.neoruaa.glasmio.ui.GlasmioNavigationBar
-import io.github.neoruaa.glasmio.ui.GlasmioTabItem
+import com.jian.nemo.glass.engine.render.Backdrop as NemoGlassBackdrop
+import com.jian.nemo.glass.icons.GlassIconSymbol
+import com.jian.nemo.glass.ui.CompactBottomControlSize
+import com.jian.nemo.glass.ui.NemoGlassNavigationBar
+import com.jian.nemo.glass.ui.NemoGlassTabItem
 
 /**
  * Nemo应用底部导航栏 (液态玻璃版 / 悬浮胶囊版)
@@ -109,7 +109,7 @@ fun NemoBottomBar(
     visible: Boolean = true,
     hazeState: HazeState? = null,
     backdrop: Backdrop? = null,
-    glasmioBackdrop: GlasmioBackdrop? = null,
+    glassBackdrop: NemoGlassBackdrop? = null,
     enableBackdrop: Boolean = true,
     onInteractionChanged: ((Boolean) -> Unit)? = null,
     user: User? = null
@@ -179,29 +179,28 @@ fun NemoBottomBar(
                 val placeable = measurable.measure(constraints)
                 layout(placeable.width, placeable.height) {
                     if (isHidden) {
-                        placeable.place(0, placeable.height + 500)
+                        placeable.place(-placeable.width - 500, 0)
                     } else {
                         placeable.place(0, 0)
                     }
                 }
             }
             .graphicsLayer {
-                translationY = size.height * (1f - visibilityProgress)
-                alpha = visibilityProgress
+                translationX = -size.width * (1f - visibilityProgress)
             }
     ) {
-        if (glasmioBackdrop != null && enableBackdrop) {
+        if (glassBackdrop != null && enableBackdrop) {
             val compactProgress = remember { mutableFloatStateOf(0f) }
             val tabItems = BottomNavItem.entries.mapIndexed { index, item ->
                 val tabTitle = stringResource(item.titleRes)
                 val symbol = when (item) {
-                    BottomNavItem.LEARNING -> SfSymbol.Home
-                    BottomNavItem.PROGRESS -> SfSymbol.BarChart
-                    BottomNavItem.TEST -> SfSymbol.Interests
-                    BottomNavItem.SETTINGS -> SfSymbol.Account
+                    BottomNavItem.LEARNING -> GlassIconSymbol.Home
+                    BottomNavItem.PROGRESS -> GlassIconSymbol.BarChart
+                    BottomNavItem.TEST -> GlassIconSymbol.Interests
+                    BottomNavItem.SETTINGS -> GlassIconSymbol.Account
                 }
                 val isAvatarTab = item == BottomNavItem.SETTINGS && user != null
-                GlasmioTabItem(
+                NemoGlassTabItem(
                     key = item,
                     label = tabTitle,
                     symbol = symbol,
@@ -251,7 +250,7 @@ fun NemoBottomBar(
                     .padding(horizontal = 20.dp, vertical = 24.dp),
                 contentAlignment = Alignment.Center
             ) {
-                GlasmioNavigationBar(
+                NemoGlassNavigationBar(
                     items = tabItems,
                     selectedKey = BottomNavItem.entries[activeTabIndex],
                     onSelected = { item ->
@@ -264,7 +263,7 @@ fun NemoBottomBar(
                     onExpand = {},
                     compactProgress = compactProgress,
                     compactSize = CompactBottomControlSize,
-                    backdrop = glasmioBackdrop,
+                    backdrop = glassBackdrop,
                     surfaceHeight = 64.dp,
                     modifier = Modifier
                         .widthIn(max = 420.dp)

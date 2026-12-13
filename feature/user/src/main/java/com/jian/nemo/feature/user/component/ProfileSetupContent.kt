@@ -567,7 +567,7 @@ private fun OnboardingTopBar(
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
+                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_rounded_wght700),
                         contentDescription = stringResource(R.string.user_onboarding_desc_back),
                         tint = inkPrimary,
                         modifier = Modifier.size(26.dp)

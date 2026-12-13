@@ -474,7 +474,7 @@ fun DailyAchievementShareDialog(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                painter = painterResource(id = R.drawable.ic_share_ios),
+                                painter = painterResource(id = R.drawable.ic_share_glass),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                                 tint = Color.White

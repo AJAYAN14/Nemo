@@ -173,6 +173,47 @@ class AvatarFileWriterTest {
         assertEquals(4096L, persisted.length())
     }
 
+    @Test
+    fun writeFromStream_nonExistentTargetDir_createsDirectoryBeforeCheckingSpace() = runTest {
+        val targetDir = File(tempFolder.root, "nested/avatar_staging")
+        assertFalse(targetDir.exists())
+        val payload = ByteArray(4096) { 5 }
+
+        val result = writer.writeFromStream(
+            targetDir = targetDir,
+            inputStream = ByteArrayInputStream(payload),
+            minFreeSpaceBytes = 1024L,
+            fileNameProvider = { "staged.jpg" },
+            isValidImage = { true }
+        )
+
+        assertTrue(result is AvatarStorageResult.Success)
+        assertTrue(targetDir.exists())
+        val savedFile = File((result as AvatarStorageResult.Success).filePath)
+        assertTrue(savedFile.exists())
+        assertEquals(payload.size.toLong(), savedFile.length())
+    }
+
+    @Test
+    fun writeBytes_nonExistentTargetDir_createsDirectoryBeforeCheckingSpace() = runTest {
+        val targetDir = File(tempFolder.root, "nested/avatar_bytes")
+        assertFalse(targetDir.exists())
+        val payload = ByteArray(2048) { 3 }
+
+        val result = writer.writeBytes(
+            targetDir = targetDir,
+            bytes = payload,
+            fileName = "saved.webp",
+            minFreeSpaceBytes = 1024L
+        )
+
+        assertTrue(result is AvatarStorageResult.Success)
+        assertTrue(targetDir.exists())
+        val savedFile = File((result as AvatarStorageResult.Success).filePath)
+        assertTrue(savedFile.exists())
+        assertEquals(payload.size.toLong(), savedFile.length())
+    }
+
     private class ZeroAvailableInputStream(data: ByteArray) : InputStream() {
         private val delegate = ByteArrayInputStream(data)
         override fun read(): Int = delegate.read()

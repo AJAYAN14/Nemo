@@ -88,6 +88,12 @@ fun ForgettingCurveScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(backgroundColor)
+            ) {
             if (uiState.isLoading || uiState.curveData == null) {
                 Box(
                     modifier = Modifier
@@ -104,7 +110,6 @@ fun ForgettingCurveScreen(
                 Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(backgroundColor)
                     .verticalScroll(rememberScrollState())
                     .padding(
@@ -157,6 +162,7 @@ fun ForgettingCurveScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
             }
+        }
         }
 
         // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）

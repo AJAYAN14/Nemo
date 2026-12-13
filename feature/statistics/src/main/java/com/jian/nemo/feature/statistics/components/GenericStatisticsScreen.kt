@@ -65,6 +65,8 @@ fun GenericStatisticsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(backgroundColor)
                 .padding(top = statusBarTop + 60.dp + 8.dp)
         ) {
             TabRow(
@@ -157,7 +159,6 @@ private fun StatisticsContent(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(MaterialTheme.colorScheme.background)
                 .padding(horizontal = 20.dp),
             contentPadding = PaddingValues(top = 10.dp, bottom = bottomPadding)

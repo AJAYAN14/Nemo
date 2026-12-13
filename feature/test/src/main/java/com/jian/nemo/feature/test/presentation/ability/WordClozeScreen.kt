@@ -1299,6 +1299,12 @@ private fun ClozeHistoryView(
             .fillMaxSize()
             .background(containerColor)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(containerColor)
+        ) {
         if (historyRecords.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -1330,7 +1336,6 @@ private fun ClozeHistoryView(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -1401,6 +1406,7 @@ private fun ClozeHistoryView(
                     }
                 }
             }
+        }
         }
 
         TopProgressiveBlurContainer(

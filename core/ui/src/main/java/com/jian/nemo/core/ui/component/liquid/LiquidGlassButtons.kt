@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,58 +17,38 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.GraphicsLayerScope
-import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
-import com.jian.nemo.core.designsystem.theme.NemoPrimary
-import com.jian.nemo.core.designsystem.theme.NemoPrimaryDark
 import com.jian.nemo.core.designsystem.theme.UiPalette
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.util.fastCoerceAtMost
-import androidx.compose.ui.util.lerp
 import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle as NemoRoundedRectangle
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
-import com.kyant.backdrop.shadow.Shadow
 import com.kyant.capsule.ContinuousRoundedRectangle
-import com.kyant.shapes.Capsule as GlasmioCapsule
-import io.github.neoruaa.glasmio.glass.GlassEmphasis
-import io.github.neoruaa.glasmio.glass.GlassSurface
-import io.github.neoruaa.glasmio.glass.NavigationGlassMaterial
-import io.github.neoruaa.glasmio.glass.render.Backdrop as GlasmioBackdrop
-import io.github.neoruaa.glasmio.glass.render.backdrops.rememberCanvasBackdrop
+import com.kyant.shapes.Capsule as NemoGlassCapsule
+import com.jian.nemo.glass.engine.GlassEmphasis
+import com.jian.nemo.glass.engine.GlassSurface
+import com.jian.nemo.glass.engine.NavigationGlassMaterial
+import com.jian.nemo.glass.engine.render.Backdrop as NemoGlassBackdrop
+import com.jian.nemo.glass.engine.render.backdrops.rememberCanvasBackdrop
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Density
-import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.math.tanh
 
 /**
  * ============================================================================
@@ -166,18 +145,18 @@ import kotlin.math.tanh
  * @param content 按钮内容
  */
 @Composable
-internal fun rememberGlasmioBackdropAdapter(
+internal fun rememberNemoGlassBackdropAdapter(
     legacyBackdrop: Backdrop?,
     fallbackBackground: Color = MaterialTheme.colorScheme.screenBackground,
-): GlasmioBackdrop {
+): NemoGlassBackdrop {
     if (legacyBackdrop == null) {
         return rememberCanvasBackdrop(fallbackBackground)
     }
     if (legacyBackdrop is com.kyant.backdrop.backdrops.LayerBackdrop) {
-        return legacyBackdrop.glasmioBackdrop
+        return legacyBackdrop.glassBackdrop
     }
     return remember(legacyBackdrop, fallbackBackground) {
-        object : GlasmioBackdrop {
+        object : NemoGlassBackdrop {
             override val isCoordinatesDependent: Boolean
                 get() = legacyBackdrop.isCoordinatesDependent
 
@@ -195,8 +174,8 @@ internal fun rememberGlasmioBackdropAdapter(
     }
 }
 
-private fun Shape.toGlasmioShape(): Shape = when (this) {
-    is Capsule -> GlasmioCapsule()
+private fun Shape.toNemoGlassShape(): Shape = when (this) {
+    is Capsule -> NemoGlassCapsule()
     is NemoRoundedRectangle -> ContinuousRoundedRectangle(this.cornerRadius)
     else -> this
 }
@@ -226,8 +205,8 @@ fun LiquidGlassButton(
         animationSpec = tween(durationMillis = 140),
         label = "liquidGlassButtonStylusHover"
     )
-    val glasmioBackdrop = rememberGlasmioBackdropAdapter(backdrop)
-    val glasmioShape = remember(shape) { shape.toGlasmioShape() }
+    val glassBackdrop = rememberNemoGlassBackdropAdapter(backdrop)
+    val glassShape = remember(shape) { shape.toNemoGlassShape() }
 
     val isClear = !tint.isSpecified && !surfaceColor.isSpecified
     val emphasis = if (tint.isSpecified) GlassEmphasis.Prominent else GlassEmphasis.Regular
@@ -239,11 +218,11 @@ fun LiquidGlassButton(
 
     GlassSurface(
         modifier = modifier
-            .then(if (border != null) Modifier.border(border, glasmioShape) else Modifier)
+            .then(if (border != null) Modifier.border(border, glassShape) else Modifier)
             .then(
                 if (hoverProgress > 0f) {
                     Modifier.stylusHoverOverlay(
-                        shape = glasmioShape,
+                        shape = glassShape,
                         hoverProgress = hoverProgress,
                         isDarkTheme = isDark
                     )
@@ -256,8 +235,8 @@ fun LiquidGlassButton(
                 onHoverChange = { isStylusHovered = it },
                 onStylusTap = debouncedOnClick
             ),
-        backdrop = glasmioBackdrop,
-        shape = glasmioShape,
+        backdrop = glassBackdrop,
+        shape = glassShape,
         navigationSurfaceColor = resolvedSurfaceColor,
         emphasis = emphasis,
         enabled = true,
@@ -409,249 +388,7 @@ fun ColoredLiquidGlassButton(
     )
 }
 
-/**
- * iOS 27 液态玻璃按钮样式预设
- */
-enum class Ios27GlassButtonStyle {
-    /** 标准磨砂折射玻璃，适配常规操作按钮 */
-    Filled,
-
-    /** 高厚实主色强调玻璃，适配主行动按钮 */
-    Prominent
-}
-
-/**
- * iOS 27 风格液态玻璃按钮
- *
- * 复用当前项目标准的透镜折射与模糊参数，叠加 iOS 27 边缘光学特征——
- * 垂直衰减极细外缘暗线（rimShade）、上下双瓣边缘内高光（rimLight）、
- * 浅色柔和下垂投影及按压环境提亮反馈；无采样源时自动降级为静态玻璃绘制。
- *
- * @param onClick 点击事件回调
- * @param modifier 外部布局修饰符
- * @param backdrop 背景采样源
- * @param style 按钮视觉样式（标准玻璃 / 主色强调玻璃）
- * @param tint 强调着色（[Ios27GlassButtonStyle.Prominent] 未指定时默认跟随主题主色）
- * @param shape 按钮轮廓几何形状，默认为药丸胶囊 [Capsule]
- * @param isInteractive 是否启用物理弹簧按压缩放与手势交互
- * @param enableStylusEnhancement 是否启用电容笔悬停高亮与防滑移点击增强
- * @param contentPadding 内容内边距
- * @param content 按钮内容插槽
- */
-@Composable
-fun Ios27LiquidGlassButton(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
-    style: Ios27GlassButtonStyle = Ios27GlassButtonStyle.Filled,
-    tint: Color = Color.Unspecified,
-    shape: Shape = Capsule(),
-    isInteractive: Boolean = true,
-    enableStylusEnhancement: Boolean = true,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-    content: @Composable RowScope.() -> Unit
-) {
-    val debouncedOnClick = rememberDebouncedOnClick(onClick = onClick)
-    val animationScope = rememberCoroutineScope()
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val isProminent = style == Ios27GlassButtonStyle.Prominent
-    val interactiveHighlight = remember(isInteractive, animationScope) {
-        if (isInteractive) InteractiveHighlight(animationScope = animationScope) else null
-    }
-    var isStylusHovered by remember(enableStylusEnhancement) { mutableStateOf(false) }
-    val hoverProgress by animateFloatAsState(
-        targetValue = if (enableStylusEnhancement && isStylusHovered) 1f else 0f,
-        animationSpec = tween(durationMillis = 140),
-        label = "ios27ButtonStylusHover"
-    )
-
-    val pressTarget = if ((interactiveHighlight?.pressProgress ?: 0f) > 0.01f) 1f else 0f
-    val ambientLiftProgress by animateFloatAsState(
-        targetValue = pressTarget,
-        animationSpec = tween(durationMillis = if (pressTarget > 0f) 150 else 60),
-        label = "ios27ButtonAmbientLift"
-    )
-
-    val resolvedTint = when {
-        tint.isSpecified -> tint
-        isProminent -> if (isDark) NemoPrimaryDark else NemoPrimary
-        else -> Color.Unspecified
-    }
-    val tintAlpha = if (isProminent) 0.75f else 0.24f
-
-    val glassSurfaceModifier = if (backdrop != null) {
-        Modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                blur(2f.dp.toPx())
-                lens(
-                    12f.dp.toPx(),
-                    24f.dp.toPx(),
-                    chromaticAberration = false,
-                    saturation = 1.5f
-                )
-            },
-            highlight = { null },
-            shadow = {
-                if (isDark) {
-                    null
-                } else {
-                    Shadow(
-                        radius = 10f.dp,
-                        offset = DpOffset(0.dp, 7.dp),
-                        color = UiPalette.Ios27GlassShadowLight
-                    )
-                }
-            },
-            layerBlock = if (interactiveHighlight != null) {
-                { applyIos27PressTransform(interactiveHighlight) }
-            } else {
-                null
-            },
-            onDrawSurface = {
-                if (resolvedTint.isSpecified) {
-                    drawRect(resolvedTint, blendMode = BlendMode.Hue)
-                    drawRect(resolvedTint.copy(alpha = tintAlpha))
-                } else if (isDark) {
-                    drawRect(UiPalette.Ios27GlassSurfaceDark)
-                } else {
-                    drawRect(UiPalette.Ios27GlassFaceLiftLight.copy(alpha = 0.14f))
-                }
-                if (ambientLiftProgress > 0f) {
-                    val liftAlpha = (if (isDark) 0.14f else 0.30f) * ambientLiftProgress
-                    drawRect(UiPalette.Ios27GlassPressLift.copy(alpha = liftAlpha))
-                }
-            }
-        )
-    } else {
-        Modifier
-            .then(
-                if (interactiveHighlight != null) {
-                    Modifier.graphicsLayer { applyIos27PressTransform(interactiveHighlight) }
-                } else {
-                    Modifier
-                }
-            )
-            .then(
-                if (!isDark) {
-                    Modifier.shadow(
-                        elevation = 6.dp,
-                        shape = shape,
-                        ambientColor = UiPalette.Ios27GlassShadowLight,
-                        spotColor = UiPalette.Ios27GlassShadowLight
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .clip(shape)
-            .drawWithCache {
-                val baseBrush = if (resolvedTint.isSpecified) {
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            resolvedTint.copy(alpha = (tintAlpha + 0.05f).coerceAtMost(1f)),
-                            resolvedTint.copy(alpha = tintAlpha)
-                        )
-                    )
-                } else if (isDark) {
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            UiPalette.Ios27GlassFallbackBgDark,
-                            UiPalette.Ios27GlassBodyShadeDark
-                        )
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            UiPalette.Ios27GlassFallbackBgLight,
-                            UiPalette.Ios27GlassSurfaceLight
-                        )
-                    )
-                }
-                onDrawBehind {
-                    drawRect(brush = baseBrush)
-                    if (ambientLiftProgress > 0f) {
-                        val liftAlpha = (if (isDark) 0.14f else 0.30f) * ambientLiftProgress
-                        drawRect(UiPalette.Ios27GlassPressLift.copy(alpha = liftAlpha))
-                    }
-                }
-            }
-    }
-
-    Row(
-        modifier = modifier
-            .then(glassSurfaceModifier)
-            .ios27RimOptics(
-                shape = shape,
-                isDark = isDark,
-                isProminent = isProminent
-            )
-            .then(
-                if (hoverProgress > 0f) {
-                    Modifier.stylusHoverOverlay(
-                        shape = shape,
-                        hoverProgress = hoverProgress,
-                        isDarkTheme = isDark
-                    )
-                } else {
-                    Modifier
-                }
-            )
-            .then(
-                if (interactiveHighlight != null) {
-                    Modifier
-                        .then(interactiveHighlight.modifier)
-                        .then(interactiveHighlight.gestureModifier)
-                } else {
-                    Modifier
-                }
-            )
-            .stylusButtonEnhancement(
-                enabled = enableStylusEnhancement,
-                onHoverChange = { isStylusHovered = it },
-                onStylusTap = debouncedOnClick
-            )
-            .clickable(
-                interactionSource = null,
-                indication = if (isInteractive) null else LocalIndication.current,
-                role = Role.Button,
-                onClick = debouncedOnClick
-            )
-            .padding(contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-        content = content
-    )
-}
-
-private fun GraphicsLayerScope.applyIos27PressTransform(
-    interactiveHighlight: InteractiveHighlight
-) {
-    val width = size.width
-    val height = size.height
-    if (width <= 0f || height <= 0f) return
-
-    val progress = interactiveHighlight.pressProgress
-    val scale = lerp(1f, 1f + 4f.dp.toPx() / height, progress)
-
-    val maxOffset = size.minDimension
-    val initialDerivative = 0.05f
-    val offset = interactiveHighlight.offset
-    translationX = maxOffset * tanh(initialDerivative * offset.x / maxOffset)
-    translationY = maxOffset * tanh(initialDerivative * offset.y / maxOffset)
-
-    val maxDragScale = 4f.dp.toPx() / height
-    val offsetAngle = atan2(offset.y, offset.x)
-    scaleX = scale +
-        maxDragScale * abs(cos(offsetAngle) * offset.x / size.maxDimension) *
-        (width / height).fastCoerceAtMost(1f)
-    scaleY = scale +
-        maxDragScale * abs(sin(offsetAngle) * offset.y / size.maxDimension) *
-        (height / width).fastCoerceAtMost(1f)
-}
-
-internal fun Modifier.ios27RimOptics(
+internal fun Modifier.nemoGlassRimOptics(
     shape: Shape,
     isDark: Boolean,
     isProminent: Boolean
@@ -666,16 +403,16 @@ internal fun Modifier.ios27RimOptics(
     val bottomTailAlpha = topTailAlpha * (if (isDark) 0.85f else 0.65f)
 
     val rimCoreBrush = Brush.verticalGradient(
-        0.00f to UiPalette.Ios27GlassRimLight.copy(alpha = topCoreAlpha),
+        0.00f to UiPalette.NemoGlassRimLight.copy(alpha = topCoreAlpha),
         0.24f to Color.Transparent,
         0.76f to Color.Transparent,
-        1.00f to UiPalette.Ios27GlassRimLight.copy(alpha = bottomCoreAlpha)
+        1.00f to UiPalette.NemoGlassRimLight.copy(alpha = bottomCoreAlpha)
     )
     val rimTailBrush = Brush.verticalGradient(
-        0.00f to UiPalette.Ios27GlassRimLight.copy(alpha = topTailAlpha),
+        0.00f to UiPalette.NemoGlassRimLight.copy(alpha = topTailAlpha),
         0.34f to Color.Transparent,
         0.66f to Color.Transparent,
-        1.00f to UiPalette.Ios27GlassRimLight.copy(alpha = bottomTailAlpha)
+        1.00f to UiPalette.NemoGlassRimLight.copy(alpha = bottomTailAlpha)
     )
 
     val sideShadeAlpha = when {
@@ -689,9 +426,9 @@ internal fun Modifier.ios27RimOptics(
         else -> 0.08f
     }
     val rimShadeBrush = Brush.verticalGradient(
-        0.00f to UiPalette.Ios27GlassRimShade.copy(alpha = endShadeAlpha),
-        0.50f to UiPalette.Ios27GlassRimShade.copy(alpha = sideShadeAlpha),
-        1.00f to UiPalette.Ios27GlassRimShade.copy(alpha = endShadeAlpha)
+        0.00f to UiPalette.NemoGlassRimShade.copy(alpha = endShadeAlpha),
+        0.50f to UiPalette.NemoGlassRimShade.copy(alpha = sideShadeAlpha),
+        1.00f to UiPalette.NemoGlassRimShade.copy(alpha = endShadeAlpha)
     )
 
     val hairlineStroke = Stroke(width = 0.75.dp.toPx())

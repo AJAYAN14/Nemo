@@ -14,8 +14,8 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.unit.Density
 import com.kyant.backdrop.Backdrop
-import io.github.neoruaa.glasmio.glass.render.backdrops.LayerBackdrop as GlasmioLayerBackdrop
-import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop as rememberGlasmioLayerBackdrop
+import com.jian.nemo.glass.engine.render.backdrops.LayerBackdrop as NemoGlassLayerBackdrop
+import com.jian.nemo.glass.engine.render.backdrops.rememberLayerBackdrop as rememberNemoGlassLayerBackdrop
 
 private val DefaultOnDraw: ContentDrawScope.() -> Unit = { drawContent() }
 
@@ -24,24 +24,24 @@ fun rememberLayerBackdrop(
     graphicsLayer: GraphicsLayer = rememberGraphicsLayer(),
     onDraw: ContentDrawScope.() -> Unit = DefaultOnDraw
 ): LayerBackdrop {
-    val glasmio = if (onDraw === DefaultOnDraw) {
-        rememberGlasmioLayerBackdrop(graphicsLayer = graphicsLayer)
+    val glass = if (onDraw === DefaultOnDraw) {
+        rememberNemoGlassLayerBackdrop(graphicsLayer = graphicsLayer)
     } else {
-        rememberGlasmioLayerBackdrop(graphicsLayer = graphicsLayer, onDraw = onDraw)
+        rememberNemoGlassLayerBackdrop(graphicsLayer = graphicsLayer, onDraw = onDraw)
     }
-    return remember(glasmio, onDraw) {
-        LayerBackdrop(glasmio, onDraw)
+    return remember(glass, onDraw) {
+        LayerBackdrop(glass, onDraw)
     }
 }
 
 @Stable
 class LayerBackdrop internal constructor(
-    val glasmioBackdrop: GlasmioLayerBackdrop,
+    val glassBackdrop: NemoGlassLayerBackdrop,
     internal val onDraw: ContentDrawScope.() -> Unit
 ) : Backdrop {
 
     val graphicsLayer: GraphicsLayer
-        get() = glasmioBackdrop.graphicsLayer
+        get() = glassBackdrop.graphicsLayer
 
     internal var layerCoordinates: LayoutCoordinates? by mutableStateOf(null)
 
@@ -52,7 +52,7 @@ class LayerBackdrop internal constructor(
         coordinates: LayoutCoordinates?,
         layerBlock: (GraphicsLayerScope.() -> Unit)?
     ) {
-        with(glasmioBackdrop) {
+        with(glassBackdrop) {
             drawBackdrop(density, coordinates, layerBlock)
         }
     }

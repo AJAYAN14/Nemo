@@ -231,6 +231,12 @@ private fun ListeningHistoryView(
             .fillMaxSize()
             .background(containerColor)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(containerColor)
+        ) {
         if (historyRecords.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -244,7 +250,6 @@ private fun ListeningHistoryView(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     start = 24.dp,
@@ -271,6 +276,7 @@ private fun ListeningHistoryView(
                     HorizontalDivider(color = if(isDark) MaterialTheme.colorScheme.outlineVariant else NemoNeutrals.Gray200.copy(alpha = 0.5f))
                 }
             }
+        }
         }
 
         // 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）

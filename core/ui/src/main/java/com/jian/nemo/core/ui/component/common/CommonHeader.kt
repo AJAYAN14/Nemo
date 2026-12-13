@@ -87,7 +87,7 @@ fun CommonHeader(
                             modifier = Modifier.size(backButtonSize)
                         ) {
                             Icon(
-                                painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
+                                painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_rounded_wght700),
                                 contentDescription = stringResource(R.string.core_common_btn_back),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(backButtonSize * (26f / 48f))

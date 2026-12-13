@@ -1,5 +1,6 @@
 package com.jian.nemo
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -77,25 +78,25 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.jian.nemo.core.ui.animation.LocalDecorativeAnimationsPaused
 import com.jian.nemo.core.ui.animation.ThemeRevealContainer
-import io.github.neoruaa.glasmio.core.GlassAppearance
-import io.github.neoruaa.glasmio.core.GlassDimensions
-import io.github.neoruaa.glasmio.core.GlasmioShapes
-import io.github.neoruaa.glasmio.core.GlasmioSpacing
-import io.github.neoruaa.glasmio.core.LocalGlassAppearance
-import io.github.neoruaa.glasmio.core.LocalGlassColors
-import io.github.neoruaa.glasmio.core.LocalGlassDimensions
-import io.github.neoruaa.glasmio.core.LocalGlasmioLetterSpacing
-import io.github.neoruaa.glasmio.core.LocalGlasmioShapes
-import io.github.neoruaa.glasmio.core.LocalGlasmioSpacing
-import io.github.neoruaa.glasmio.core.LocalGlasmioTextStyles
-import io.github.neoruaa.glasmio.core.ProvideGlasmioDisplayCutoutFix
-import io.github.neoruaa.glasmio.core.defaultGlassColors
-import io.github.neoruaa.glasmio.core.glasmioTypography
-import io.github.neoruaa.glasmio.core.rememberGlasmioTextStyles
-import io.github.neoruaa.glasmio.glass.LocalBlurBackdrop
-import io.github.neoruaa.glasmio.glass.LocalGlassBackdrop
-import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop
-import io.github.neoruaa.glasmio.glass.render.backdrops.rememberLayerBackdrop
+import com.jian.nemo.glass.core.GlassAppearance
+import com.jian.nemo.glass.core.GlassDimensions
+import com.jian.nemo.glass.core.NemoGlassShapes
+import com.jian.nemo.glass.core.NemoGlassSpacing
+import com.jian.nemo.glass.core.LocalGlassAppearance
+import com.jian.nemo.glass.core.LocalGlassColors
+import com.jian.nemo.glass.core.LocalGlassDimensions
+import com.jian.nemo.glass.core.LocalNemoGlassLetterSpacing
+import com.jian.nemo.glass.core.LocalNemoGlassShapes
+import com.jian.nemo.glass.core.LocalNemoGlassSpacing
+import com.jian.nemo.glass.core.LocalNemoGlassTextStyles
+import com.jian.nemo.glass.core.ProvideNemoGlassDisplayCutoutFix
+import com.jian.nemo.glass.core.defaultGlassColors
+import com.jian.nemo.glass.core.nemoGlassTypography
+import com.jian.nemo.glass.core.rememberNemoGlassTextStyles
+import com.jian.nemo.glass.engine.LocalBlurBackdrop
+import com.jian.nemo.glass.engine.LocalGlassBackdrop
+import com.jian.nemo.glass.engine.render.backdrops.conditionalLayerBackdrop
+import com.jian.nemo.glass.engine.render.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.unit.TextUnit
 import kotlin.time.Duration.Companion.minutes
 
@@ -250,7 +251,7 @@ class MainActivity : ComponentActivity() {
                     darkTheme = isDarkTheme,
                     themeColor = themeState.themeColor?.let { Color(it.toULong()) }
                 ) {
-                    ProvideGlasmioDisplayCutoutFix()
+                    ProvideNemoGlassDisplayCutoutFix()
                     val glassAccent = MaterialTheme.colorScheme.primary
                     val glassColors = remember(isDarkTheme, glassAccent) {
                         defaultGlassColors(isDark = isDarkTheme, accent = glassAccent)
@@ -261,10 +262,10 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     val glassDimensions = remember { GlassDimensions() }
-                    val glassShapes = remember { GlasmioShapes() }
-                    val glassSpacing = remember { GlasmioSpacing() }
-                    val glassTypography = remember { glasmioTypography() }
-                    val glassTextStyles = rememberGlasmioTextStyles(
+                    val glassShapes = remember { NemoGlassShapes() }
+                    val glassSpacing = remember { NemoGlassSpacing() }
+                    val glassTypography = remember { nemoGlassTypography() }
+                    val glassTextStyles = rememberNemoGlassTextStyles(
                         dynamicTypeSize = null,
                         typography = glassTypography,
                         letterSpacing = TextUnit.Unspecified
@@ -274,10 +275,10 @@ class MainActivity : ComponentActivity() {
                         LocalGlassColors provides glassColors,
                         LocalGlassAppearance provides glassAppearance,
                         LocalGlassDimensions provides glassDimensions,
-                        LocalGlasmioShapes provides glassShapes,
-                        LocalGlasmioSpacing provides glassSpacing,
-                        LocalGlasmioTextStyles provides glassTextStyles,
-                        LocalGlasmioLetterSpacing provides TextUnit.Unspecified
+                        LocalNemoGlassShapes provides glassShapes,
+                        LocalNemoGlassSpacing provides glassSpacing,
+                        LocalNemoGlassTextStyles provides glassTextStyles,
+                        LocalNemoGlassLetterSpacing provides TextUnit.Unspecified
                     ) {
                         NemoApp(viewModel = mainViewModel)
                     }
@@ -307,15 +308,15 @@ fun NemoApp(
     // 根据当前路由和主题标准化系统栏配置
     SetupSystemBars(isSplashScreen = isSplashScreen)
 
-    val glasmioBackdrop = rememberLayerBackdrop()
+    val glassBackdrop = rememberLayerBackdrop()
     val isBottomBarInteracting = remember { mutableStateOf(false) }
     var keepBackdropActive by remember { mutableStateOf(showBottomBar) }
     LaunchedEffect(showBottomBar) {
-        if (!showBottomBar) {
-            keepBackdropActive = false
-        } else if (!keepBackdropActive) {
-            kotlinx.coroutines.delay(360L)
+        if (showBottomBar) {
             keepBackdropActive = true
+        } else if (keepBackdropActive) {
+            kotlinx.coroutines.delay(300L)
+            keepBackdropActive = false
         }
     }
     var backdropScrollTick by remember { mutableIntStateOf(0) }
@@ -326,7 +327,7 @@ fun NemoApp(
                 available: Offset,
                 source: NestedScrollSource
             ): Offset {
-                if (consumed != Offset.Zero) {
+                if (keepBackdropActive && consumed != Offset.Zero) {
                     backdropScrollTick++
                 }
                 return Offset.Zero
@@ -335,8 +336,8 @@ fun NemoApp(
     }
 
     CompositionLocalProvider(
-        LocalGlassBackdrop provides glasmioBackdrop,
-        LocalBlurBackdrop provides glasmioBackdrop
+        LocalGlassBackdrop provides glassBackdrop,
+        LocalBlurBackdrop provides glassBackdrop
     ) {
     Scaffold(
         bottomBar = {
@@ -344,8 +345,8 @@ fun NemoApp(
                 currentRoute = currentRoute,
                 onNavigate = appState::navigateToTopLevelDestination,
                 visible = showBottomBar,
-                glasmioBackdrop = glasmioBackdrop,
-                enableBackdrop = keepBackdropActive,
+                glassBackdrop = glassBackdrop,
+                enableBackdrop = true,
                 onInteractionChanged = { isBottomBarInteracting.value = it },
                 user = uiState.currentUser
             )
@@ -359,20 +360,24 @@ fun NemoApp(
             val statusBarHeight = with(LocalDensity.current) {
                 WindowInsets.statusBars.getTop(this).toDp()
             }
+            @SuppressLint("RestrictedApi")
+            val backdropCaptureModifier = Modifier
+                .nestedScroll(backdropScrollConnection)
+                .drawBehind {
+                    if (keepBackdropActive) {
+                        backdropScrollTick
+                    }
+                }
+                .conditionalLayerBackdrop(
+                    backdrop = glassBackdrop,
+                    captureEnabled = keepBackdropActive,
+                    reuseContent = true
+                )
             Box(modifier = Modifier.fillMaxSize()) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(
-                            if (keepBackdropActive) {
-                                Modifier
-                                    .nestedScroll(backdropScrollConnection)
-                                    .drawBehind { backdropScrollTick }
-                                    .layerBackdrop(glasmioBackdrop, reuseContent = true)
-                            } else {
-                                Modifier
-                            }
-                        )
+                        .then(backdropCaptureModifier)
                 ) {
                     CompositionLocalProvider(
                         LocalDecorativeAnimationsPaused provides isBottomBarInteracting
@@ -389,7 +394,7 @@ fun NemoApp(
 
                 if (showBottomBar) {
                     TopProgressiveBlurLayer(
-                        glasmioBackdrop = if (keepBackdropActive) glasmioBackdrop else null,
+                        glassBackdrop = glassBackdrop,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()

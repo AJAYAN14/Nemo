@@ -207,6 +207,12 @@ fun HistoryView(
             .fillMaxSize()
             .background(containerColor)
     ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(containerColor)
+        ) {
         if (historyRecords.isEmpty()) {
             Box(
                 modifier = Modifier
@@ -220,7 +226,6 @@ fun HistoryView(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     start = 24.dp,
@@ -247,6 +252,7 @@ fun HistoryView(
                     HorizontalDivider(color = if(isDark) MaterialTheme.colorScheme.outlineVariant else NemoNeutrals.Gray200.copy(alpha = 0.5f))
                 }
             }
+        }
         }
 
         TopProgressiveBlurContainer(

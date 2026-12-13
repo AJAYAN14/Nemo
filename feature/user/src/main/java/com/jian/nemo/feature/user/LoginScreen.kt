@@ -395,7 +395,7 @@ private fun LoginScreenContent(
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Icon(
-                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
+                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_rounded_wght700),
                         contentDescription = if (uiState.isCloudSessionExpired && onNavigateBack != null && stage != AuthStage.REGISTER) {
                             stringResource(R.string.user_login_desc_back)
                         } else if (stage != AuthStage.WELCOME) {

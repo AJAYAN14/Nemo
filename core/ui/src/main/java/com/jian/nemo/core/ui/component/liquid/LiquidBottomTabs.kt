@@ -89,8 +89,8 @@ fun LiquidBottomTabs(
 ) {
     val isLightTheme = !isDarkTheme
     val containerColor =
-        if (isLightTheme) UiPalette.Ios27GlassFaceLiftLight.copy(alpha = 0.14f)
-        else UiPalette.Ios27GlassSurfaceDark
+        if (isLightTheme) UiPalette.NemoGlassFaceLiftLight.copy(alpha = 0.14f)
+        else UiPalette.NemoGlassSurfaceDark
 
     val tabsBackdrop = rememberLayerBackdrop()
 
@@ -207,8 +207,8 @@ fun LiquidBottomTabs(
         }
 
         val fallbackPanelColor =
-            if (isLightTheme) UiPalette.Ios27GlassFallbackBgLight
-            else UiPalette.Ios27GlassFallbackBgDark
+            if (isLightTheme) UiPalette.NemoGlassFallbackBgLight
+            else UiPalette.NemoGlassFallbackBgDark
 
         var hoveredTabIndex by remember { mutableIntStateOf(-1) }
         val hoverAlpha by animateFloatAsState(
@@ -354,7 +354,7 @@ fun LiquidBottomTabs(
                         .background(fallbackPanelColor)
                 }
             }
-            .ios27RimOptics(
+            .nemoGlassRimOptics(
                 shape = Capsule(),
                 isDark = isDarkTheme,
                 isProminent = false

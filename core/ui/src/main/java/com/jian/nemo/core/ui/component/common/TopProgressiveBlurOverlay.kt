@@ -15,11 +15,11 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.screenBackground
-import com.jian.nemo.core.ui.component.liquid.rememberGlasmioBackdropAdapter
+import com.jian.nemo.core.ui.component.liquid.rememberNemoGlassBackdropAdapter
 import com.kyant.backdrop.Backdrop
-import io.github.neoruaa.glasmio.core.LocalGlassAppearance
-import io.github.neoruaa.glasmio.glass.progressiveBlurBackdrop
-import io.github.neoruaa.glasmio.glass.render.Backdrop as GlasmioBackdrop
+import com.jian.nemo.glass.core.LocalGlassAppearance
+import com.jian.nemo.glass.engine.progressiveBlurBackdrop
+import com.jian.nemo.glass.engine.render.Backdrop as NemoGlassBackdrop
 
 /**
  * 顶部渐进模糊背景层。
@@ -49,15 +49,15 @@ fun TopProgressiveBlurLayer(
 
 @Composable
 fun TopProgressiveBlurLayer(
-    glasmioBackdrop: GlasmioBackdrop?,
+    glassBackdrop: NemoGlassBackdrop?,
     modifier: Modifier = Modifier,
     backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
     maxBlurRadius: Dp = 10.dp,
     tintTopAlpha: Float = 0.42f,
     alpha: () -> Float = { 1f },
 ) {
-    ProgressiveBlurGlasmioEdgeLayer(
-        glasmioBackdrop = glasmioBackdrop,
+    ProgressiveBlurNemoGlassEdgeLayer(
+        glassBackdrop = glassBackdrop,
         modifier = modifier,
         backgroundColor = backgroundColor,
         maxBlurRadius = maxBlurRadius,
@@ -104,16 +104,16 @@ private fun ProgressiveBlurEdgeLayer(
     alpha: () -> Float,
 ) {
     val usesBackdrop = LocalGlassAppearance.current.usesBackdrop && backdrop != null
-    val glasmioBackdrop = if (usesBackdrop) {
-        rememberGlasmioBackdropAdapter(
+    val glassBackdrop = if (usesBackdrop) {
+        rememberNemoGlassBackdropAdapter(
             legacyBackdrop = backdrop,
             fallbackBackground = backgroundColor,
         )
     } else {
         null
     }
-    ProgressiveBlurGlasmioEdgeLayer(
-        glasmioBackdrop = glasmioBackdrop,
+    ProgressiveBlurNemoGlassEdgeLayer(
+        glassBackdrop = glassBackdrop,
         modifier = modifier,
         backgroundColor = backgroundColor,
         maxBlurRadius = maxBlurRadius,
@@ -124,8 +124,8 @@ private fun ProgressiveBlurEdgeLayer(
 }
 
 @Composable
-private fun ProgressiveBlurGlasmioEdgeLayer(
-    glasmioBackdrop: GlasmioBackdrop?,
+private fun ProgressiveBlurNemoGlassEdgeLayer(
+    glassBackdrop: NemoGlassBackdrop?,
     modifier: Modifier = Modifier,
     backgroundColor: Color,
     maxBlurRadius: Dp,
@@ -133,7 +133,7 @@ private fun ProgressiveBlurGlasmioEdgeLayer(
     bottomEdge: Boolean,
     alpha: () -> Float,
 ) {
-    val usesBackdrop = LocalGlassAppearance.current.usesBackdrop && glasmioBackdrop != null
+    val usesBackdrop = LocalGlassAppearance.current.usesBackdrop && glassBackdrop != null
     val overlayBrush = remember(backgroundColor, usesBackdrop, tintEdgeAlpha, bottomEdge) {
         val rawColors = if (usesBackdrop) {
             val edgeAlpha = tintEdgeAlpha.coerceIn(0f, 1f)
@@ -158,7 +158,7 @@ private fun ProgressiveBlurGlasmioEdgeLayer(
         Box(
             modifier = modifier
                 .progressiveBlurBackdrop(
-                    backdrop = glasmioBackdrop,
+                    backdrop = glassBackdrop,
                     active = true,
                     alpha = alpha,
                     maxRadius = maxBlurRadius,

@@ -1,13 +1,13 @@
 package com.kyant.backdrop.backdrops
 
 import androidx.compose.ui.Modifier
-import io.github.neoruaa.glasmio.glass.render.backdrops.layerBackdrop as glasmioLayerBackdrop
+import com.jian.nemo.glass.engine.render.backdrops.layerBackdrop as nemoGlassLayerBackdrop
 
 fun Modifier.layerBackdrop(
     backdrop: LayerBackdrop,
     enabled: Boolean = true
 ): Modifier = if (enabled) {
-    this.glasmioLayerBackdrop(backdrop.glasmioBackdrop, reuseContent = true)
+    this.nemoGlassLayerBackdrop(backdrop.glassBackdrop, reuseContent = true)
 } else {
     this
 }

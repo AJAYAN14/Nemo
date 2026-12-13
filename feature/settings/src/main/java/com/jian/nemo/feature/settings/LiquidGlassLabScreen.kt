@@ -57,10 +57,10 @@ import com.jian.nemo.feature.settings.components.SettingsSectionTitle
 import com.jian.nemo.feature.settings.components.SquircleSettingItem
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import io.github.neoruaa.glasmio.glass.GlassEmphasis
-import io.github.neoruaa.glasmio.ui.GlasmioButton
-import io.github.neoruaa.glasmio.ui.GlasmioButtonSize
-import io.github.neoruaa.glasmio.ui.GlasmioIconButton
+import com.jian.nemo.glass.engine.GlassEmphasis
+import com.jian.nemo.glass.ui.NemoGlassButton
+import com.jian.nemo.glass.ui.NemoGlassButtonSize
+import com.jian.nemo.glass.ui.NemoGlassIconButton
 
 private const val LAB_GROUP_COUNT = 6
 private const val LAB_ITEMS_PER_GROUP = 4
@@ -103,7 +103,7 @@ fun LiquidGlassLabScreen(
     isEmbedded: Boolean = false
 ) {
     val backdrop = rememberLayerBackdrop()
-    val glasmioBackdrop = backdrop.glasmioBackdrop
+    val glassBackdrop = backdrop.glassBackdrop
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -198,41 +198,41 @@ fun LiquidGlassLabScreen(
                 }
             }
 
-            GlasmioButton(
+            NemoGlassButton(
                 onClick = {},
-                backdrop = glasmioBackdrop,
-                size = GlasmioButtonSize.Large
+                backdrop = glassBackdrop,
+                size = NemoGlassButtonSize.Large
             ) {
                 Text(stringResource(R.string.settings_liquid_lab_btn_frosted))
             }
 
-            GlasmioButton(
+            NemoGlassButton(
                 onClick = {},
-                backdrop = glasmioBackdrop,
+                backdrop = glassBackdrop,
                 emphasis = GlassEmphasis.Prominent,
                 navigationSurfaceColor = SettingsPalette.BackupGlassTint,
-                size = GlasmioButtonSize.Large
+                size = NemoGlassButtonSize.Large
             ) {
                 Text(stringResource(R.string.settings_liquid_lab_btn_colored_blue))
             }
 
-            GlasmioButton(
+            NemoGlassButton(
                 onClick = {},
-                backdrop = glasmioBackdrop,
+                backdrop = glassBackdrop,
                 emphasis = GlassEmphasis.Prominent,
                 navigationSurfaceColor = SettingsPalette.LiquidOrange,
-                size = GlasmioButtonSize.Large
+                size = NemoGlassButtonSize.Large
             ) {
                 Text(stringResource(R.string.settings_liquid_lab_btn_colored_orange))
             }
 
-            GlasmioIconButton(
+            NemoGlassIconButton(
                 onClick = {},
-                backdrop = glasmioBackdrop,
+                backdrop = glassBackdrop,
                 size = 48.dp
             ) {
                 Icon(
-                    painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
+                    painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_rounded_wght700),
                     contentDescription = stringResource(R.string.settings_liquid_lab_btn_back),
                     tint = LocalContentColor.current,
                     modifier = Modifier.size(26.dp)

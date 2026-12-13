@@ -654,7 +654,7 @@ fun CollapsibleLibraryHeader(
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
-                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_ios_wght700),
+                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_rounded_wght700),
                         contentDescription = stringResource(com.jian.nemo.core.ui.R.string.core_common_btn_back),
                         tint = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.size(26.dp)

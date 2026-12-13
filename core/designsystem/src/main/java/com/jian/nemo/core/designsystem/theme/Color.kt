@@ -1039,16 +1039,16 @@ object UiPalette {
     }
 
     // iOS 27 液态玻璃按钮设计色盘
-    val Ios27GlassSurfaceLight = Color(0x87F8F8F8)
-    val Ios27GlassSurfaceDark = Color(0x1FFFFFFF)
-    val Ios27GlassFaceLiftLight = Color(0x33FFFFFF)
-    val Ios27GlassBodyShadeDark = Color(0x66101012)
-    val Ios27GlassRimLight = PureWhite
-    val Ios27GlassRimShade = PureBlack
-    val Ios27GlassShadowLight = Color(0x0A000000)
-    val Ios27GlassPressLift = PureWhite
-    val Ios27GlassFallbackBgLight = Color(0xD9F8F8F8)
-    val Ios27GlassFallbackBgDark = Color(0x99262629)
+    val NemoGlassSurfaceLight = Color(0x87F8F8F8)
+    val NemoGlassSurfaceDark = Color(0x1FFFFFFF)
+    val NemoGlassFaceLiftLight = Color(0x33FFFFFF)
+    val NemoGlassBodyShadeDark = Color(0x66101012)
+    val NemoGlassRimLight = PureWhite
+    val NemoGlassRimShade = PureBlack
+    val NemoGlassShadowLight = Color(0x0A000000)
+    val NemoGlassPressLift = PureWhite
+    val NemoGlassFallbackBgLight = Color(0xD9F8F8F8)
+    val NemoGlassFallbackBgDark = Color(0x99262629)
 }
 
 object DesignSystemPalette {

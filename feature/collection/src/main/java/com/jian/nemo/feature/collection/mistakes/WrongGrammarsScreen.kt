@@ -98,6 +98,12 @@ fun WrongGrammarsScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(backgroundColor)
+            ) {
             when {
                 uiState.isLoading -> {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -133,7 +139,6 @@ fun WrongGrammarsScreen(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxSize()
-                            .layerBackdrop(backdrop)
                             .background(backgroundColor),
                         contentPadding = PaddingValues(
                             start = 16.dp,
@@ -178,6 +183,7 @@ fun WrongGrammarsScreen(
                         }
                     }
                 }
+            }
             }
 
             // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）

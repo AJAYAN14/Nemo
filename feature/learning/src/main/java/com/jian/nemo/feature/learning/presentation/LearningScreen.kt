@@ -420,7 +420,7 @@ fun LearningScreen(
                                 modifier = Modifier.size(48.dp)
                             ) {
                                 Icon(
-                                    painter = painterResource(id = R.drawable.ic_share_ios),
+                                    painter = painterResource(id = R.drawable.ic_share_glass),
                                     contentDescription = stringResource(R.string.learn_screen_desc_share),
                                     tint = MaterialTheme.colorScheme.onSurface,
                                     modifier = Modifier.size(30.dp)
