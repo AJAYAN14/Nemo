@@ -241,6 +241,7 @@ fun LiquidGlassButton(
         emphasis = emphasis,
         enabled = true,
         sampleBackdrop = backdrop != null,
+        adaptiveColorScheme = false,
         onClick = if (isInteractive) debouncedOnClick else null,
         material = material,
     ) {

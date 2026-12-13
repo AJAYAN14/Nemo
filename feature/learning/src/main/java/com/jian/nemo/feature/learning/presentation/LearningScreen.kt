@@ -726,13 +726,9 @@ fun WordLearningContent(
                 topContentPadding = topContentPadding,
                 onCloseWhiteboard = { onEvent(LearningEvent.ToggleWhiteboard(false)) }
             ) {
-                val wordCardBackdrop = rememberLayerBackdrop()
                 Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(wordCardBackdrop)
-                        .background(backgroundColor),
+                    modifier = Modifier.fillMaxSize(),
                     targetState = uiState.currentWord to uiState.sessionProcessedCount,
                     transitionSpec = {
                         val animSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
@@ -777,11 +773,21 @@ fun WordLearningContent(
                     )
                 }
 
-                TopProgressiveBlurContainer(
-                    backdrop = wordCardBackdrop,
-                    backgroundColor = backgroundColor,
-                    bottomPadding = 10.dp,
-                    modifier = Modifier.align(Alignment.TopCenter),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    backgroundColor.copy(alpha = 0.96f),
+                                    backgroundColor.copy(alpha = 0.90f),
+                                    backgroundColor.copy(alpha = 0.65f),
+                                    backgroundColor.copy(alpha = 0f)
+                                )
+                            )
+                        )
+                        .padding(top = topContentPadding, bottom = 10.dp)
                 ) {
                     LearningStatusBar(
                         learningMode = LearningMode.Word,
@@ -794,7 +800,7 @@ fun WordLearningContent(
                         queueReviewCount = uiState.queueReviewCount,
                         queueRelearnCount = uiState.queueRelearnCount,
                         autoRevealProgress = if (uiState.isAutoRevealAnswerEnabled && !uiState.isAnswerShown) autoRevealAnim.value else null,
-                        modifier = Modifier.padding(top = topContentPadding, start = 24.dp, end = 24.dp)
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
 
@@ -977,13 +983,9 @@ fun GrammarLearningContent(
                 topContentPadding = topContentPadding,
                 onCloseWhiteboard = { onEvent(LearningEvent.ToggleWhiteboard(false)) }
             ) {
-                val grammarCardBackdrop = rememberLayerBackdrop()
                 Box(modifier = Modifier.fillMaxSize()) {
                 AnimatedContent(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .layerBackdrop(grammarCardBackdrop)
-                        .background(backgroundColor),
+                    modifier = Modifier.fillMaxSize(),
                     targetState = uiState.currentGrammar to uiState.sessionProcessedCount,
                     transitionSpec = {
                         val animSpec = tween<Float>(durationMillis = 220, easing = FastOutSlowInEasing)
@@ -1024,11 +1026,21 @@ fun GrammarLearningContent(
                     )
                 }
 
-                TopProgressiveBlurContainer(
-                    backdrop = grammarCardBackdrop,
-                    backgroundColor = backgroundColor,
-                    bottomPadding = 10.dp,
-                    modifier = Modifier.align(Alignment.TopCenter),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    backgroundColor.copy(alpha = 0.96f),
+                                    backgroundColor.copy(alpha = 0.90f),
+                                    backgroundColor.copy(alpha = 0.65f),
+                                    backgroundColor.copy(alpha = 0f)
+                                )
+                            )
+                        )
+                        .padding(top = topContentPadding, bottom = 10.dp)
                 ) {
                     LearningStatusBar(
                         learningMode = LearningMode.Grammar,
@@ -1041,7 +1053,7 @@ fun GrammarLearningContent(
                         queueReviewCount = uiState.queueReviewCount,
                         queueRelearnCount = uiState.queueRelearnCount,
                         autoRevealProgress = if (uiState.isGrammarAutoRevealAnswerEnabled && !uiState.isAnswerShown) autoRevealAnim.value else null,
-                        modifier = Modifier.padding(top = topContentPadding, start = 24.dp, end = 24.dp)
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
 

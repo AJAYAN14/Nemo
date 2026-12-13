@@ -368,10 +368,12 @@ private fun NemoNativeLiquidMenuTriggerHost(
                         }
                     }
             ) {
-                currentContentWithOpen?.invoke {
-                    val view = menuViewRef
-                    if (view != null && !view.isMenuActive) {
-                        view.open()
+                if (!isMenuVisualActive) {
+                    currentContentWithOpen?.invoke {
+                        val view = menuViewRef
+                        if (view != null && !view.isMenuActive) {
+                            view.open()
+                        }
                     }
                 }
             }

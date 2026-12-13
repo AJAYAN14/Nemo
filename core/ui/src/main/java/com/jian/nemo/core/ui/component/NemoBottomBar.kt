@@ -172,19 +172,10 @@ fun NemoBottomBar(
         label = "nemoBottomBarVisibility"
     )
     val isHidden = !visible && visibilityProgress <= 0.001f
+    if (isHidden) return
 
     Box(
         modifier = Modifier
-            .layout { measurable, constraints ->
-                val placeable = measurable.measure(constraints)
-                layout(placeable.width, placeable.height) {
-                    if (isHidden) {
-                        placeable.place(-placeable.width - 500, 0)
-                    } else {
-                        placeable.place(0, 0)
-                    }
-                }
-            }
             .graphicsLayer {
                 translationX = -size.width * (1f - visibilityProgress)
             }

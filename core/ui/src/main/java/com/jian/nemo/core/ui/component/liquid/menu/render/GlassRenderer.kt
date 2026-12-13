@@ -2,6 +2,7 @@ package com.jian.nemo.core.ui.component.liquid.menu.render
 
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.RecordingCanvas
 import android.graphics.Rect
@@ -33,6 +34,7 @@ internal class GlassRenderer(
     private val shadowPaint = Paint().apply { shader = shadow }
     private val shadowRect = RectF()
     private val foregroundRect = Rect()
+    private val foregroundOutline = Outline()
     private val warmPaint = Paint().apply { color = Color.WHITE }
     private val windowLimits = Rect()
     private val portal = RuntimeShader(GlassPortalShader)
@@ -244,23 +246,38 @@ internal class GlassRenderer(
         portalBlur: Float,
         record: (RecordingCanvas) -> Unit
     ) {
-        clampedRect(foregroundRect, state.captureBounds, PortalReach * density + 2f, windowLimits)
-        if (foregroundRect.isEmpty) return
-        foregroundNode.setPosition(foregroundRect)
-        portal.setFloatUniform("nodeOrigin", foregroundRect.left.toFloat(), foregroundRect.top.toFloat())
-        if (warp) {
-            portal.setFloatUniform("height", state.lensHeight)
-            portal.setFloatUniform("amount", state.lensAmount * state.config.refraction)
-            val bend = RenderEffect.createRuntimeShaderEffect(portal, "content")
-            foregroundNode.setRenderEffect(
-                if (portalBlur > .01f) {
-                    RenderEffect.createChainEffect(bend, RenderEffect.createBlurEffect(portalBlur, portalBlur, Shader.TileMode.DECAL))
-                } else bend,
-            )
+        val useDirectOutlineClip = !warp && !state.hasSource && portalBlur <= 0.01f
+        if (useDirectOutlineClip) {
+            clampedRect(foregroundRect, state.incoming, 0f, windowLimits)
+            if (foregroundRect.isEmpty) return
+            val w = foregroundRect.width()
+            val h = foregroundRect.height()
+            foregroundNode.setPosition(foregroundRect)
+            foregroundNode.setRenderEffect(null)
+            foregroundOutline.setRoundRect(0, 0, w, h, min(state.radiusX, state.radiusY))
+            foregroundNode.setOutline(foregroundOutline)
+            foregroundNode.clipToOutline = true
         } else {
-            portal.setFloatUniform("height", 0f)
-            portal.setFloatUniform("amount", 0f)
-            foregroundNode.setRenderEffect(RenderEffect.createRuntimeShaderEffect(portal, "content"))
+            clampedRect(foregroundRect, state.captureBounds, PortalReach * density + 2f, windowLimits)
+            if (foregroundRect.isEmpty) return
+            foregroundNode.setPosition(foregroundRect)
+            foregroundNode.clipToOutline = false
+            foregroundNode.setOutline(null)
+            portal.setFloatUniform("nodeOrigin", foregroundRect.left.toFloat(), foregroundRect.top.toFloat())
+            if (warp) {
+                portal.setFloatUniform("height", state.lensHeight)
+                portal.setFloatUniform("amount", state.lensAmount * state.config.refraction)
+                val bend = RenderEffect.createRuntimeShaderEffect(portal, "content")
+                foregroundNode.setRenderEffect(
+                    if (portalBlur > .01f) {
+                        RenderEffect.createChainEffect(bend, RenderEffect.createBlurEffect(portalBlur, portalBlur, Shader.TileMode.DECAL))
+                    } else bend,
+                )
+            } else {
+                portal.setFloatUniform("height", 0f)
+                portal.setFloatUniform("amount", 0f)
+                foregroundNode.setRenderEffect(RenderEffect.createRuntimeShaderEffect(portal, "content"))
+            }
         }
         val recording = foregroundNode.beginRecording(foregroundRect.width(), foregroundRect.height())
         recording.translate(-foregroundRect.left.toFloat(), -foregroundRect.top.toFloat())

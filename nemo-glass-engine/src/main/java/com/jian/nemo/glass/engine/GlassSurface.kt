@@ -1043,12 +1043,18 @@ fun GlassSurface(
     material: NavigationGlassMaterial? = null,
     frostRadius: Dp? = null,
     preserveBackdropColors: Boolean = false,
+    adaptiveColorScheme: Boolean = LocalGlassAppearance.current.adaptiveColorScheme,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalGlassColors.current
     // The deprecated Standard spelling shares Navigation's material and interaction contracts.
     val resolvedStyle = if (style == GlassSurfaceStyle.Navigation) style else GlassSurfaceStyle.Navigation
-    val appearance = LocalGlassAppearance.current
+    val baseAppearance = LocalGlassAppearance.current
+    val appearance = if (baseAppearance.adaptiveColorScheme == adaptiveColorScheme) {
+        baseAppearance
+    } else {
+        baseAppearance.copy(adaptiveColorScheme = adaptiveColorScheme)
+    }
     val toolbarSymbols = LocalGlassToolbarActionGroup.current != null
     val environmentDark = colors.isDark
     val navigationMaterial = (material != null || emphasis == GlassEmphasis.Prominent || navigationSurfaceColor == null) &&
@@ -1125,8 +1131,22 @@ fun GlassSurface(
     } else null
     SideEffect { lensSource.recording = sharedLensBackdrop ?: lensRecording }
     val inheritedLuminance = LocalBackdropLuminance.current.takeIf { sharesToolbarSurface || sharesContactSurface }
-    val materialContext = rememberGlassMaterialContext(sampleBackdrop,
-        inheritLuminance = sharesToolbarSurface || sharesContactSurface)
+    val materialContext = if (adaptiveColorScheme == baseAppearance.adaptiveColorScheme) {
+        rememberGlassMaterialContext(
+            sampleBackdrop,
+            inheritLuminance = sharesToolbarSurface || sharesContactSurface,
+        )
+    } else {
+        val probe = inheritedLuminance ?: rememberBackdropLuminance()
+        rememberResolvedGlassMaterialContext(
+            colors,
+            appearance,
+            colors.isDark,
+            probe,
+            inheritedLuminance == null,
+            sampleBackdrop,
+        )
+    }
     val luminance = materialContext.probe
     val adaptive = materialContext.adaptive
     val materialDark = materialContext.isDark

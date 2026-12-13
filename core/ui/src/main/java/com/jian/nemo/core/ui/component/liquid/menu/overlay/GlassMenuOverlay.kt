@@ -48,6 +48,11 @@ internal class GlassMenuOverlay private constructor(
     private val restClipRect = Rect()
     private val supportsGlass = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     private val backdrop: RenderNode? = if (supportsGlass) RenderNode("GlassMenu.backdrop") else null
+    private var backdropDirty = true
+    private val recordedBackdropClip = Rect()
+    private var recordedBackdropWidth = 0
+    private var recordedBackdropHeight = 0
+    private var recordedBackdropDark: Boolean? = null
     private var session: GlassMenuSession? = null
     private var framePending = false
     private var lastFrameNanos = 0L
@@ -73,6 +78,7 @@ internal class GlassMenuOverlay private constructor(
 
     fun register(anchor: NemoGlassMenuView) {
         if (anchor !in anchors) anchors.add(anchor)
+        backdropDirty = true
         invalidate()
         anchor.post { invalidate() }
     }
@@ -80,6 +86,7 @@ internal class GlassMenuOverlay private constructor(
     fun unregister(anchor: NemoGlassMenuView) {
         if (session?.anchor === anchor) finishSession(notify = false)
         anchors.remove(anchor)
+        backdropDirty = true
         if (anchors.isEmpty()) {
             root.post {
                 if (anchors.isEmpty()) {
@@ -144,7 +151,9 @@ internal class GlassMenuOverlay private constructor(
 
     override fun onPreDraw(): Boolean {
         if (session == null && !hasVisibleGlassAnchor()) return true
-        if (backdropChanged() or anchorsMoved()) invalidate()
+        val contentChanged = backdropChanged()
+        if (contentChanged) backdropDirty = true
+        if (contentChanged or anchorsMoved()) invalidate()
         return true
     }
 
@@ -197,21 +206,35 @@ internal class GlassMenuOverlay private constructor(
             return
         }
 
-        node.setPosition(limits)
-        val recording = node.beginRecording(width, height)
-        recording.clipRect(restClipRect)
         val themeAnchor = active?.anchor ?: anchors.lastOrNull { it.isShown && it.effectiveAlpha() > 0f } ?: anchors.firstOrNull()
-        recording.drawColor(if (themeAnchor?.isDark() != false) Color.BLACK else Color.WHITE)
-        root.background?.draw(recording)
-        for (index in 0 until root.childCount) {
-            val child = root.getChildAt(index)
-            if (child !== this && child.visibility == VISIBLE && child.id != android.R.id.statusBarBackground &&
-                child.id != android.R.id.navigationBarBackground
-            ) {
-                child.draw(recording)
+        val isDark = themeAnchor?.isDark() != false
+        val needsBackdropRecord = backdropDirty ||
+            !node.hasDisplayList() ||
+            recordedBackdropWidth != width ||
+            recordedBackdropHeight != height ||
+            recordedBackdropDark != isDark ||
+            !recordedBackdropClip.contains(restClipRect)
+        if (needsBackdropRecord) {
+            node.setPosition(limits)
+            val recording = node.beginRecording(width, height)
+            recording.clipRect(restClipRect)
+            recording.drawColor(if (isDark) Color.BLACK else Color.WHITE)
+            root.background?.draw(recording)
+            for (index in 0 until root.childCount) {
+                val child = root.getChildAt(index)
+                if (child !== this && child.visibility == VISIBLE && child.id != android.R.id.statusBarBackground &&
+                    child.id != android.R.id.navigationBarBackground
+                ) {
+                    child.draw(recording)
+                }
             }
+            node.endRecording()
+            recordedBackdropClip.set(restClipRect)
+            recordedBackdropWidth = width
+            recordedBackdropHeight = height
+            recordedBackdropDark = isDark
+            backdropDirty = false
         }
-        node.endRecording()
 
         for (anchor in anchors) {
             if (anchor !== active?.anchor && anchor.drawsGlass && anchor.effectiveAlpha() > 0f) {
@@ -315,6 +338,7 @@ internal class GlassMenuOverlay private constructor(
         val winWidth = if (width > 0) width else root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
         val winHeight = if (height > 0) height else root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
         session = GlassMenuSession(this, anchor, density, supportsGlass, through, winWidth, winHeight, insets())
+        backdropDirty = true
         startupFrames = StartupFrames
         isFocusable = true
         isFocusableInTouchMode = true
@@ -393,6 +417,7 @@ internal class GlassMenuOverlay private constructor(
         val active = session ?: return
         active.release()
         session = null
+        backdropDirty = true
         releaseInput()
         if (notify && active.expanded) active.anchor.notifyOpenChange(false)
         active.anchor.onSessionFinished()
@@ -434,6 +459,7 @@ internal class GlassMenuOverlay private constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        backdropDirty = true
         if (oldw != 0 && oldh != 0) finishSession(notify = true)
         if (w > 0 && h > 0) invalidate()
     }
