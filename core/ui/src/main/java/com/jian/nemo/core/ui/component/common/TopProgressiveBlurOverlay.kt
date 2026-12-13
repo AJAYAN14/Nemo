@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.screenBackground
+import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.liquid.rememberNemoGlassBackdropAdapter
 import com.kyant.backdrop.Backdrop
 import com.jian.nemo.glass.core.LocalGlassAppearance
@@ -103,7 +104,8 @@ private fun ProgressiveBlurEdgeLayer(
     bottomEdge: Boolean,
     alpha: () -> Float,
 ) {
-    val usesBackdrop = LocalGlassAppearance.current.usesBackdrop && backdrop != null
+    val isTransitionSettled = rememberIsTransitionSettled()
+    val usesBackdrop = isTransitionSettled && LocalGlassAppearance.current.usesBackdrop && backdrop != null
     val glassBackdrop = if (usesBackdrop) {
         rememberNemoGlassBackdropAdapter(
             legacyBackdrop = backdrop,
@@ -133,7 +135,8 @@ private fun ProgressiveBlurNemoGlassEdgeLayer(
     bottomEdge: Boolean,
     alpha: () -> Float,
 ) {
-    val usesBackdrop = LocalGlassAppearance.current.usesBackdrop && glassBackdrop != null
+    val isTransitionSettled = rememberIsTransitionSettled()
+    val usesBackdrop = isTransitionSettled && LocalGlassAppearance.current.usesBackdrop && glassBackdrop != null
     val overlayBrush = remember(backgroundColor, usesBackdrop, tintEdgeAlpha, bottomEdge) {
         val rawColors = if (usesBackdrop) {
             val edgeAlpha = tintEdgeAlpha.coerceIn(0f, 1f)

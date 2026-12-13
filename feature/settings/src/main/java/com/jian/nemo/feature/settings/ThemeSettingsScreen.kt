@@ -16,10 +16,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
@@ -83,9 +83,10 @@ fun ThemeSettingsScreen(
     isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    val scrollState = rememberScrollState()
 
     val backdrop = rememberLayerBackdrop()
+    val isTransitionSettled = rememberIsTransitionSettled()
+    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val revealController = LocalThemeRevealController.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -125,21 +126,21 @@ fun ThemeSettingsScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-            // 1. 底层滚动内容（被 backdrop 采样源录制）
-            Column(
+            // 1. 底层滚动内容（转场稳定后挂载 backdrop 采样源，按需懒加载各分组卡片）
+            LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
-                    .background(backgroundColor)
-                    .verticalScroll(scrollState)
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        top = statusBarTop + 60.dp + 16.dp,
-                        bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
-                    ),
+                    .then(if (isTransitionSettled) Modifier.layerBackdrop(backdrop) else Modifier)
+                    .background(backgroundColor),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = statusBarTop + 60.dp + 16.dp,
+                    bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
+                ),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                item(key = "display_mode") {
                 Column(
                     modifier = Modifier
                         .widthIn(max = 700.dp)
@@ -368,7 +369,15 @@ fun ThemeSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
+                }
+                }
 
+                item(key = "customization") {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 700.dp)
+                        .fillMaxWidth()
+                ) {
                 SettingsSectionTitle(
                     text = stringResource(R.string.settings_section_title_customization),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -396,7 +405,15 @@ fun ThemeSettingsScreen(
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
+                }
+                }
 
+                item(key = "app_icon") {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 700.dp)
+                        .fillMaxWidth()
+                ) {
                 SettingsSectionTitle(
                     text = stringResource(R.string.settings_theme_section_app_icon),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -414,11 +431,12 @@ fun ThemeSettingsScreen(
 
                 Spacer(modifier = Modifier.height(32.dp))
                 }
+                }
             }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，转场稳定后读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
+            backdrop = activeBackdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -426,7 +444,7 @@ fun ThemeSettingsScreen(
                 title = stringResource(R.string.settings_theme_title_screen),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
+                backdrop = activeBackdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded
             )

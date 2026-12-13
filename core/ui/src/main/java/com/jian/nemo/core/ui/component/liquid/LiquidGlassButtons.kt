@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle as NemoRoundedRectangle
 import com.jian.nemo.core.designsystem.theme.screenBackground
+import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.kyant.backdrop.Backdrop
 import com.kyant.capsule.ContinuousRoundedRectangle
 import com.kyant.shapes.Capsule as NemoGlassCapsule
@@ -205,7 +206,9 @@ fun LiquidGlassButton(
         animationSpec = tween(durationMillis = 140),
         label = "liquidGlassButtonStylusHover"
     )
-    val glassBackdrop = rememberNemoGlassBackdropAdapter(backdrop)
+    val isTransitionSettled = rememberIsTransitionSettled()
+    val effectiveBackdrop = if (isTransitionSettled) backdrop else null
+    val glassBackdrop = rememberNemoGlassBackdropAdapter(effectiveBackdrop)
     val glassShape = remember(shape) { shape.toNemoGlassShape() }
 
     val isClear = !tint.isSpecified && !surfaceColor.isSpecified
@@ -240,7 +243,7 @@ fun LiquidGlassButton(
         navigationSurfaceColor = resolvedSurfaceColor,
         emphasis = emphasis,
         enabled = true,
-        sampleBackdrop = backdrop != null,
+        sampleBackdrop = effectiveBackdrop != null,
         adaptiveColorScheme = false,
         onClick = if (isInteractive) debouncedOnClick else null,
         material = material,

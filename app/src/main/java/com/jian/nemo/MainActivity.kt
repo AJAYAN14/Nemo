@@ -311,12 +311,20 @@ fun NemoApp(
     val glassBackdrop = rememberLayerBackdrop()
     val isBottomBarInteracting = remember { mutableStateOf(false) }
     var keepBackdropActive by remember { mutableStateOf(showBottomBar) }
+    var topBlurReady by remember { mutableStateOf(showBottomBar) }
     LaunchedEffect(showBottomBar) {
         if (showBottomBar) {
             keepBackdropActive = true
-        } else if (keepBackdropActive) {
-            kotlinx.coroutines.delay(300L)
-            keepBackdropActive = false
+            if (!topBlurReady) {
+                kotlinx.coroutines.delay(260L)
+                topBlurReady = true
+            }
+        } else {
+            topBlurReady = false
+            if (keepBackdropActive) {
+                kotlinx.coroutines.delay(300L)
+                keepBackdropActive = false
+            }
         }
     }
     var backdropScrollTick by remember { mutableIntStateOf(0) }
@@ -394,7 +402,7 @@ fun NemoApp(
 
                 if (showBottomBar) {
                     TopProgressiveBlurLayer(
-                        glassBackdrop = glassBackdrop,
+                        glassBackdrop = if (topBlurReady) glassBackdrop else null,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
