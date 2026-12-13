@@ -2,6 +2,7 @@ package com.jian.nemo.feature.learning.presentation.components.common
 
 import android.content.Context
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -21,11 +22,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.SystemColors
+import com.jian.nemo.core.ui.animation.LocalThemeRevealController
 import com.jian.nemo.core.ui.component.common.AnimatedMenuCloseIcon as CoreAnimatedMenuCloseIcon
 import com.jian.nemo.core.ui.component.common.LocalLiquidMenuAnchorBounds
 import com.jian.nemo.core.ui.component.common.LocalLiquidMenuMotionState
@@ -58,9 +62,9 @@ internal val ActiveNativeLearnMenuLongActionHandler = mutableStateOf<((String) -
 internal val ActiveNativeLearnMenuOpenState = mutableStateOf(false)
 
 /**
- * 菜单关闭动画完成后执行的延迟动作
+ * 菜单触发按钮在根坐标系中的中心位置
  */
-internal val ActiveNativeLearnMenuPendingAction = mutableStateOf<(() -> Unit)?>(null)
+internal val ActiveNativeLearnMenuAnchorCenter = mutableStateOf<Offset?>(null)
 
 /**
  * 具有连续平滑弹性形变动效的菜单/关闭图标（圆润三横 <-> ✕）
@@ -100,7 +104,9 @@ fun LearnHeaderMoreMenuButton(
         val useComposeResting = backdrop != null && content == null
         NemoNativeLiquidMenuTrigger(
             items = items,
-            modifier = modifier,
+            modifier = modifier.onGloballyPositioned { coords ->
+                ActiveNativeLearnMenuAnchorCenter.value = coords.boundsInRoot().center
+            },
             buttonSize = buttonSize,
             colorScheme = if (isDarkTheme) "dark" else "light",
             restingInOverlay = !useComposeResting,
@@ -115,15 +121,6 @@ fun LearnHeaderMoreMenuButton(
                 ActiveNativeLearnMenuOpenState.value = open
                 if (open != isExpanded) {
                     onClick()
-                }
-            },
-            onActiveChange = { active ->
-                if (!active) {
-                    val pending = ActiveNativeLearnMenuPendingAction.value
-                    if (pending != null) {
-                        ActiveNativeLearnMenuPendingAction.value = null
-                        pending()
-                    }
                 }
             },
             contentWithOpen = if (useComposeResting) {
@@ -417,6 +414,9 @@ fun LearnHeaderMoreMenuOverlay(
     onSelectDarkMode: ((Boolean?) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val revealController = LocalThemeRevealController.current
+    val isEffectiveDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isSystemDark = isSystemInDarkTheme()
     val hasDelay = onToggleShowAnswerDelay != null || onSelectShowAnswerDelaySeconds != null
     val hasAutoReveal = onToggleAutoRevealAnswer != null || onSelectAutoRevealAnswerSeconds != null
 
@@ -469,18 +469,33 @@ fun LearnHeaderMoreMenuOverlay(
                 }
                 id == "whiteboard" -> onToggleWhiteboard?.invoke(!isWhiteboardEnabled)
                 id == "theme_system" -> {
-                    ActiveNativeLearnMenuPendingAction.value = {
+                    val action = {
                         if (onSelectDarkMode != null) onSelectDarkMode(null) else onCycleDarkMode()
+                    }
+                    if (revealController != null && isDarkMode != null && isSystemDark != isEffectiveDark) {
+                        revealController.triggerReveal(ActiveNativeLearnMenuAnchorCenter.value, action)
+                    } else {
+                        action()
                     }
                 }
                 id == "theme_dark" -> {
-                    ActiveNativeLearnMenuPendingAction.value = {
+                    val action = {
                         if (onSelectDarkMode != null) onSelectDarkMode(true) else onCycleDarkMode()
+                    }
+                    if (revealController != null && isDarkMode != true && !isEffectiveDark) {
+                        revealController.triggerReveal(ActiveNativeLearnMenuAnchorCenter.value, action)
+                    } else {
+                        action()
                     }
                 }
                 id == "theme_light" -> {
-                    ActiveNativeLearnMenuPendingAction.value = {
+                    val action = {
                         if (onSelectDarkMode != null) onSelectDarkMode(false) else onCycleDarkMode()
+                    }
+                    if (revealController != null && isDarkMode != false && isEffectiveDark) {
+                        revealController.triggerReveal(ActiveNativeLearnMenuAnchorCenter.value, action)
+                    } else {
+                        action()
                     }
                 }
             }
@@ -490,7 +505,7 @@ fun LearnHeaderMoreMenuOverlay(
 
     DisposableEffect(Unit) {
         onDispose {
-            ActiveNativeLearnMenuPendingAction.value = null
+            ActiveNativeLearnMenuAnchorCenter.value = null
         }
     }
 }

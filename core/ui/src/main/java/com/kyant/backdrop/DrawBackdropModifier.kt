@@ -95,7 +95,8 @@ fun Modifier.drawBackdrop(
     onDrawBehind: (DrawScope.() -> Unit)? = null,
     onDrawBackdrop: DrawScope.(drawBackdrop: DrawScope.() -> Unit) -> Unit = DefaultOnDrawBackdrop,
     onDrawSurface: (DrawScope.() -> Unit)? = null,
-    onDrawFront: (DrawScope.() -> Unit)? = null
+    onDrawFront: (DrawScope.() -> Unit)? = null,
+    enableEffects: Boolean = false
 ): Modifier {
     val shapeProvider = ShapeProvider(shape)
     return this
@@ -140,7 +141,7 @@ fun Modifier.drawBackdrop(
             DrawBackdropElement(
                 backdrop = backdrop,
                 shapeProvider = shapeProvider,
-                effects = DisabledLegacyEffects,
+                effects = if (enableEffects) effects else DisabledLegacyEffects,
                 layerBlock = layerBlock,
                 exportedBackdrop = exportedBackdrop,
                 onDrawBehind = onDrawBehind,

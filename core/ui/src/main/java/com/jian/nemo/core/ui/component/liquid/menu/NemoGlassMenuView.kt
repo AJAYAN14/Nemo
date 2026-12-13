@@ -95,8 +95,11 @@ class NemoGlassMenuView @JvmOverloads constructor(
         }
     var colorScheme = "auto"
         set(value) {
-            field = value
-            overlay?.invalidate()
+            if (field != value) {
+                field = value
+                overlay?.menuSession?.takeIf { it.anchor === this }?.refreshColorScheme()
+                refreshDrawing()
+            }
         }
     var menuWidth: Float? = null
     var fontFamily: String? = null

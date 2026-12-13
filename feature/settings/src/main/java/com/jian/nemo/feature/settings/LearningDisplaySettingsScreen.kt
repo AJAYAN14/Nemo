@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -47,10 +48,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material3.BottomSheetScaffold
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetScaffoldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -88,6 +93,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import com.jian.nemo.core.designsystem.shape.UnevenRoundedRectangle
 import com.jian.nemo.core.designsystem.theme.NemoNeutralGray
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackground
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceBorder
@@ -149,6 +155,7 @@ fun LearningDisplaySettingsScreen(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LearningDisplaySettingsContent(
     displaySettings: LearningDisplaySettings,
@@ -163,7 +170,9 @@ private fun LearningDisplaySettingsContent(
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backgroundColor = MaterialTheme.colorScheme.background
     val isDark = backgroundColor.luminance() < 0.5f
+    val sheetContainerColor = if (isDark) NemoSurfaceCardDark else NemoSurfaceCard
     val haptic = LocalHapticFeedback.current
+    val scaffoldState = rememberBottomSheetScaffoldState()
 
     var previewTabIndex by remember { mutableIntStateOf(0) }
     var controlTabIndex by remember { mutableIntStateOf(0) }
@@ -180,159 +189,197 @@ private fun LearningDisplaySettingsContent(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(top = statusBarTop + 60.dp + 12.dp),
-                contentAlignment = Alignment.TopCenter
+                    .layerBackdrop(backdrop)
+                    .background(backgroundColor)
             ) {
-                val previewBodyHeight = (maxHeight * 0.38f).coerceIn(240.dp, 310.dp)
+                val topBarReserved = statusBarTop + 60.dp + 12.dp
+                val previewBodyHeight = (maxHeight * 0.34f).coerceIn(210.dp, 276.dp)
+                val previewCardEstimatedHeight = previewBodyHeight + 82.dp
+                val sheetPeekHeight = (maxHeight - topBarReserved - previewCardEstimatedHeight - 16.dp)
+                    .coerceIn(290.dp, 460.dp)
+                val maxSheetContentHeight = (maxHeight - topBarReserved - 32.dp)
+                    .coerceAtLeast(sheetPeekHeight)
 
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = 700.dp)
-                        .fillMaxSize()
-                ) {
-                    PremiumCard(
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                BottomSheetScaffold(
+                    scaffoldState = scaffoldState,
+                    sheetPeekHeight = sheetPeekHeight,
+                    sheetMaxWidth = 700.dp,
+                    sheetShape = UnevenRoundedRectangle(topStart = 28.dp, topEnd = 28.dp),
+                    sheetContainerColor = sheetContainerColor,
+                    sheetContentColor = MaterialTheme.colorScheme.onSurface,
+                    sheetTonalElevation = 0.dp,
+                    sheetShadowElevation = 0.dp,
+                    containerColor = backgroundColor,
+                    sheetDragHandle = null,
+                    sheetContent = {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = maxSheetContentHeight)
+                                .padding(horizontal = 16.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 10.dp, bottom = 10.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(36.dp)
+                                        .height(4.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+                                        )
+                                )
+                            }
                             SegmentedTabBar(
                                 tabs = listOf(
-                                    stringResource(R.string.settings_learning_display_preview_tab_word),
-                                    stringResource(R.string.settings_learning_display_preview_tab_grammar)
+                                    stringResource(R.string.settings_learning_display_tab_common),
+                                    stringResource(R.string.settings_learning_display_tab_size),
+                                    stringResource(R.string.settings_learning_display_tab_weight)
                                 ),
-                                selectedIndex = previewTabIndex,
+                                selectedIndex = controlTabIndex,
                                 isDark = isDark,
                                 onSelect = { index ->
-                                    if (previewTabIndex != index) {
+                                    if (controlTabIndex != index) {
                                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        previewTabIndex = index
+                                        controlTabIndex = index
                                     }
                                 }
                             )
 
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
 
                             AnimatedContent(
-                                targetState = previewTabIndex,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(previewBodyHeight),
-                                contentAlignment = Alignment.TopStart,
+                                targetState = controlTabIndex,
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.TopCenter,
                                 transitionSpec = {
                                     val direction = if (targetState > initialState) 1 else -1
                                     val slideSpec = spring<IntOffset>(
                                         dampingRatio = Spring.DampingRatioNoBouncy,
                                         stiffness = Spring.StiffnessMediumLow
                                     )
-                                    (slideInHorizontally(animationSpec = slideSpec) { width -> direction * width / 6 } +
-                                        fadeIn(tween(200, easing = FastOutSlowInEasing)))
+                                    (slideInHorizontally(animationSpec = slideSpec) { width -> direction * width / 3 } +
+                                        fadeIn(tween(220, easing = FastOutSlowInEasing)))
                                         .togetherWith(
-                                            slideOutHorizontally(animationSpec = slideSpec) { width -> -direction * width / 6 } +
-                                                fadeOut(tween(150, easing = FastOutSlowInEasing))
+                                            slideOutHorizontally(animationSpec = slideSpec) { width -> -direction * width / 3 } +
+                                                fadeOut(tween(160, easing = FastOutSlowInEasing))
                                         )
                                         .using(SizeTransform(clip = false))
                                 },
-                                label = "learningDisplayPreviewTab"
+                                label = "learningDisplayControlTab"
                             ) { tab ->
+                                val tabScrollState = when (tab) {
+                                    0 -> commonScrollState
+                                    1 -> sizeScrollState
+                                    else -> weightScrollState
+                                }
                                 Column(
                                     modifier = Modifier
-                                        .fillMaxSize()
-                                        .verticalScroll(rememberScrollState())
-                                ) {
-                                    if (tab == 0) {
-                                        WordPreviewCardContent(
-                                            settings = displaySettings,
-                                            isDark = isDark
+                                        .fillMaxWidth()
+                                        .verticalScroll(tabScrollState)
+                                        .padding(
+                                            bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
                                         )
-                                    } else {
-                                        GrammarPreviewCardContent(
+                                ) {
+                                    when (tab) {
+                                        0 -> CommonControlTab(
                                             settings = displaySettings,
-                                            isDark = isDark
+                                            isDark = isDark,
+                                            onUpdate = onUpdateSettings
+                                        )
+                                        1 -> FontSizeControlTab(
+                                            settings = displaySettings,
+                                            isDark = isDark,
+                                            onUpdate = onUpdateSettings
+                                        )
+                                        else -> FontWeightControlTab(
+                                            settings = displaySettings,
+                                            isDark = isDark,
+                                            onUpdate = onUpdateSettings
                                         )
                                     }
                                 }
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    SegmentedTabBar(
-                        tabs = listOf(
-                            stringResource(R.string.settings_learning_display_tab_common),
-                            stringResource(R.string.settings_learning_display_tab_size),
-                            stringResource(R.string.settings_learning_display_tab_weight)
-                        ),
-                        selectedIndex = controlTabIndex,
-                        isDark = isDark,
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        onSelect = { index ->
-                            if (controlTabIndex != index) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                controlTabIndex = index
-                            }
-                        }
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
+                ) { _ ->
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .layerBackdrop(backdrop)
+                            .fillMaxSize()
                             .background(backgroundColor)
+                            .padding(top = topBarReserved),
+                        contentAlignment = Alignment.TopCenter
                     ) {
-                        AnimatedContent(
-                            targetState = controlTabIndex,
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.TopCenter,
-                            transitionSpec = {
-                                val direction = if (targetState > initialState) 1 else -1
-                                val slideSpec = spring<IntOffset>(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )
-                                (slideInHorizontally(animationSpec = slideSpec) { width -> direction * width / 3 } +
-                                    fadeIn(tween(220, easing = FastOutSlowInEasing)))
-                                    .togetherWith(
-                                        slideOutHorizontally(animationSpec = slideSpec) { width -> -direction * width / 3 } +
-                                            fadeOut(tween(160, easing = FastOutSlowInEasing))
-                                    )
-                                    .using(SizeTransform(clip = false))
-                            },
-                            label = "learningDisplayControlTab"
-                        ) { tab ->
-                            val tabScrollState = when (tab) {
-                                0 -> commonScrollState
-                                1 -> sizeScrollState
-                                else -> weightScrollState
-                            }
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(tabScrollState)
-                                    .padding(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        bottom = navBarBottom + if (isEmbedded) 104.dp else 24.dp
-                                    )
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = 700.dp)
+                                .fillMaxWidth()
+                        ) {
+                            PremiumCard(
+                                modifier = Modifier.padding(horizontal = 16.dp)
                             ) {
-                                when (tab) {
-                                    0 -> CommonControlTab(
-                                        settings = displaySettings,
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    SegmentedTabBar(
+                                        tabs = listOf(
+                                            stringResource(R.string.settings_learning_display_preview_tab_word),
+                                            stringResource(R.string.settings_learning_display_preview_tab_grammar)
+                                        ),
+                                        selectedIndex = previewTabIndex,
                                         isDark = isDark,
-                                        onUpdate = onUpdateSettings
+                                        onSelect = { index ->
+                                            if (previewTabIndex != index) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                previewTabIndex = index
+                                            }
+                                        }
                                     )
-                                    1 -> FontSizeControlTab(
-                                        settings = displaySettings,
-                                        isDark = isDark,
-                                        onUpdate = onUpdateSettings
-                                    )
-                                    else -> FontWeightControlTab(
-                                        settings = displaySettings,
-                                        isDark = isDark,
-                                        onUpdate = onUpdateSettings
-                                    )
+
+                                    Spacer(modifier = Modifier.height(12.dp))
+
+                                    AnimatedContent(
+                                        targetState = previewTabIndex,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(previewBodyHeight),
+                                        contentAlignment = Alignment.TopStart,
+                                        transitionSpec = {
+                                            val direction = if (targetState > initialState) 1 else -1
+                                            val slideSpec = spring<IntOffset>(
+                                                dampingRatio = Spring.DampingRatioNoBouncy,
+                                                stiffness = Spring.StiffnessMediumLow
+                                            )
+                                            (slideInHorizontally(animationSpec = slideSpec) { width -> direction * width / 6 } +
+                                                fadeIn(tween(200, easing = FastOutSlowInEasing)))
+                                                .togetherWith(
+                                                    slideOutHorizontally(animationSpec = slideSpec) { width -> -direction * width / 6 } +
+                                                        fadeOut(tween(150, easing = FastOutSlowInEasing))
+                                                )
+                                                .using(SizeTransform(clip = false))
+                                        },
+                                        label = "learningDisplayPreviewTab"
+                                    ) { tab ->
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .verticalScroll(rememberScrollState())
+                                        ) {
+                                            if (tab == 0) {
+                                                WordPreviewCardContent(
+                                                    settings = displaySettings,
+                                                    isDark = isDark
+                                                )
+                                            } else {
+                                                GrammarPreviewCardContent(
+                                                    settings = displaySettings,
+                                                    isDark = isDark
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -341,20 +388,10 @@ private fun LearningDisplaySettingsContent(
             }
 
             // 悬浮顶栏
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0.95f),
-                                backgroundColor.copy(alpha = 0.75f),
-                                backgroundColor.copy(alpha = 0.35f),
-                                backgroundColor.copy(alpha = 0f)
-                            )
-                        )
-                    )
-                    .padding(bottom = 8.dp)
+            TopProgressiveBlurContainer(
+                backdrop = backdrop,
+                backgroundColor = backgroundColor,
+                bottomPadding = 8.dp,
             ) {
                 val isResetEnabled = !displaySettings.isDefault
                 val resetIconAlpha by animateFloatAsState(
@@ -405,70 +442,66 @@ private fun CommonControlTab(
 ) {
     val haptic = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PremiumCard {
-            PresetChipRow(
-                currentGlobalScale = settings.globalFontScale,
-                isDefault = settings.isDefault,
-                isDark = isDark,
-                onSelectPreset = { scale ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(
-                        settings.copy(
-                            globalFontScale = scale,
-                            wordTitleScale = LearningDisplaySettings.DEFAULT_SCALE,
-                            readingScale = LearningDisplaySettings.DEFAULT_SCALE,
-                            meaningScale = LearningDisplaySettings.DEFAULT_SCALE,
-                            exampleScale = LearningDisplaySettings.DEFAULT_SCALE,
-                            furiganaScale = LearningDisplaySettings.DEFAULT_SCALE
-                        )
+        PresetChipRow(
+            currentGlobalScale = settings.globalFontScale,
+            isDefault = settings.isDefault,
+            isDark = isDark,
+            onSelectPreset = { scale ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(
+                    settings.copy(
+                        globalFontScale = scale,
+                        wordTitleScale = LearningDisplaySettings.DEFAULT_SCALE,
+                        readingScale = LearningDisplaySettings.DEFAULT_SCALE,
+                        meaningScale = LearningDisplaySettings.DEFAULT_SCALE,
+                        exampleScale = LearningDisplaySettings.DEFAULT_SCALE,
+                        furiganaScale = LearningDisplaySettings.DEFAULT_SCALE
                     )
-                }
-            )
-        }
-
-        PremiumCard {
-            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                CompactStepperRow(
-                    title = stringResource(R.string.settings_learning_display_item_global_scale),
-                    value = settings.globalFontScale,
-                    minValue = LearningDisplaySettings.MIN_GLOBAL_SCALE,
-                    maxValue = LearningDisplaySettings.MAX_GLOBAL_SCALE,
-                    isDark = isDark,
-                    onValueChange = { next ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onUpdate(settings.copy(globalFontScale = next))
-                    }
-                )
-                CompactRowDivider()
-                CompactPillRow(
-                    title = stringResource(R.string.settings_learning_display_item_line_spacing),
-                    options = listOf(
-                        0.90f to stringResource(R.string.settings_learning_display_spacing_tight),
-                        1.00f to stringResource(R.string.settings_learning_display_spacing_standard),
-                        1.20f to stringResource(R.string.settings_learning_display_preset_comfortable)
-                    ),
-                    selectedOption = closestLineOption(settings.lineSpacingScale),
-                    isDark = isDark,
-                    onSelect = { spacing ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onUpdate(settings.copy(lineSpacingScale = spacing))
-                    }
-                )
-                CompactRowDivider()
-                CompactPillRow(
-                    title = stringResource(R.string.settings_learning_display_item_jp_font),
-                    options = listOf(
-                        LearningJapaneseFontStyle.SERIF to stringResource(R.string.settings_learning_display_font_serif),
-                        LearningJapaneseFontStyle.SANS_SERIF to stringResource(R.string.settings_learning_display_font_sans)
-                    ),
-                    selectedOption = settings.japaneseFontStyle,
-                    isDark = isDark,
-                    onSelect = { style ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onUpdate(settings.copy(japaneseFontStyle = style))
-                    }
                 )
             }
+        )
+
+        Column {
+            CompactStepperRow(
+                title = stringResource(R.string.settings_learning_display_item_global_scale),
+                value = settings.globalFontScale,
+                minValue = LearningDisplaySettings.MIN_GLOBAL_SCALE,
+                maxValue = LearningDisplaySettings.MAX_GLOBAL_SCALE,
+                isDark = isDark,
+                onValueChange = { next ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onUpdate(settings.copy(globalFontScale = next))
+                }
+            )
+            CompactRowDivider()
+            CompactPillRow(
+                title = stringResource(R.string.settings_learning_display_item_line_spacing),
+                options = listOf(
+                    0.90f to stringResource(R.string.settings_learning_display_spacing_tight),
+                    1.00f to stringResource(R.string.settings_learning_display_spacing_standard),
+                    1.20f to stringResource(R.string.settings_learning_display_preset_comfortable)
+                ),
+                selectedOption = closestLineOption(settings.lineSpacingScale),
+                isDark = isDark,
+                onSelect = { spacing ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onUpdate(settings.copy(lineSpacingScale = spacing))
+                }
+            )
+            CompactRowDivider()
+            CompactPillRow(
+                title = stringResource(R.string.settings_learning_display_item_jp_font),
+                options = listOf(
+                    LearningJapaneseFontStyle.SERIF to stringResource(R.string.settings_learning_display_font_serif),
+                    LearningJapaneseFontStyle.SANS_SERIF to stringResource(R.string.settings_learning_display_font_sans)
+                ),
+                selectedOption = settings.japaneseFontStyle,
+                isDark = isDark,
+                onSelect = { style ->
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onUpdate(settings.copy(japaneseFontStyle = style))
+                }
+            )
         }
     }
 }
@@ -480,68 +513,66 @@ private fun FontSizeControlTab(
     onUpdate: (LearningDisplaySettings) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    PremiumCard {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-            CompactStepperRow(
-                title = stringResource(R.string.settings_learning_display_item_title_scale),
-                value = settings.wordTitleScale,
-                minValue = LearningDisplaySettings.MIN_ITEM_SCALE,
-                maxValue = LearningDisplaySettings.MAX_TITLE_SCALE,
-                isDark = isDark,
-                onValueChange = { next ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(wordTitleScale = next))
-                }
-            )
-            CompactRowDivider()
-            CompactStepperRow(
-                title = stringResource(R.string.settings_learning_display_item_reading_scale),
-                value = settings.readingScale,
-                minValue = LearningDisplaySettings.MIN_ITEM_SCALE,
-                maxValue = LearningDisplaySettings.MAX_ITEM_SCALE,
-                isDark = isDark,
-                onValueChange = { next ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(readingScale = next))
-                }
-            )
-            CompactRowDivider()
-            CompactStepperRow(
-                title = stringResource(R.string.settings_learning_display_item_meaning_scale),
-                value = settings.meaningScale,
-                minValue = LearningDisplaySettings.MIN_ITEM_SCALE,
-                maxValue = LearningDisplaySettings.MAX_ITEM_SCALE,
-                isDark = isDark,
-                onValueChange = { next ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(meaningScale = next))
-                }
-            )
-            CompactRowDivider()
-            CompactStepperRow(
-                title = stringResource(R.string.settings_learning_display_item_example_scale),
-                value = settings.exampleScale,
-                minValue = LearningDisplaySettings.MIN_ITEM_SCALE,
-                maxValue = LearningDisplaySettings.MAX_ITEM_SCALE,
-                isDark = isDark,
-                onValueChange = { next ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(exampleScale = next))
-                }
-            )
-            CompactRowDivider()
-            CompactStepperRow(
-                title = stringResource(R.string.settings_learning_display_item_furigana_scale),
-                value = settings.furiganaScale,
-                minValue = LearningDisplaySettings.MIN_FURIGANA_SCALE,
-                maxValue = LearningDisplaySettings.MAX_ITEM_SCALE,
-                isDark = isDark,
-                onValueChange = { next ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(furiganaScale = next))
-                }
-            )
-        }
+    Column {
+        CompactStepperRow(
+            title = stringResource(R.string.settings_learning_display_item_title_scale),
+            value = settings.wordTitleScale,
+            minValue = LearningDisplaySettings.MIN_ITEM_SCALE,
+            maxValue = LearningDisplaySettings.MAX_TITLE_SCALE,
+            isDark = isDark,
+            onValueChange = { next ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(wordTitleScale = next))
+            }
+        )
+        CompactRowDivider()
+        CompactStepperRow(
+            title = stringResource(R.string.settings_learning_display_item_reading_scale),
+            value = settings.readingScale,
+            minValue = LearningDisplaySettings.MIN_ITEM_SCALE,
+            maxValue = LearningDisplaySettings.MAX_ITEM_SCALE,
+            isDark = isDark,
+            onValueChange = { next ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(readingScale = next))
+            }
+        )
+        CompactRowDivider()
+        CompactStepperRow(
+            title = stringResource(R.string.settings_learning_display_item_meaning_scale),
+            value = settings.meaningScale,
+            minValue = LearningDisplaySettings.MIN_ITEM_SCALE,
+            maxValue = LearningDisplaySettings.MAX_ITEM_SCALE,
+            isDark = isDark,
+            onValueChange = { next ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(meaningScale = next))
+            }
+        )
+        CompactRowDivider()
+        CompactStepperRow(
+            title = stringResource(R.string.settings_learning_display_item_example_scale),
+            value = settings.exampleScale,
+            minValue = LearningDisplaySettings.MIN_ITEM_SCALE,
+            maxValue = LearningDisplaySettings.MAX_ITEM_SCALE,
+            isDark = isDark,
+            onValueChange = { next ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(exampleScale = next))
+            }
+        )
+        CompactRowDivider()
+        CompactStepperRow(
+            title = stringResource(R.string.settings_learning_display_item_furigana_scale),
+            value = settings.furiganaScale,
+            minValue = LearningDisplaySettings.MIN_FURIGANA_SCALE,
+            maxValue = LearningDisplaySettings.MAX_ITEM_SCALE,
+            isDark = isDark,
+            onValueChange = { next ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(furiganaScale = next))
+            }
+        )
     }
 }
 
@@ -552,84 +583,82 @@ private fun FontWeightControlTab(
     onUpdate: (LearningDisplaySettings) -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
-    PremiumCard {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-            CompactPillRow(
-                title = stringResource(R.string.settings_learning_display_item_title_weight),
-                options = listOf(
-                    LearningFontWeightOption.REGULAR to stringResource(R.string.settings_learning_display_weight_regular),
-                    LearningFontWeightOption.MEDIUM to stringResource(R.string.settings_learning_display_weight_medium),
-                    LearningFontWeightOption.BOLD to stringResource(R.string.settings_learning_display_weight_bold),
-                    LearningFontWeightOption.EXTRA_BOLD to stringResource(R.string.settings_learning_display_weight_extra_bold)
-                ),
-                selectedOption = settings.titleWeight,
-                isDark = isDark,
-                onSelect = { weight ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(titleWeight = weight))
-                }
-            )
-            CompactRowDivider()
-            CompactPillRow(
-                title = stringResource(R.string.settings_learning_display_item_reading_weight),
-                options = listOf(
-                    LearningFontWeightOption.REGULAR to stringResource(R.string.settings_learning_display_weight_regular),
-                    LearningFontWeightOption.MEDIUM to stringResource(R.string.settings_learning_display_weight_medium),
-                    LearningFontWeightOption.BOLD to stringResource(R.string.settings_learning_display_weight_bold)
-                ),
-                selectedOption = settings.readingWeight,
-                isDark = isDark,
-                onSelect = { weight ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(readingWeight = weight))
-                }
-            )
-            CompactRowDivider()
-            CompactPillRow(
-                title = stringResource(R.string.settings_learning_display_item_meaning_weight),
-                options = listOf(
-                    LearningBodyWeight.LIGHTER to stringResource(R.string.settings_learning_display_body_weight_lighter),
-                    LearningBodyWeight.STANDARD to stringResource(R.string.settings_learning_display_body_weight_standard),
-                    LearningBodyWeight.BOLD to stringResource(R.string.settings_learning_display_body_weight_bold)
-                ),
-                selectedOption = settings.meaningWeight,
-                isDark = isDark,
-                onSelect = { weight ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(meaningWeight = weight))
-                }
-            )
-            CompactRowDivider()
-            CompactPillRow(
-                title = stringResource(R.string.settings_learning_display_item_example_weight),
-                options = listOf(
-                    LearningFontWeightOption.REGULAR to stringResource(R.string.settings_learning_display_weight_regular),
-                    LearningFontWeightOption.MEDIUM to stringResource(R.string.settings_learning_display_weight_medium),
-                    LearningFontWeightOption.BOLD to stringResource(R.string.settings_learning_display_weight_bold)
-                ),
-                selectedOption = settings.exampleWeight,
-                isDark = isDark,
-                onSelect = { weight ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(exampleWeight = weight))
-                }
-            )
-            CompactRowDivider()
-            CompactPillRow(
-                title = stringResource(R.string.settings_learning_display_item_letter_spacing),
-                options = listOf(
-                    LearningLetterSpacing.TIGHT to stringResource(R.string.settings_learning_display_spacing_tight),
-                    LearningLetterSpacing.STANDARD to stringResource(R.string.settings_learning_display_spacing_standard),
-                    LearningLetterSpacing.WIDE to stringResource(R.string.settings_learning_display_spacing_wide)
-                ),
-                selectedOption = settings.letterSpacing,
-                isDark = isDark,
-                onSelect = { spacing ->
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onUpdate(settings.copy(letterSpacing = spacing))
-                }
-            )
-        }
+    Column {
+        CompactPillRow(
+            title = stringResource(R.string.settings_learning_display_item_title_weight),
+            options = listOf(
+                LearningFontWeightOption.REGULAR to stringResource(R.string.settings_learning_display_weight_regular),
+                LearningFontWeightOption.MEDIUM to stringResource(R.string.settings_learning_display_weight_medium),
+                LearningFontWeightOption.BOLD to stringResource(R.string.settings_learning_display_weight_bold),
+                LearningFontWeightOption.EXTRA_BOLD to stringResource(R.string.settings_learning_display_weight_extra_bold)
+            ),
+            selectedOption = settings.titleWeight,
+            isDark = isDark,
+            onSelect = { weight ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(titleWeight = weight))
+            }
+        )
+        CompactRowDivider()
+        CompactPillRow(
+            title = stringResource(R.string.settings_learning_display_item_reading_weight),
+            options = listOf(
+                LearningFontWeightOption.REGULAR to stringResource(R.string.settings_learning_display_weight_regular),
+                LearningFontWeightOption.MEDIUM to stringResource(R.string.settings_learning_display_weight_medium),
+                LearningFontWeightOption.BOLD to stringResource(R.string.settings_learning_display_weight_bold)
+            ),
+            selectedOption = settings.readingWeight,
+            isDark = isDark,
+            onSelect = { weight ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(readingWeight = weight))
+            }
+        )
+        CompactRowDivider()
+        CompactPillRow(
+            title = stringResource(R.string.settings_learning_display_item_meaning_weight),
+            options = listOf(
+                LearningBodyWeight.LIGHTER to stringResource(R.string.settings_learning_display_body_weight_lighter),
+                LearningBodyWeight.STANDARD to stringResource(R.string.settings_learning_display_body_weight_standard),
+                LearningBodyWeight.BOLD to stringResource(R.string.settings_learning_display_body_weight_bold)
+            ),
+            selectedOption = settings.meaningWeight,
+            isDark = isDark,
+            onSelect = { weight ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(meaningWeight = weight))
+            }
+        )
+        CompactRowDivider()
+        CompactPillRow(
+            title = stringResource(R.string.settings_learning_display_item_example_weight),
+            options = listOf(
+                LearningFontWeightOption.REGULAR to stringResource(R.string.settings_learning_display_weight_regular),
+                LearningFontWeightOption.MEDIUM to stringResource(R.string.settings_learning_display_weight_medium),
+                LearningFontWeightOption.BOLD to stringResource(R.string.settings_learning_display_weight_bold)
+            ),
+            selectedOption = settings.exampleWeight,
+            isDark = isDark,
+            onSelect = { weight ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(exampleWeight = weight))
+            }
+        )
+        CompactRowDivider()
+        CompactPillRow(
+            title = stringResource(R.string.settings_learning_display_item_letter_spacing),
+            options = listOf(
+                LearningLetterSpacing.TIGHT to stringResource(R.string.settings_learning_display_spacing_tight),
+                LearningLetterSpacing.STANDARD to stringResource(R.string.settings_learning_display_spacing_standard),
+                LearningLetterSpacing.WIDE to stringResource(R.string.settings_learning_display_spacing_wide)
+            ),
+            selectedOption = settings.letterSpacing,
+            isDark = isDark,
+            onSelect = { spacing ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onUpdate(settings.copy(letterSpacing = spacing))
+            }
+        )
     }
 }
 
@@ -650,7 +679,7 @@ private fun SegmentedTabBar(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedRectangle(12.dp))
+            .clip(CircleShape)
             .background(trackColor)
             .padding(4.dp)
             .height(34.dp)
@@ -674,10 +703,10 @@ private fun SegmentedTabBar(
                 .fillMaxHeight()
                 .shadow(
                     elevation = if (isDark) 2.dp else 1.dp,
-                    shape = RoundedRectangle(8.dp),
+                    shape = CircleShape,
                     clip = false
                 )
-                .clip(RoundedRectangle(8.dp))
+                .clip(CircleShape)
                 .background(selectedColor)
         )
 
@@ -696,7 +725,7 @@ private fun SegmentedTabBar(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedRectangle(8.dp))
+                        .clip(CircleShape)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
@@ -774,9 +803,9 @@ private fun WordPreviewCardContent(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedRectangle(6.dp))
+                    .clip(CircleShape)
                     .background(levelColor.copy(alpha = if (isDark) 0.18f else 0.10f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = stringResource(R.string.settings_learning_display_preview_word_level),
@@ -787,9 +816,9 @@ private fun WordPreviewCardContent(
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedRectangle(6.dp))
+                    .clip(CircleShape)
                     .background(secondaryText.copy(alpha = if (isDark) 0.16f else 0.10f))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = stringResource(R.string.settings_learning_display_preview_word_pos),
@@ -890,9 +919,9 @@ private fun GrammarPreviewCardContent(
 
         Box(
             modifier = Modifier
-                .clip(RoundedRectangle(6.dp))
+                .clip(CircleShape)
                 .background(levelColor.copy(alpha = if (isDark) 0.18f else 0.10f))
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .padding(horizontal = 10.dp, vertical = 2.dp)
         ) {
             Text(
                 text = stringResource(R.string.settings_learning_display_preview_grammar_level),
@@ -978,7 +1007,7 @@ private fun PresetChipRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(12.dp),
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         presets.forEach { (scale, label) ->
@@ -995,12 +1024,12 @@ private fun PresetChipRow(
                 label = "presetPressScale"
             )
             val bgColor by animateColorAsState(
-                targetValue = if (isSelected) accent.copy(alpha = if (isDark) 0.25f else 0.14f) else inactiveBg,
+                targetValue = if (isSelected) accent else inactiveBg,
                 animationSpec = tween(180, easing = FastOutSlowInEasing),
                 label = "presetBg"
             )
             val textColor by animateColorAsState(
-                targetValue = if (isSelected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                targetValue = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
                 animationSpec = tween(180, easing = FastOutSlowInEasing),
                 label = "presetTxt"
             )
@@ -1012,7 +1041,7 @@ private fun PresetChipRow(
                         scaleX = pressScale
                         scaleY = pressScale
                     }
-                    .clip(RoundedRectangle(12.dp))
+                    .clip(CircleShape)
                     .background(bgColor)
                     .clickable(interactionSource = interactionSource, indication = null) {
                         onSelectPreset(scale)
@@ -1093,7 +1122,7 @@ private fun CompactStepperRow(
 
         Row(
             modifier = Modifier
-                .clip(RoundedRectangle(10.dp))
+                .clip(CircleShape)
                 .background(trackBg)
                 .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -1106,7 +1135,7 @@ private fun CompactStepperRow(
                         scaleX = decScale
                         scaleY = decScale
                     }
-                    .clip(RoundedRectangle(8.dp))
+                    .clip(CircleShape)
                     .background(btnBg)
                     .clickable(
                         interactionSource = decInteraction,
@@ -1158,7 +1187,7 @@ private fun CompactStepperRow(
                         scaleX = incScale
                         scaleY = incScale
                     }
-                    .clip(RoundedRectangle(8.dp))
+                    .clip(CircleShape)
                     .background(btnBg)
                     .clickable(
                         interactionSource = incInteraction,
@@ -1236,7 +1265,7 @@ private fun <T> CompactPillRow(
 
         Box(
             modifier = Modifier
-                .clip(RoundedRectangle(10.dp))
+                .clip(CircleShape)
                 .background(trackBg)
                 .padding(3.dp)
         ) {
@@ -1250,10 +1279,10 @@ private fun <T> CompactPillRow(
                         .height(indicatorHeightDp)
                         .shadow(
                             elevation = if (isDark) 2.dp else 1.dp,
-                            shape = RoundedRectangle(8.dp),
+                            shape = CircleShape,
                             clip = false
                         )
-                        .clip(RoundedRectangle(8.dp))
+                        .clip(CircleShape)
                         .background(selectedBg)
                 )
             }
@@ -1274,13 +1303,13 @@ private fun <T> CompactPillRow(
                                     rowHeightPx = coords.size.height
                                 }
                             }
-                            .clip(RoundedRectangle(8.dp))
+                            .clip(CircleShape)
                             .background(if (!hasSnapped && selected) selectedBg else Color.Transparent)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null
                             ) { onSelect(option) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(

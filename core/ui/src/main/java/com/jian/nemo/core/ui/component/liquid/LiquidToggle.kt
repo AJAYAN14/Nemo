@@ -103,6 +103,7 @@ fun LiquidToggle(
     val dragWidth = with(density) { 20f.dp.toPx() }
     val animationScope = rememberCoroutineScope()
     val currentSelected by rememberUpdatedState(selected)
+    val currentOnSelect by rememberUpdatedState(onSelect)
     var fraction by remember { mutableFloatStateOf(if (selected()) 1f else 0f) }
     var isInitialized by remember { mutableStateOf(false) }
 
@@ -212,7 +213,7 @@ fun LiquidToggle(
                                         fraction = if (nextState) 1f else 0f
                                         dampedDragAnimation.animateToValue(fraction)
                                     }
-                                    onSelect(nextState)
+                                    currentOnSelect(nextState)
                                 } else {
                                     // 拖拽结束：吸附到 0 或 1
                                     val finalSelected = fraction >= 0.5f
@@ -220,12 +221,12 @@ fun LiquidToggle(
                                     if (optimisticToggle) {
                                         fraction = if (finalSelected) 1f else 0f
                                         dampedDragAnimation.animateToValue(fraction)
-                                        onSelect(finalSelected)
+                                        currentOnSelect(finalSelected)
                                     } else {
                                         fraction = if (current) 1f else 0f
                                         dampedDragAnimation.animateToValue(fraction)
                                         if (finalSelected != current) {
-                                            onSelect(finalSelected)
+                                            currentOnSelect(finalSelected)
                                         }
                                     }
                                 }
@@ -356,7 +357,8 @@ fun LiquidToggle(
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(Color.White.copy(alpha = 1f - progress))
-                    }
+                    },
+                    enableEffects = true
                 )
                 .stylusHoverOverlay(
                     shape = Capsule(),

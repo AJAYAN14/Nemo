@@ -197,6 +197,26 @@ internal class GlassMenuSession(
         overlay.invalidate()
     }
 
+    fun refreshColorScheme() {
+        val nextDark = anchor.isDark()
+        var changed = false
+        if (content.dark != nextDark) {
+            content.dark = nextDark
+            rowsDirty = true
+            changed = true
+        }
+        subContent?.let { sc ->
+            if (sc.dark != nextDark) {
+                sc.dark = nextDark
+                subRowsDirty = true
+                changed = true
+            }
+        }
+        if (changed) {
+            overlay.invalidate()
+        }
+    }
+
     fun reopen() {
         expanded = true
         animating = true

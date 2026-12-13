@@ -42,6 +42,7 @@ import com.jian.nemo.core.domain.model.ReadingVocabulary
 import androidx.compose.ui.tooling.preview.Preview
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.NemoRoundCheckbox
 import android.content.res.Configuration
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
@@ -163,22 +164,10 @@ fun AIReadingScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            containerBg.copy(alpha = 0.98f),
-                            containerBg.copy(alpha = 0.88f),
-                            containerBg.copy(alpha = 0.55f),
-                            containerBg.copy(alpha = 0.20f),
-                            containerBg.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 16.dp)
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = effectiveBackdrop,
+            backgroundColor = containerBg,
         ) {
             CommonHeader(
                 title = stringResource(R.string.learn_reading_title),

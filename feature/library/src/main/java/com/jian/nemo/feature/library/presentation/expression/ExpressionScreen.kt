@@ -59,6 +59,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.jian.nemo.core.ui.component.NemoTextField
 import com.jian.nemo.core.ui.component.NemoTextFieldDefaults
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -283,24 +284,11 @@ fun CategoryDashboard(
         }
 
         if (onNavigateBack != null || isEmbedded) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .drawWithCache {
-                        val gradientBrush = Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0.95f),
-                                backgroundColor.copy(alpha = 0.75f),
-                                backgroundColor.copy(alpha = 0.35f),
-                                backgroundColor.copy(alpha = 0f)
-                            )
-                        )
-                        onDrawBehind {
-                            drawRect(brush = gradientBrush)
-                        }
-                    }
-                    .padding(bottom = 8.dp)
+            TopProgressiveBlurContainer(
+                backdrop = activeBackdrop,
+                backgroundColor = backgroundColor,
+                bottomPadding = 8.dp,
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 CommonHeader(
                     title = stringResource(R.string.lib_expression_title),
@@ -538,24 +526,11 @@ fun ExpressionBrowser(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .drawWithCache {
-                    val gradientBrush = Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f),
-                            backgroundColor.copy(alpha = 0.75f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                    onDrawBehind {
-                        drawRect(brush = gradientBrush)
-                    }
-                }
-                .padding(bottom = 8.dp)
+        TopProgressiveBlurContainer(
+            backdrop = activeBackdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = category.levelName,

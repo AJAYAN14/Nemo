@@ -40,6 +40,7 @@ import com.jian.nemo.core.designsystem.theme.Rubik
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
@@ -131,21 +132,11 @@ fun LearningCalendarScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和四阶垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f),
-                            backgroundColor.copy(alpha = 0.75f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
         ) {
             CommonHeader(
                 title = stringResource(R.string.stats_calendar_title_screen),

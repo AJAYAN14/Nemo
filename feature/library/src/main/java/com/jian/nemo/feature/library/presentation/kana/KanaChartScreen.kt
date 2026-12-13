@@ -4,6 +4,7 @@ import android.os.Build
 import android.util.LruCache
 import com.jian.nemo.core.designsystem.theme.LearningPalette
 import com.jian.nemo.core.designsystem.theme.screenBackground
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.createInteractiveHighlightRuntimeShader
 import com.jian.nemo.core.ui.component.liquid.resolveShapeBorderMask
@@ -42,9 +43,11 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -59,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.tooling.preview.Preview
 import com.jian.nemo.core.designsystem.theme.NemoTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -90,6 +94,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -136,6 +141,7 @@ import androidx.compose.ui.util.lerp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.collectAsState
 import com.jian.nemo.core.designsystem.theme.NotoSerifJP
+import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.library.R
@@ -144,12 +150,16 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.tanh
 
 private val KanaCardCornerRadius = 16.dp
 private val KanaCardShape = RoundedRectangle(KanaCardCornerRadius)
+private val KanaSectionCardShape = RoundedRectangle(24.dp)
+private val KanaRowShape = RoundedRectangle(14.dp)
+private val KanaSectionAccentShape = RoundedRectangle(2.dp)
 
 private val VowelColumnHeaders = listOf("a", "i", "u", "e", "o")
 private val YoonColumnHeaders = listOf("ya", "", "yu", "", "yo")
@@ -222,6 +232,33 @@ fun KanaChartScreen(
     var currentType by remember { mutableIntStateOf(0) }
     var currentSection by remember { mutableStateOf("seion") }
     val isKatakana = currentType == 1
+    val kanaMorphProgress = remember { Animatable(0f) }
+    val swapIconRotation = remember { Animatable(0f) }
+    val kanaMorphProvider = remember(kanaMorphProgress) { { kanaMorphProgress.value } }
+
+    LaunchedEffect(isKatakana) {
+        val target = if (isKatakana) 1f else 0f
+        if (kanaMorphProgress.value != target) {
+            val remaining = abs(target - kanaMorphProgress.value).coerceIn(0.15f, 1f)
+            kanaMorphProgress.animateTo(
+                targetValue = target,
+                animationSpec = tween(
+                    durationMillis = (540f * remaining).roundToInt(),
+                    easing = LinearEasing
+                )
+            )
+        }
+    }
+
+    LaunchedEffect(currentType) {
+        val targetAngle = if (currentType == 0) 0f else 180f
+        if (swapIconRotation.value != targetAngle) {
+            swapIconRotation.animateTo(
+                targetValue = targetAngle,
+                animationSpec = spring(dampingRatio = 0.62f, stiffness = 360f)
+            )
+        }
+    }
 
     val accentColor = when (currentSection) {
         "dakuon" -> if (isDark) SystemColors.GreenDark else SystemColors.Green
@@ -233,6 +270,8 @@ fun KanaChartScreen(
 
     val sectionOrder = remember { mapOf("seion" to 0, "dakuon" to 1, "yoon" to 2) }
     val backdrop = rememberLayerBackdrop()
+    val isTransitionSettled = rememberIsTransitionSettled()
+    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val textMeasurer = rememberTextMeasurer(cacheSize = 256)
@@ -277,7 +316,7 @@ fun KanaChartScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
+                .then(if (isTransitionSettled) Modifier.layerBackdrop(backdrop) else Modifier)
                 .background(backgroundColor),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -313,6 +352,7 @@ fun KanaChartScreen(
                             textSub = textSub,
                             isDark = isDark,
                             isKatakana = isKatakana,
+                            kanaMorphProvider = kanaMorphProvider,
                             playingAudioId = playingAudioId,
                             playingCardBorder = playingCardBorder,
                             kanaStyleNormal = kanaStyleNormal,
@@ -336,6 +376,7 @@ fun KanaChartScreen(
                             textSub = textSub,
                             isDark = isDark,
                             isKatakana = isKatakana,
+                            kanaMorphProvider = kanaMorphProvider,
                             playingAudioId = playingAudioId,
                             playingCardBorder = playingCardBorder,
                             kanaStyleNormal = kanaStyleNormal,
@@ -368,6 +409,7 @@ fun KanaChartScreen(
                             textSub = textSub,
                             isDark = isDark,
                             isKatakana = isKatakana,
+                            kanaMorphProvider = kanaMorphProvider,
                             playingAudioId = playingAudioId,
                             playingCardBorder = playingCardBorder,
                             kanaStyleNormal = kanaStyleNormal,
@@ -438,6 +480,7 @@ fun KanaChartScreen(
                                 textSub = textSub,
                                 isDark = isDark,
                                 isKatakana = isKatakana,
+                                kanaMorphProvider = kanaMorphProvider,
                                 playingAudioId = playingAudioId,
                                 playingCardBorder = playingCardBorder,
                                 kanaStyleNormal = kanaStyleNormal,
@@ -456,27 +499,17 @@ fun KanaChartScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f),
-                            backgroundColor.copy(alpha = 0.75f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = activeBackdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
         ) {
             CommonHeader(
                 title = stringResource(R.string.kana_chart_title),
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
+                backdrop = activeBackdrop,
                 backButtonSize = 48.dp,
                 actions = {
                     val toggleFg = if (currentType == 0) {
@@ -489,7 +522,7 @@ fun KanaChartScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             currentType = if (currentType == 0) 1 else 0
                         },
-                        backdrop = backdrop,
+                        backdrop = activeBackdrop,
                         contentPadding = PaddingValues(horizontal = 16.dp),
                         isInteractive = true,
                         modifier = Modifier.height(48.dp)
@@ -501,7 +534,9 @@ fun KanaChartScreen(
                             Icon(
                                 painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_swap_horiz_wght700),
                                 contentDescription = stringResource(R.string.kana_btn_toggle_type),
-                                modifier = Modifier.size(28.dp),
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .graphicsLayer { rotationZ = swapIconRotation.value },
                                 tint = toggleFg
                             )
                             Text(
@@ -556,7 +591,7 @@ fun KanaChartScreen(
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             currentSection = sectionKey
                         },
-                        backdrop = backdrop,
+                        backdrop = activeBackdrop,
                         surfaceColor = if (isSelected) selectedSurface else unselectedSurface,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                         isInteractive = true,
@@ -601,6 +636,7 @@ private fun KanaSectionBlock(
     textSub: Color,
     isDark: Boolean,
     isKatakana: Boolean,
+    kanaMorphProvider: () -> Float,
     playingAudioId: String?,
     playingCardBorder: BorderStroke,
     kanaStyleNormal: TextStyle,
@@ -638,7 +674,7 @@ private fun KanaSectionBlock(
         }
 
         Surface(
-            shape = RoundedRectangle(24.dp),
+            shape = KanaSectionCardShape,
             color = cardSurfaceColor,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp,
@@ -687,8 +723,15 @@ private fun KanaSectionBlock(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedRectangle(14.dp))
-                            .background(rowBg)
+                            .then(
+                                if (rowBg != Color.Transparent) {
+                                    Modifier
+                                        .clip(KanaRowShape)
+                                        .background(rowBg)
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -702,14 +745,17 @@ private fun KanaSectionBlock(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.width(28.dp)
                         )
-                        row.forEach { cell ->
+                        row.forEachIndexed { colIndex, cell ->
                             val kanaText = if (cell == null) "" else if (isKatakana) cell.katakana.orEmpty() else cell.hiragana
                             val cardAudioId = if (cell == null || cell.isEmpty || cell.isPlaceholder) "" else "kana_${kanaText.hashCode()}"
                             val isPlaying = playingAudioId != null && cardAudioId.isNotEmpty() && playingAudioId == cardAudioId
                             KanaCard(
                                 modifier = Modifier.weight(1f),
                                 cell = cell,
+                                rowIndex = rowIndex,
+                                colIndex = colIndex,
                                 isKatakana = isKatakana,
+                                kanaMorphProvider = kanaMorphProvider,
                                 rowColor = rowColor,
                                 textMain = textMain,
                                 textSub = textSub,
@@ -752,7 +798,7 @@ private fun SectionTitle(
         Box(
             modifier = Modifier
                 .size(width = 4.dp, height = 16.dp)
-                .clip(RoundedRectangle(2.dp))
+                .clip(KanaSectionAccentShape)
                 .background(accentColor)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -827,7 +873,10 @@ private object KanaTextLayoutCache {
 private fun KanaCard(
     modifier: Modifier = Modifier,
     cell: KanaCell?,
+    rowIndex: Int,
+    colIndex: Int,
     isKatakana: Boolean,
+    kanaMorphProvider: () -> Float,
     rowColor: Color,
     textMain: Color,
     textSub: Color,
@@ -850,9 +899,14 @@ private fun KanaCard(
     }
 
     val kanaText = if (isKatakana) cell.katakana.orEmpty() else cell.hiragana
-    val kanaStyle = if (kanaText.length > 2) kanaStyleLong else kanaStyleNormal
-    val kanaLayout = remember(kanaText, kanaStyle, textMeasurer, density, layoutDirection) {
-        KanaTextLayoutCache.getOrMeasure(kanaText, kanaStyle, textMeasurer, density, layoutDirection)
+    val hiraganaStyle = if (cell.hiragana.length > 2) kanaStyleLong else kanaStyleNormal
+    val katakanaText = cell.katakana ?: cell.hiragana
+    val katakanaStyle = if (katakanaText.length > 2) kanaStyleLong else kanaStyleNormal
+    val hiraganaLayout = remember(cell.hiragana, hiraganaStyle, textMeasurer, density, layoutDirection) {
+        KanaTextLayoutCache.getOrMeasure(cell.hiragana, hiraganaStyle, textMeasurer, density, layoutDirection)
+    }
+    val katakanaLayout = remember(katakanaText, katakanaStyle, textMeasurer, density, layoutDirection) {
+        KanaTextLayoutCache.getOrMeasure(katakanaText, katakanaStyle, textMeasurer, density, layoutDirection)
     }
     val romajiLayout = remember(cell.romaji, romajiStyle, textMeasurer, density, layoutDirection) {
         KanaTextLayoutCache.getOrMeasure(cell.romaji, romajiStyle, textMeasurer, density, layoutDirection)
@@ -894,7 +948,12 @@ private fun KanaCard(
                 backgroundColor = bgColor,
                 border = activeBorder,
                 shape = KanaCardShape,
-                kanaLayout = kanaLayout,
+                hiraganaLayout = hiraganaLayout,
+                katakanaLayout = katakanaLayout,
+                isKatakana = isKatakana,
+                rowIndex = rowIndex,
+                colIndex = colIndex,
+                kanaMorphProvider = kanaMorphProvider,
                 romajiLayout = romajiLayout,
                 kanaColor = textColor,
                 romajiColor = subTextColor,
@@ -912,7 +971,12 @@ private fun Modifier.kanaCardSurface(
     backgroundColor: Color,
     border: BorderStroke,
     shape: Shape,
-    kanaLayout: TextLayoutResult,
+    hiraganaLayout: TextLayoutResult,
+    katakanaLayout: TextLayoutResult,
+    isKatakana: Boolean,
+    rowIndex: Int,
+    colIndex: Int,
+    kanaMorphProvider: () -> Float,
     romajiLayout: TextLayoutResult,
     kanaColor: Color,
     romajiColor: Color,
@@ -926,7 +990,12 @@ private fun Modifier.kanaCardSurface(
     backgroundColor = backgroundColor,
     border = border,
     shape = shape,
-    kanaLayout = kanaLayout,
+    hiraganaLayout = hiraganaLayout,
+    katakanaLayout = katakanaLayout,
+    isKatakana = isKatakana,
+    rowIndex = rowIndex,
+    colIndex = colIndex,
+    kanaMorphProvider = kanaMorphProvider,
     romajiLayout = romajiLayout,
     kanaColor = kanaColor,
     romajiColor = romajiColor,
@@ -942,7 +1011,12 @@ private data class KanaCardSurfaceElement(
     val backgroundColor: Color,
     val border: BorderStroke,
     val shape: Shape,
-    val kanaLayout: TextLayoutResult,
+    val hiraganaLayout: TextLayoutResult,
+    val katakanaLayout: TextLayoutResult,
+    val isKatakana: Boolean,
+    val rowIndex: Int,
+    val colIndex: Int,
+    val kanaMorphProvider: () -> Float,
     val romajiLayout: TextLayoutResult,
     val kanaColor: Color,
     val romajiColor: Color,
@@ -957,7 +1031,12 @@ private data class KanaCardSurfaceElement(
         backgroundColor = backgroundColor,
         border = border,
         shape = shape,
-        kanaLayout = kanaLayout,
+        hiraganaLayout = hiraganaLayout,
+        katakanaLayout = katakanaLayout,
+        isKatakana = isKatakana,
+        rowIndex = rowIndex,
+        colIndex = colIndex,
+        kanaMorphProvider = kanaMorphProvider,
         romajiLayout = romajiLayout,
         kanaColor = kanaColor,
         romajiColor = romajiColor,
@@ -976,7 +1055,12 @@ private data class KanaCardSurfaceElement(
         val drawChanged = geometryChanged ||
             node.backgroundColor != backgroundColor ||
             node.border != border ||
-            node.kanaLayout !== kanaLayout ||
+            node.hiraganaLayout !== hiraganaLayout ||
+            node.katakanaLayout !== katakanaLayout ||
+            node.isKatakana != isKatakana ||
+            node.rowIndex != rowIndex ||
+            node.colIndex != colIndex ||
+            node.kanaMorphProvider !== kanaMorphProvider ||
             node.romajiLayout !== romajiLayout ||
             node.kanaColor != kanaColor ||
             node.romajiColor != romajiColor
@@ -988,7 +1072,12 @@ private data class KanaCardSurfaceElement(
         node.backgroundColor = backgroundColor
         node.border = border
         node.shape = shape
-        node.kanaLayout = kanaLayout
+        node.hiraganaLayout = hiraganaLayout
+        node.katakanaLayout = katakanaLayout
+        node.isKatakana = isKatakana
+        node.rowIndex = rowIndex
+        node.colIndex = colIndex
+        node.kanaMorphProvider = kanaMorphProvider
         node.romajiLayout = romajiLayout
         node.kanaColor = kanaColor
         node.romajiColor = romajiColor
@@ -1024,7 +1113,12 @@ private class KanaCardSurfaceNode(
     var backgroundColor: Color,
     var border: BorderStroke,
     var shape: Shape,
-    var kanaLayout: TextLayoutResult,
+    var hiraganaLayout: TextLayoutResult,
+    var katakanaLayout: TextLayoutResult,
+    var isKatakana: Boolean,
+    var rowIndex: Int,
+    var colIndex: Int,
+    var kanaMorphProvider: () -> Float,
     var romajiLayout: TextLayoutResult,
     var kanaColor: Color,
     var romajiColor: Color,
@@ -1045,6 +1139,8 @@ private class KanaCardSurfaceNode(
     private var cachedDensity = Float.NaN
     private var cachedShape: Shape? = null
     private var cachedHasSolidBorder = false
+    private var cachedHasVisibleBg = false
+    private var clipPathDirty = true
 
     private var fillMask: ImageBitmap? = null
     private var borderMask: ImageBitmap? = null
@@ -1074,6 +1170,7 @@ private class KanaCardSurfaceNode(
     fun invalidateCaches() {
         cachedWidth = -1
         cachedHeight = -1
+        clipPathDirty = true
     }
 
     fun resetInteractionImmediate() {
@@ -1276,15 +1373,20 @@ private class KanaCardSurfaceNode(
         val solidBorderBrush = border.brush as? SolidColor
         val hasSolidBorder = solidBorderBrush != null
         val borderColor = solidBorderBrush?.value ?: Color.Transparent
+        val hasVisibleBg = backgroundColor != Color.Transparent && backgroundColor.alpha > 0f
 
-        if (
+        val sizeOrEnvChanged =
             cachedWidth != widthPx ||
             cachedHeight != heightPx ||
-            cachedStrokeBits != strokeBits ||
             cachedLayoutDirection != layoutDirection ||
             cachedDensity != density ||
-            cachedShape != shape ||
-            cachedHasSolidBorder != hasSolidBorder
+            cachedShape != shape
+
+        if (
+            sizeOrEnvChanged ||
+            cachedStrokeBits != strokeBits ||
+            cachedHasSolidBorder != hasSolidBorder ||
+            cachedHasVisibleBg != hasVisibleBg
         ) {
             cachedWidth = widthPx
             cachedHeight = heightPx
@@ -1293,21 +1395,29 @@ private class KanaCardSurfaceNode(
             cachedDensity = density
             cachedShape = shape
             cachedHasSolidBorder = hasSolidBorder
+            cachedHasVisibleBg = hasVisibleBg
+
+            if (sizeOrEnvChanged) {
+                clipPathDirty = true
+            }
 
             val canUseMask = widthPx in 1..480 && heightPx in 1..480
-            fillMask = if (canUseMask) {
+            fillMask = if (hasVisibleBg && canUseMask) {
                 resolveShapeFillMask(shape, widthPx, heightPx, layoutDirection, this)
             } else {
                 null
             }
-            borderMask = if (canUseMask && strokeWidthPx > 0f && hasSolidBorder) {
+            borderMask = if (canUseMask && strokeWidthPx > 0f && hasSolidBorder && borderColor.alpha > 0f) {
                 resolveShapeBorderMask(shape, widthPx, heightPx, strokeWidthPx, layoutDirection, this)
             } else {
                 null
             }
-            val fillOutline = shape.createOutline(size, layoutDirection, this@draw)
-            fallbackFillOutline = if (fillMask == null) fillOutline else null
-            if (borderMask == null && strokeWidthPx > 0f) {
+            fallbackFillOutline = if (hasVisibleBg && fillMask == null) {
+                shape.createOutline(size, layoutDirection, this@draw)
+            } else {
+                null
+            }
+            if (borderMask == null && strokeWidthPx > 0f && (!hasSolidBorder || borderColor.alpha > 0f)) {
                 val halfStroke = strokeWidthPx / 2f
                 val insetSize = Size(
                     width = (size.width - strokeWidthPx).coerceAtLeast(0f),
@@ -1324,9 +1434,6 @@ private class KanaCardSurfaceNode(
                 fallbackHalfStroke = 0f
                 fallbackStrokeOutline = null
                 fallbackStroke = null
-            }
-            clipPath = Path().apply {
-                addOutline(fillOutline)
             }
         }
 
@@ -1367,12 +1474,8 @@ private class KanaCardSurfaceNode(
                 scale(scaleX = sx, scaleY = sy, pivot = center)
             }) {
                 drawCardVisuals(widthPx, heightPx)
-                val highlightPath = clipPath
-                if (highlightPath != null) {
-                    clipPath(highlightPath) {
-                        drawPressedHighlight(progress, currentPos)
-                    }
-                } else {
+                val highlightPath = ensureClipPath()
+                clipPath(highlightPath) {
                     drawPressedHighlight(progress, currentPos)
                 }
             }
@@ -1380,16 +1483,22 @@ private class KanaCardSurfaceNode(
             drawCardVisuals(widthPx, heightPx)
             if (isStylusHovered) {
                 val hoverColor = Color.White.copy(alpha = 0.08f)
-                val highlightPath = clipPath
-                if (highlightPath != null) {
-                    clipPath(highlightPath) {
-                        drawRect(color = hoverColor, blendMode = BlendMode.Plus)
-                    }
-                } else {
+                val highlightPath = ensureClipPath()
+                clipPath(highlightPath) {
                     drawRect(color = hoverColor, blendMode = BlendMode.Plus)
                 }
             }
         }
+    }
+
+    private fun DrawScope.ensureClipPath(): Path {
+        val existing = clipPath
+        if (!clipPathDirty && existing != null) return existing
+        val outline = shape.createOutline(size, layoutDirection, this)
+        val path = Path().apply { addOutline(outline) }
+        clipPath = path
+        clipPathDirty = false
+        return path
     }
 
     private fun DrawScope.drawCardVisuals(widthPx: Int, heightPx: Int) {
@@ -1425,20 +1534,93 @@ private class KanaCardSurfaceNode(
         }
 
         val gapPx = 2.dp.toPx()
-        val totalHeight = kanaLayout.size.height + gapPx + romajiLayout.size.height
+        val morph = kanaMorphProvider().fastCoerceIn(0f, 1f)
+        val baseKanaHeight = maxOf(hiraganaLayout.size.height, katakanaLayout.size.height)
+        val totalHeight = baseKanaHeight + gapPx + romajiLayout.size.height
         val topY = (size.height - totalHeight) * 0.5f
-        val kanaX = (size.width - kanaLayout.size.width) * 0.5f
         val romajiX = (size.width - romajiLayout.size.width) * 0.5f
 
-        drawText(
-            textLayoutResult = kanaLayout,
-            color = kanaColor,
-            topLeft = Offset(kanaX, topY)
-        )
+        if (morph <= 0.001f || morph >= 0.999f) {
+            val activeLayout = if (morph >= 0.5f) katakanaLayout else hiraganaLayout
+            val kanaX = (size.width - activeLayout.size.width) * 0.5f
+            val kanaY = topY + (baseKanaHeight - activeLayout.size.height) * 0.5f
+            drawText(
+                textLayoutResult = activeLayout,
+                color = kanaColor,
+                topLeft = Offset(kanaX, kanaY)
+            )
+        } else {
+            val toKatakana = isKatakana
+            val fromLayout = if (toKatakana) hiraganaLayout else katakanaLayout
+            val toLayout = if (toKatakana) katakanaLayout else hiraganaLayout
+            val dirProgress = if (toKatakana) morph else (1f - morph)
+
+            // 右上角切换按钮为波源，按对角线距离计算液态波阵面延迟
+            val waveDelay = rowIndex.coerceAtMost(10) * 0.036f + (4 - colIndex).coerceIn(0, 4) * 0.032f
+            val localT = ((dirProgress - waveDelay) / 0.512f).fastCoerceIn(0f, 1f)
+
+            val outP = (localT / 0.44f).fastCoerceIn(0f, 1f)
+            val outEase = if (outP < 0.5f) {
+                4f * outP * outP * outP
+            } else {
+                val u = -2f * outP + 2f
+                1f - (u * u * u) * 0.5f
+            }
+            val oldAlpha = (1f - outEase).fastCoerceIn(0f, 1f)
+            if (oldAlpha > 0.01f) {
+                val oldScale = 1f - 0.28f * outEase
+                val oldOffsetY = -5.dp.toPx() * outEase
+                val oldX = (size.width - fromLayout.size.width) * 0.5f
+                val oldY = topY + (baseKanaHeight - fromLayout.size.height) * 0.5f
+                val pivot = Offset(
+                    x = oldX + fromLayout.size.width * 0.5f,
+                    y = oldY + fromLayout.size.height * 0.5f
+                )
+                withTransform({
+                    translate(top = oldOffsetY)
+                    scale(scaleX = oldScale, scaleY = oldScale, pivot = pivot)
+                }) {
+                    drawText(
+                        textLayoutResult = fromLayout,
+                        color = kanaColor.copy(alpha = kanaColor.alpha * oldAlpha),
+                        topLeft = Offset(oldX, oldY)
+                    )
+                }
+            }
+
+            val inP = ((localT - 0.16f) / 0.84f).fastCoerceIn(0f, 1f)
+            if (inP > 0.001f) {
+                val springValue = if (inP >= 1f) {
+                    1f
+                } else {
+                    (1.0 - exp(-6.2 * inP) * cos(9.5 * inP)).toFloat()
+                }
+                val newAlpha = (inP * 1.6f).fastCoerceIn(0f, 1f)
+                val newScale = 0.72f + 0.28f * springValue
+                val newOffsetY = (1f - springValue) * 7.dp.toPx()
+                val newX = (size.width - toLayout.size.width) * 0.5f
+                val newY = topY + (baseKanaHeight - toLayout.size.height) * 0.5f
+                val pivot = Offset(
+                    x = newX + toLayout.size.width * 0.5f,
+                    y = newY + toLayout.size.height * 0.5f
+                )
+                withTransform({
+                    translate(top = newOffsetY)
+                    scale(scaleX = newScale, scaleY = newScale, pivot = pivot)
+                }) {
+                    drawText(
+                        textLayoutResult = toLayout,
+                        color = kanaColor.copy(alpha = kanaColor.alpha * newAlpha),
+                        topLeft = Offset(newX, newY)
+                    )
+                }
+            }
+        }
+
         drawText(
             textLayoutResult = romajiLayout,
             color = romajiColor,
-            topLeft = Offset(romajiX, topY + kanaLayout.size.height + gapPx)
+            topLeft = Offset(romajiX, topY + baseKanaHeight + gapPx)
         )
     }
 

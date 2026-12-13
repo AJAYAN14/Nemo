@@ -50,6 +50,7 @@ import com.jian.nemo.core.domain.model.Grammar
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
@@ -513,22 +514,13 @@ private fun GrammarDetailContent(
             }
         }
 
-        // === 3. 悬浮固定顶栏 (带柔和垂直渐变保护遮罩，读取 backdrop) ===
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f * scrollProgress),
-                            backgroundColor.copy(alpha = 0.75f * scrollProgress),
-                            backgroundColor.copy(alpha = 0.35f * scrollProgress),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // === 3. 悬浮固定顶栏（顶部渐进模糊背景，随滚动进度平滑浮现，读取 backdrop） ===
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
+            alpha = { scrollProgress },
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = "",

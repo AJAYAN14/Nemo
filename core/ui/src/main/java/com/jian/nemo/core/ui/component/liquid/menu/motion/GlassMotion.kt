@@ -272,7 +272,7 @@ internal class GlassMotion {
             incoming.right <= source.right + epsilon && incoming.bottom <= source.bottom + epsilon &&
             frame.contentProgress < 0.02f && frame.sourceOpacity > 0.98f &&
             abs(kick.value) < epsilon && abs(sourceKick.value) < epsilon &&
-            frame.smoothing < epsilon && lens.value < 0.02f
+            frame.smoothing < density * 2f && lens.value < 0.06f
     }
 
     private fun pressedCenterX(): Float =

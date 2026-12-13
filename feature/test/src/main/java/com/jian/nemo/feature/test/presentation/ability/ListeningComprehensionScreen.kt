@@ -52,6 +52,7 @@ import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.sheet.NemoModalBottomSheet
 import com.jian.nemo.core.domain.model.TestRecord
 import java.text.SimpleDateFormat
@@ -152,22 +153,12 @@ fun ListeningComprehensionScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            containerColor.copy(alpha = 0.95f),
-                            containerColor.copy(alpha = 0.75f),
-                            containerColor.copy(alpha = 0.35f),
-                            containerColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = containerColor,
+            bottomPadding = 8.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = stringResource(R.string.test_listening_header_title),
@@ -282,22 +273,12 @@ private fun ListeningHistoryView(
             }
         }
 
-        // 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            containerColor.copy(alpha = 0.95f),
-                            containerColor.copy(alpha = 0.75f),
-                            containerColor.copy(alpha = 0.35f),
-                            containerColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = containerColor,
+            bottomPadding = 8.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = stringResource(R.string.test_listening_history_title),

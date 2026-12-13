@@ -348,7 +348,8 @@ fun LiquidSlider(
                     onDrawSurface = {
                         val progress = dampedDragAnimation.pressProgress
                         drawRect(Color.White.copy(alpha = 1f - progress))
-                    }
+                    },
+                    enableEffects = true
                 )
                 .stylusHoverOverlay(
                     shape = Capsule(),

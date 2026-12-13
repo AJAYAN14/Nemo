@@ -63,6 +63,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -763,20 +764,10 @@ fun AboutScreen(
             }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0.95f),
-                                backgroundColor.copy(alpha = 0.75f),
-                                backgroundColor.copy(alpha = 0.35f),
-                                backgroundColor.copy(alpha = 0f)
-                            )
-                        )
-                    )
-                    .padding(bottom = 8.dp)
+            TopProgressiveBlurContainer(
+                backdrop = activeBackdrop,
+                backgroundColor = backgroundColor,
+                bottomPadding = 8.dp,
             ) {
                 CommonHeader(
                     title = stringResource(R.string.settings_about_title_screen),

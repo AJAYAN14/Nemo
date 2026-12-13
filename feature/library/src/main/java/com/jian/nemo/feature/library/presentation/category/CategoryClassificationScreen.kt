@@ -68,6 +68,7 @@ import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.library.R
@@ -244,24 +245,11 @@ internal fun CategoryClassificationContent(
                 Spacer(modifier = Modifier.height(32.dp))
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .drawWithCache {
-                        val gradientBrush = Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0.95f),
-                                backgroundColor.copy(alpha = 0.75f),
-                                backgroundColor.copy(alpha = 0.35f),
-                                backgroundColor.copy(alpha = 0f)
-                            )
-                        )
-                        onDrawBehind {
-                            drawRect(brush = gradientBrush)
-                        }
-                    }
-                    .padding(bottom = 8.dp)
+            TopProgressiveBlurContainer(
+                backdrop = activeBackdrop,
+                backgroundColor = backgroundColor,
+                bottomPadding = 8.dp,
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 CommonHeader(
                     title = title,

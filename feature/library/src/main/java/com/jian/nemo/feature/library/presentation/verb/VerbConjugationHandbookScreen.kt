@@ -41,6 +41,7 @@ import com.jian.nemo.core.designsystem.theme.NemoNeutrals
 import com.jian.nemo.core.designsystem.theme.NotoSerifJP
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Brush
@@ -770,22 +771,10 @@ private fun VerbConjugationHandbookContent(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            containerColor.copy(alpha = 0.98f),
-                            containerColor.copy(alpha = 0.88f),
-                            containerColor.copy(alpha = 0.55f),
-                            containerColor.copy(alpha = 0.20f),
-                            containerColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 16.dp)
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = containerColor,
         ) {
             CommonHeader(
                 title = stringResource(R.string.learn_verb_handbook_title),

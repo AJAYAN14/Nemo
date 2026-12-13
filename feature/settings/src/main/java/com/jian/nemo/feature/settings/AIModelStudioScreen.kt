@@ -54,6 +54,7 @@ import com.jian.nemo.feature.settings.R
 import com.jian.nemo.core.domain.model.AIPlatformConfig
 import com.jian.nemo.core.domain.repository.AIConfig
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.feature.settings.components.AIPlatformRegistry
 import com.jian.nemo.feature.settings.components.CryptKeySocket
@@ -199,22 +200,10 @@ fun AIModelStudioScreen(
             Spacer(modifier = Modifier.height(navBarBottom + 96.dp))
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和多阶垂直渐变保护遮罩，读取 backdrop 物理透镜折射）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.98f),
-                            backgroundColor.copy(alpha = 0.88f),
-                            backgroundColor.copy(alpha = 0.55f),
-                            backgroundColor.copy(alpha = 0.20f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 16.dp)
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
         ) {
             CommonHeader(
                 title = if (isNew) stringResource(R.string.settings_ai_title_new_config) else stringResource(R.string.settings_ai_title_edit_config),

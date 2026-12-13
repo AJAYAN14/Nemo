@@ -43,6 +43,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.srs.SrsStatusChip
 
 import com.jian.nemo.core.ui.modifier.softCardShadow
@@ -439,22 +440,13 @@ private fun WordDetailContent(
             }
         }
 
-        // === 2. 悬浮固定顶栏 (带柔和垂直渐变保护遮罩，读取 backdrop) ===
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f * scrollProgress),
-                            backgroundColor.copy(alpha = 0.75f * scrollProgress),
-                            backgroundColor.copy(alpha = 0.35f * scrollProgress),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // === 2. 悬浮固定顶栏（顶部渐进模糊背景，随滚动进度平滑浮现，读取 backdrop） ===
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
+            alpha = { scrollProgress },
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = "",

@@ -51,6 +51,7 @@ import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.SettingsPalette
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.feature.settings.components.PremiumCard
 import com.jian.nemo.feature.settings.components.SettingsSectionTitle
 import com.jian.nemo.feature.settings.components.SquircleSettingItem
@@ -239,21 +240,11 @@ fun LiquidGlassLabScreen(
             }
         }
 
-        // 3. 悬浮顶栏（带垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.60f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0.10f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // 3. 悬浮顶栏（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
         ) {
             CommonHeader(
                 title = stringResource(R.string.settings_liquid_lab_title),

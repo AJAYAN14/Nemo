@@ -37,7 +37,9 @@ import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.domain.model.AIGradeResult
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
+import com.jian.nemo.core.ui.component.common.BottomProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.NemoTextFieldDefaults
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
@@ -205,70 +207,54 @@ fun AIWorkshopScreen(
                 animationSpec = tween(220),
                 label = "workshopStartButtonColor"
             )
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0f),
-                                backgroundColor.copy(alpha = 0.85f),
-                                backgroundColor
-                            )
-                        )
-                    )
-                    .padding(horizontal = if (isTabletPortrait) 32.dp else 20.dp)
-                    .padding(top = 16.dp, bottom = navBarBottom + 16.dp),
-                contentAlignment = Alignment.Center
+            BottomProgressiveBlurContainer(
+                backdrop = backdrop,
+                backgroundColor = backgroundColor,
+                modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                LiquidButton(
-                    onClick = { viewModel.onEvent(AIWorkshopEvent.GenerateNewExercise) },
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(if (isTabletPortrait) Modifier.widthIn(max = 580.dp) else Modifier)
-                        .height(54.dp),
-                    backgroundColor = startBtnColor,
-                    shape = CircleShape
+                        .padding(horizontal = if (isTabletPortrait) 32.dp else 20.dp)
+                        .padding(top = 16.dp, bottom = navBarBottom + 16.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center
+                    LiquidButton(
+                        onClick = { viewModel.onEvent(AIWorkshopEvent.GenerateNewExercise) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(if (isTabletPortrait) Modifier.widthIn(max = 580.dp) else Modifier)
+                            .height(54.dp),
+                        backgroundColor = startBtnColor,
+                        shape = CircleShape
                     ) {
-                        Text(
-                            text = stringResource(R.string.workshop_btn_start_practice),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = stringResource(R.string.workshop_btn_start_practice),
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 3. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.98f),
-                            backgroundColor.copy(alpha = 0.88f),
-                            backgroundColor.copy(alpha = 0.55f),
-                            backgroundColor.copy(alpha = 0.20f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 16.dp)
+        // 3. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
         ) {
             CommonHeader(
                 title = stringResource(R.string.learn_workshop_title),

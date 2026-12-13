@@ -28,7 +28,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
+import com.jian.nemo.core.ui.component.common.BottomProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -123,6 +125,7 @@ fun TestSettingsScreen(
     // UI Host
     val isTransitionSettled = rememberIsTransitionSettled()
     val backdrop = rememberLayerBackdrop()
+    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
@@ -559,28 +562,18 @@ fun TestSettingsScreen(
                 Spacer(modifier = Modifier.height(navBarBottom + if (isEmbedded) 104.dp else 96.dp))
             }
 
-            // 2. 悬浮顶栏与液态玻璃按钮（带柔和多阶垂直渐变保护遮罩，读取 backdrop 物理透镜折射，对齐热力图）
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0.95f),
-                                backgroundColor.copy(alpha = 0.75f),
-                                backgroundColor.copy(alpha = 0.35f),
-                                backgroundColor.copy(alpha = 0f)
-                            )
-                        )
-                    )
-                    .padding(bottom = 8.dp)
+            // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+            TopProgressiveBlurContainer(
+                backdrop = activeBackdrop,
+                backgroundColor = backgroundColor,
+                bottomPadding = 8.dp,
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 CommonHeader(
                     title = pageTitle,
                     onBack = { if (isGenerating) starterViewModel.cancelGeneration() else onBack() },
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
+                    backdrop = activeBackdrop,
                     backButtonSize = 48.dp,
                     showBackButton = !isEmbedded,
                     actions = if (isEmbedded) {
@@ -589,7 +582,7 @@ fun TestSettingsScreen(
                                 onClick = onStartTestClick,
                                 tint = MaterialTheme.colorScheme.primary,
                                 tintAlpha = 0.95f,
-                                backdrop = backdrop,
+                                backdrop = activeBackdrop,
                                 isInteractive = !isGenerating,
                                 shape = RoundedRectangle(22.dp),
                                 contentPadding = PaddingValues(horizontal = 20.dp),
@@ -625,48 +618,44 @@ fun TestSettingsScreen(
 
             // 3. 非嵌入模式下保留底部悬浮开始测试按钮
             if (!isEmbedded) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    backgroundColor.copy(alpha = 0f),
-                                    backgroundColor.copy(alpha = 0.6f),
-                                    backgroundColor.copy(alpha = 0.95f)
-                                )
-                            )
-                        )
-                        .navigationBarsPadding()
-                        .padding(
-                            start = 24.dp,
-                            end = 24.dp,
-                            top = 16.dp,
-                            bottom = 16.dp
-                        )
+                BottomProgressiveBlurContainer(
+                    backdrop = activeBackdrop,
+                    backgroundColor = backgroundColor,
+                    modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    ColoredLiquidGlassButton(
-                        onClick = onStartTestClick,
-                        tint = MaterialTheme.colorScheme.primary,
-                        tintAlpha = 0.95f,
-                        backdrop = backdrop,
-                        isInteractive = !isGenerating,
-                        shape = RoundedRectangle(28.dp),
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(56.dp)
+                            .navigationBarsPadding()
+                            .padding(
+                                start = 24.dp,
+                                end = 24.dp,
+                                top = 16.dp,
+                                bottom = 16.dp
+                            )
                     ) {
-                        Row(
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
+                        ColoredLiquidGlassButton(
+                            onClick = onStartTestClick,
+                            tint = MaterialTheme.colorScheme.primary,
+                            tintAlpha = 0.95f,
+                            backdrop = activeBackdrop,
+                            isInteractive = !isGenerating,
+                            shape = RoundedRectangle(28.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
                         ) {
-                            if (isGenerating) {
-                                NemoChasingDotsLoader(size = 24.dp)
-                                Spacer(Modifier.width(8.dp))
-                                Text(stringResource(R.string.test_common_btn_preparing), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            } else {
-                                Text(stringResource(R.string.test_common_btn_start_test), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                            Row(
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                if (isGenerating) {
+                                    NemoChasingDotsLoader(size = 24.dp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(stringResource(R.string.test_common_btn_preparing), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                } else {
+                                    Text(stringResource(R.string.test_common_btn_start_test), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                                }
                             }
                         }
                     }

@@ -63,6 +63,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
@@ -274,21 +275,11 @@ fun StorageManagementScreen(
                 }
             }
 
-            // 悬浮顶栏与四阶垂直渐变遮罩（对齐 ActivityHeatmapScreen 黄金范式）
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0.95f),
-                                backgroundColor.copy(alpha = 0.75f),
-                                backgroundColor.copy(alpha = 0.35f),
-                                backgroundColor.copy(alpha = 0f)
-                            )
-                        )
-                    )
-                    .padding(bottom = 8.dp)
+            // 悬浮顶栏与顶部渐进模糊背景
+            TopProgressiveBlurContainer(
+                backdrop = backdrop,
+                backgroundColor = backgroundColor,
+                bottomPadding = 8.dp,
             ) {
                 CommonHeader(
                     title = stringResource(R.string.settings_storage_title_screen),

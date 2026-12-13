@@ -39,6 +39,7 @@ import com.jian.nemo.core.domain.model.AIReadingHistory
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.component.liquid.LiquidButton
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
@@ -180,20 +181,10 @@ fun AIReadingHistoryScreen(
                 }
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                colorScheme.background.copy(alpha = 0.95f),
-                                colorScheme.background.copy(alpha = 0.75f),
-                                colorScheme.background.copy(alpha = 0.35f),
-                                colorScheme.background.copy(alpha = 0f)
-                            )
-                        )
-                    )
-                    .padding(bottom = 8.dp)
+            TopProgressiveBlurContainer(
+                backdrop = backdrop,
+                backgroundColor = colorScheme.background,
+                bottomPadding = 8.dp,
             ) {
                 CommonHeader(
                     title = stringResource(R.string.ai_reading_history_title),

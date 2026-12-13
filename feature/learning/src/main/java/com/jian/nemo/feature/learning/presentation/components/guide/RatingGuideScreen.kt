@@ -65,7 +65,9 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.graphics.Brush
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jian.nemo.core.ui.component.common.BottomProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.core.ui.modifier.softCardShadow
 
@@ -182,58 +184,44 @@ fun RatingGuideScreen(
                 }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.BottomCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0f),
-                            backgroundColor.copy(alpha = 0.6f),
-                            backgroundColor.copy(alpha = 0.95f)
-                        )
-                    )
-                )
-                .navigationBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 16.dp)
+        BottomProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
+            modifier = Modifier.align(Alignment.BottomCenter),
         ) {
-            ColoredLiquidGlassButton(
-                onClick = onDismiss,
-                tint = buttonColor,
-                backdrop = backdrop,
-                shape = Capsule(),
-                chromaticAberration = false,
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
-                Text(
-                    text = stringResource(R.string.rating_guide_btn_understood),
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.SemiBold
-                    ),
-                    color = Color.White
-                )
+                ColoredLiquidGlassButton(
+                    onClick = onDismiss,
+                    tint = buttonColor,
+                    backdrop = backdrop,
+                    shape = Capsule(),
+                    chromaticAberration = false,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.rating_guide_btn_understood),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        color = Color.White
+                    )
+                }
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f),
-                            backgroundColor.copy(alpha = 0.75f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = stringResource(R.string.rating_guide_title),

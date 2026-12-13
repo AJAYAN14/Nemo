@@ -20,6 +20,8 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.screenBackground
+import com.jian.nemo.core.ui.component.common.BottomProgressiveBlurLayer
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.kyant.backdrop.Backdrop
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -158,25 +160,17 @@ fun UnifiedTestScreen(
                     // 动态底部留白，确保解析卡片全展现，不被悬浮按钮及渐变蒙层遮挡
                     Spacer(modifier = Modifier.height(160.dp))
                 }
-
-                // 窗口级底部边缘平滑淡出蒙层（轻量避让与出界内容消隐，自底向上平滑微渐变）
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .height(64.dp)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    backgroundColor.copy(alpha = 0f),
-                                    backgroundColor.copy(alpha = 0.15f),
-                                    backgroundColor.copy(alpha = if (isDark) 0.45f else 0.75f),
-                                    backgroundColor
-                                )
-                            )
-                        )
-                )
             }
+
+            // 窗口级底部渐进模糊背景层（同级兄弟节点采样 backdrop）
+            BottomProgressiveBlurLayer(
+                backdrop = if (isInspection) null else backdrop,
+                backgroundColor = backgroundColor,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(80.dp)
+            )
 
             // 2. 底部悬浮控制栏 (同级兄弟节点采样 backdrop，彻底激活物理透镜折射)
             Box(
@@ -189,22 +183,12 @@ fun UnifiedTestScreen(
                 footerContentWithBackdrop(backdrop)
             }
 
-            // 3. 顶部悬浮顶栏 (带四阶防发灰遮罩 + 液态玻璃返回按钮，同级兄弟节点采样 backdrop)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                backgroundColor.copy(alpha = 0.60f),
-                                backgroundColor.copy(alpha = 0.35f),
-                                backgroundColor.copy(alpha = 0.10f),
-                                backgroundColor.copy(alpha = 0f)
-                            )
-                        )
-                    )
-                    .padding(bottom = 8.dp)
+            // 3. 顶部悬浮顶栏（顶部渐进模糊背景 + 液态玻璃返回按钮，同级兄弟节点采样 backdrop）
+            TopProgressiveBlurContainer(
+                backdrop = if (isInspection) null else backdrop,
+                backgroundColor = backgroundColor,
+                bottomPadding = 8.dp,
+                modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 headerContentWithBackdrop(backdrop)
             }

@@ -45,6 +45,7 @@ import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.sheet.NemoModalBottomSheet
 import com.jian.nemo.core.ui.component.text.FuriganaText
 import androidx.compose.foundation.lazy.LazyColumn
@@ -154,21 +155,11 @@ fun VerbConjugationScreen(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            containerColor.copy(alpha = 0.95f),
-                            containerColor.copy(alpha = 0.75f),
-                            containerColor.copy(alpha = 0.35f),
-                            containerColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = containerColor,
+            bottomPadding = 8.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = stringResource(R.string.test_verb_header_title),
@@ -258,21 +249,11 @@ fun HistoryView(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            containerColor.copy(alpha = 0.95f),
-                            containerColor.copy(alpha = 0.75f),
-                            containerColor.copy(alpha = 0.35f),
-                            containerColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = containerColor,
+            bottomPadding = 8.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = stringResource(R.string.test_verb_title_history),

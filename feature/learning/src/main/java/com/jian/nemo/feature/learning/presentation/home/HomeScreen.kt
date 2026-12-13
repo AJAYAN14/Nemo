@@ -1746,6 +1746,7 @@ private fun BentoStartButton(
 
     LaunchedEffect(shouldRun) {
         if (shouldRun) {
+            kotlinx.coroutines.delay(800L)
             while (true) {
                 val pulseJob = launch {
                     pulseAlpha.snapTo(1f)

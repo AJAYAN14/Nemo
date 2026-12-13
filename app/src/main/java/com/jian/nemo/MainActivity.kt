@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -27,11 +29,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -236,7 +245,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            ThemeRevealContainer {
+            ThemeRevealContainer(isDarkTheme = isDarkTheme) {
                 NemoTheme(
                     darkTheme = isDarkTheme,
                     themeColor = themeState.themeColor?.let { Color(it.toULong()) }
@@ -300,7 +309,30 @@ fun NemoApp(
 
     val glasmioBackdrop = rememberLayerBackdrop()
     val isBottomBarInteracting = remember { mutableStateOf(false) }
-    val keepBackdropActive = showBottomBar
+    var keepBackdropActive by remember { mutableStateOf(showBottomBar) }
+    LaunchedEffect(showBottomBar) {
+        if (!showBottomBar) {
+            keepBackdropActive = false
+        } else if (!keepBackdropActive) {
+            kotlinx.coroutines.delay(360L)
+            keepBackdropActive = true
+        }
+    }
+    var backdropScrollTick by remember { mutableIntStateOf(0) }
+    val backdropScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource
+            ): Offset {
+                if (consumed != Offset.Zero) {
+                    backdropScrollTick++
+                }
+                return Offset.Zero
+            }
+        }
+    }
 
     CompositionLocalProvider(
         LocalGlassBackdrop provides glasmioBackdrop,
@@ -324,32 +356,47 @@ fun NemoApp(
             modifier = Modifier.fillMaxSize(),
             color = Color.Transparent
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(
-                        if (keepBackdropActive) {
-                            Modifier.layerBackdrop(glasmioBackdrop, reuseContent = true)
-                        } else {
-                            Modifier
-                        }
-                    )
-            ) {
-                CompositionLocalProvider(
-                    LocalDecorativeAnimationsPaused provides isBottomBarInteracting
+            val statusBarHeight = with(LocalDensity.current) {
+                WindowInsets.statusBars.getTop(this).toDp()
+            }
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(
+                            if (keepBackdropActive) {
+                                Modifier
+                                    .nestedScroll(backdropScrollConnection)
+                                    .drawBehind { backdropScrollTick }
+                                    .layerBackdrop(glasmioBackdrop, reuseContent = true)
+                            } else {
+                                Modifier
+                            }
+                        )
                 ) {
-                    NemoNavHost(
-                        navController = appState.navController,
-                        shouldRequireInitialSync = viewModel::shouldRequireInitialSync,
-                        onCheckUpdate = {
-                            viewModel.checkUpdate(BuildConfig.VERSION_CODE, isManual = true)
-                        }
+                    CompositionLocalProvider(
+                        LocalDecorativeAnimationsPaused provides isBottomBarInteracting
+                    ) {
+                        NemoNavHost(
+                            navController = appState.navController,
+                            shouldRequireInitialSync = viewModel::shouldRequireInitialSync,
+                            onCheckUpdate = {
+                                viewModel.checkUpdate(BuildConfig.VERSION_CODE, isManual = true)
+                            }
+                        )
+                    }
+                }
+
+                if (showBottomBar) {
+                    TopProgressiveBlurLayer(
+                        glasmioBackdrop = if (keepBackdropActive) glasmioBackdrop else null,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(statusBarHeight + 18.dp),
                     )
                 }
 
-                val statusBarHeight = with(LocalDensity.current) {
-                    WindowInsets.statusBars.getTop(this).toDp()
-                }
                 NemoSnackbar(
                     visible = snackbarVisible,
                     message = snackbarMessage,

@@ -58,6 +58,7 @@ import com.jian.nemo.core.designsystem.theme.NemoDanger
 import com.jian.nemo.core.designsystem.theme.NemoDangerDark
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
 import com.jian.nemo.core.designsystem.theme.NemoPrimaryDark
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.designsystem.theme.NemoSecondary
 import com.jian.nemo.core.designsystem.theme.NemoSecondaryDark
 import com.jian.nemo.core.designsystem.theme.NemoWarning
@@ -201,21 +202,11 @@ fun WordClozeScreen(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            containerColor.copy(alpha = 0.95f),
-                            containerColor.copy(alpha = 0.75f),
-                            containerColor.copy(alpha = 0.35f),
-                            containerColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = containerColor,
+            bottomPadding = 8.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = stringResource(R.string.test_cloze_header_title),
@@ -1412,21 +1403,11 @@ private fun ClozeHistoryView(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            containerColor.copy(alpha = 0.95f),
-                            containerColor.copy(alpha = 0.75f),
-                            containerColor.copy(alpha = 0.35f),
-                            containerColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = containerColor,
+            bottomPadding = 8.dp,
+            modifier = Modifier.align(Alignment.TopCenter),
         ) {
             CommonHeader(
                 title = stringResource(R.string.test_cloze_history_title),

@@ -1,6 +1,9 @@
 package com.jian.nemo.feature.settings
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -8,6 +11,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -39,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.NemoRoundCheckbox
 import com.jian.nemo.core.ui.component.liquid.LiquidToggle
 import com.jian.nemo.core.ui.component.NemoDialog
@@ -171,6 +178,7 @@ fun ThemeSettingsScreen(
                         )
 
                         var autoRowCenter by remember { mutableStateOf<Offset?>(null) }
+                        var autoToggleCenter by remember { mutableStateOf<Offset?>(null) }
                         val autoWillBeDark = if (uiState.darkModeStrategy == DarkModeStrategy.FOLLOW_SYSTEM) {
                             isSystemInDark
                         } else {
@@ -195,7 +203,7 @@ fun ThemeSettingsScreen(
                                     val nextAuto = !isAuto
                                     if (nextAuto) {
                                         if (autoWillBeDark != isEffectiveDark && revealController != null) {
-                                            revealController.triggerReveal(autoRowCenter) {
+                                            revealController.triggerReveal(autoToggleCenter ?: autoRowCenter) {
                                                 viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
                                             }
                                         } else {
@@ -227,27 +235,37 @@ fun ThemeSettingsScreen(
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
-                            LiquidToggle(
-                                checked = isAuto,
-                                onCheckedChange = { checked ->
-                                    if (checked) {
-                                        if (autoWillBeDark != isEffectiveDark && revealController != null) {
-                                            revealController.triggerReveal(autoRowCenter) {
+                            Box(
+                                modifier = Modifier.onGloballyPositioned { coords ->
+                                    val pos = coords.positionInRoot()
+                                    autoToggleCenter = Offset(
+                                        x = pos.x + coords.size.width / 2f,
+                                        y = pos.y + coords.size.height / 2f
+                                    )
+                                }
+                            ) {
+                                LiquidToggle(
+                                    checked = isAuto,
+                                    onCheckedChange = { checked ->
+                                        if (checked) {
+                                            if (autoWillBeDark != isEffectiveDark && revealController != null) {
+                                                revealController.triggerReveal(autoToggleCenter ?: autoRowCenter) {
+                                                    viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
+                                                }
+                                            } else {
                                                 viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
                                             }
                                         } else {
-                                            viewModel.onEvent(SettingsEvent.SetDarkMode(DarkModeOption.AUTO))
-                                        }
-                                    } else {
-                                        viewModel.onEvent(
-                                            SettingsEvent.SetDarkMode(
-                                                if (isEffectiveDark) DarkModeOption.DARK else DarkModeOption.LIGHT
+                                            viewModel.onEvent(
+                                                SettingsEvent.SetDarkMode(
+                                                    if (isEffectiveDark) DarkModeOption.DARK else DarkModeOption.LIGHT
+                                                )
                                             )
-                                        )
-                                    }
-                                },
-                                accentColor = MaterialTheme.colorScheme.primary
-                            )
+                                        }
+                                    },
+                                    accentColor = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }
@@ -268,14 +286,35 @@ fun ThemeSettingsScreen(
                                 title = stringResource(R.string.settings_theme_title_follow_system),
                                 subtitle = stringResource(R.string.settings_theme_subtitle_follow_system),
                                 isSelected = uiState.darkModeStrategy == DarkModeStrategy.FOLLOW_SYSTEM,
-                                onClick = { viewModel.onEvent(SettingsEvent.SetDarkModeStrategy(DarkModeStrategy.FOLLOW_SYSTEM)) }
+                                onClick = { origin ->
+                                    if (isAuto && isSystemInDark != isEffectiveDark && revealController != null) {
+                                        revealController.triggerReveal(origin) {
+                                            viewModel.onEvent(SettingsEvent.SetDarkModeStrategy(DarkModeStrategy.FOLLOW_SYSTEM))
+                                        }
+                                    } else {
+                                        viewModel.onEvent(SettingsEvent.SetDarkModeStrategy(DarkModeStrategy.FOLLOW_SYSTEM))
+                                    }
+                                }
                             )
                             StrategyOptionItem(
                                 title = stringResource(R.string.settings_theme_title_scheduled),
                                 subtitle = stringResource(R.string.settings_theme_subtitle_scheduled),
                                 isSelected = uiState.darkModeStrategy == DarkModeStrategy.SCHEDULED,
                                 showDivider = false,
-                                onClick = { viewModel.onEvent(SettingsEvent.SetDarkModeStrategy(DarkModeStrategy.SCHEDULED)) }
+                                onClick = { origin ->
+                                    val scheduledWillBeDark = isWithinScheduledDarkWindow(
+                                        startTime = uiState.darkModeStartTime,
+                                        endTime = uiState.darkModeEndTime,
+                                        fallback = isSystemInDark
+                                    )
+                                    if (isAuto && scheduledWillBeDark != isEffectiveDark && revealController != null) {
+                                        revealController.triggerReveal(origin) {
+                                            viewModel.onEvent(SettingsEvent.SetDarkModeStrategy(DarkModeStrategy.SCHEDULED))
+                                        }
+                                    } else {
+                                        viewModel.onEvent(SettingsEvent.SetDarkModeStrategy(DarkModeStrategy.SCHEDULED))
+                                    }
+                                }
                             )
                         }
 
@@ -377,21 +416,11 @@ fun ThemeSettingsScreen(
                 }
             }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f),
-                            backgroundColor.copy(alpha = 0.75f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = backdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
         ) {
             CommonHeader(
                 title = stringResource(R.string.settings_theme_title_screen),
@@ -470,8 +499,21 @@ fun ThemeSettingsScreen(
             initialTime = uiState.darkModeStartTime,
             onDismiss = { showStartTimePicker = false },
             onTimeSelected = { time ->
-                viewModel.onEvent(SettingsEvent.SetDarkModeStartTime(time))
                 showStartTimePicker = false
+                val targetWillBeDark = isWithinScheduledDarkWindow(
+                    startTime = time,
+                    endTime = uiState.darkModeEndTime,
+                    fallback = isSystemInDark
+                )
+                if (isAuto && uiState.darkModeStrategy == DarkModeStrategy.SCHEDULED &&
+                    targetWillBeDark != isEffectiveDark && revealController != null
+                ) {
+                    revealController.triggerReveal(null) {
+                        viewModel.onEvent(SettingsEvent.SetDarkModeStartTime(time))
+                    }
+                } else {
+                    viewModel.onEvent(SettingsEvent.SetDarkModeStartTime(time))
+                }
             }
         )
     }
@@ -482,8 +524,21 @@ fun ThemeSettingsScreen(
             initialTime = uiState.darkModeEndTime,
             onDismiss = { showEndTimePicker = false },
             onTimeSelected = { time ->
-                viewModel.onEvent(SettingsEvent.SetDarkModeEndTime(time))
                 showEndTimePicker = false
+                val targetWillBeDark = isWithinScheduledDarkWindow(
+                    startTime = uiState.darkModeStartTime,
+                    endTime = time,
+                    fallback = isSystemInDark
+                )
+                if (isAuto && uiState.darkModeStrategy == DarkModeStrategy.SCHEDULED &&
+                    targetWillBeDark != isEffectiveDark && revealController != null
+                ) {
+                    revealController.triggerReveal(null) {
+                        viewModel.onEvent(SettingsEvent.SetDarkModeEndTime(time))
+                    }
+                } else {
+                    viewModel.onEvent(SettingsEvent.SetDarkModeEndTime(time))
+                }
             }
         )
     }
@@ -545,6 +600,16 @@ private fun ThemeOption(
 ) {
     val accentColor = MaterialTheme.colorScheme.primary
     var centerOffset by remember { mutableStateOf<Offset?>(null) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.95f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "theme_option_press_scale"
+    )
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -557,11 +622,18 @@ private fun ThemeOption(
                     y = pos.y + coords.size.height / 2f
                 )
             }
-            .clip(RoundedRectangle(24.dp))
-            .clickable { onClick(centerOffset) }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null
+            ) { onClick(centerOffset) }
             .padding(4.dp)
     ) {
-        DeviceMockup(mode = mode, isSelected = isSelected)
+        DeviceMockup(
+            mode = mode,
+            isSelected = isSelected,
+            interactionSource = interactionSource,
+            pressScale = pressScale
+        )
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -587,7 +659,9 @@ private fun ThemeOption(
 @Composable
 private fun DeviceMockup(
     mode: DarkModeOption,
-    isSelected: Boolean
+    isSelected: Boolean,
+    interactionSource: MutableInteractionSource,
+    pressScale: Float = 1f
 ) {
     val isDark = mode == DarkModeOption.DARK
     val accentColor = MaterialTheme.colorScheme.primary
@@ -605,7 +679,12 @@ private fun DeviceMockup(
 
     Box(
         contentAlignment = Alignment.Center,
-        modifier = Modifier.size(width = 96.dp, height = 188.dp)
+        modifier = Modifier
+            .size(width = 96.dp, height = 188.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
     ) {
         // 外部选中轮廓
         Box(
@@ -624,6 +703,13 @@ private fun DeviceMockup(
                 .size(width = 88.dp, height = 180.dp)
                 .clip(RoundedRectangle(20.dp))
                 .background(deviceBg)
+                .indication(
+                    interactionSource = interactionSource,
+                    indication = ripple(
+                        bounded = true,
+                        color = if (isDark) Color.White.copy(alpha = 0.25f) else Color.Black.copy(alpha = 0.12f)
+                    )
+                )
                 .border(
                     width = 1.5.dp,
                     color = deviceBorder,
@@ -786,12 +872,21 @@ private fun StrategyOptionItem(
     subtitle: String,
     isSelected: Boolean,
     showDivider: Boolean = true,
-    onClick: () -> Unit
+    onClick: (Offset?) -> Unit
 ) {
+    var itemCenter by remember { mutableStateOf<Offset?>(null) }
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .onGloballyPositioned { coords ->
+                val pos = coords.positionInRoot()
+                itemCenter = Offset(
+                    x = pos.x + coords.size.width / 2f,
+                    y = pos.y + coords.size.height / 2f
+                )
+            }
+            .clickable { onClick(itemCenter) }
             .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

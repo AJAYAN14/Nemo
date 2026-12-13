@@ -57,6 +57,7 @@ import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
+import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.animation.LocalNavAnimatedVisibilityScope
 import com.jian.nemo.core.ui.animation.LocalSharedTransitionScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -82,6 +83,7 @@ fun AbilityWorkshopScreen(
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val isTransitionSettled = rememberIsTransitionSettled()
     val backdrop = rememberLayerBackdrop()
+    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -169,27 +171,17 @@ fun AbilityWorkshopScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（带柔和垂直渐变保护遮罩，读取 backdrop）
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            backgroundColor.copy(alpha = 0.95f),
-                            backgroundColor.copy(alpha = 0.75f),
-                            backgroundColor.copy(alpha = 0.35f),
-                            backgroundColor.copy(alpha = 0f)
-                        )
-                    )
-                )
-                .padding(bottom = 8.dp)
+        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        TopProgressiveBlurContainer(
+            backdrop = activeBackdrop,
+            backgroundColor = backgroundColor,
+            bottomPadding = 8.dp,
         ) {
             CommonHeader(
                 title = stringResource(R.string.test_dashboard_workshop_title),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
+                backdrop = activeBackdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded
             )
