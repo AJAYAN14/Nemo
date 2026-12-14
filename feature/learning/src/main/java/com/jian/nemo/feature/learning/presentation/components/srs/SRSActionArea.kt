@@ -83,14 +83,14 @@ fun SRSActionArea(
     // 检测深色模式
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5
 
-    val effectiveAgainColor = if (isDarkTheme) LearningPalette.SrsRoseTextDark else LearningPalette.SrsRoseTextLight
-    val effectiveAgainContainer = if (isDarkTheme) LearningPalette.SrsRoseBgDark else LearningPalette.SrsRoseBgLight
-    val effectiveHardColor = if (isDarkTheme) LearningPalette.SrsOrangeTextDark else LearningPalette.SrsOrangeTextLight
-    val effectiveHardContainer = if (isDarkTheme) LearningPalette.SrsOrangeBgDark else LearningPalette.SrsOrangeBgLight
-    val effectiveGoodColor = if (isDarkTheme) LearningPalette.SrsBlueTextDark else LearningPalette.SrsBlueTextLight
-    val effectiveGoodContainer = if (isDarkTheme) LearningPalette.SrsBlueBgDark else LearningPalette.SrsBlueBgLight
-    val effectiveEasyColor = if (isDarkTheme) LearningPalette.SrsEmeraldTextDark else LearningPalette.SrsEmeraldTextLight
-    val effectiveEasyContainer = if (isDarkTheme) LearningPalette.SrsEmeraldBgDark else LearningPalette.SrsEmeraldBgLight
+    val effectiveAgainColor = Color.White
+    val effectiveAgainContainer = if (isDarkTheme) SystemColors.RedDark else SystemColors.Red
+    val effectiveHardColor = Color.White
+    val effectiveHardContainer = if (isDarkTheme) SystemColors.OrangeDark else SystemColors.Orange
+    val effectiveGoodColor = Color.White
+    val effectiveGoodContainer = if (isDarkTheme) SystemColors.BlueDark else SystemColors.Blue
+    val effectiveEasyColor = Color.White
+    val effectiveEasyContainer = if (isDarkTheme) SystemColors.GreenDark else SystemColors.Green
 
     val effectiveStarColor = if (isDarkTheme) SystemColors.YellowDark else SystemColors.Yellow
 

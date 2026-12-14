@@ -2,6 +2,7 @@ package com.jian.nemo.glass.engine
 
 import android.graphics.BlendMode
 import android.graphics.RenderEffect
+import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
@@ -17,6 +18,7 @@ import com.jian.nemo.glass.engine.render.BackdropEffectScopeImpl
 import com.jian.nemo.glass.engine.render.GlassColorSpaceShaderFunctions
 import com.jian.nemo.glass.engine.render.asAndroidRuntimeShader
 import com.jian.nemo.glass.engine.render.isRuntimeShaderSupported
+import com.jian.nemo.glass.engine.render.internal.FilterOutputInset
 import com.jian.nemo.glass.engine.render.optics.glassCornerRadii
 import com.jian.nemo.glass.engine.render.optics.NativeGlassRefractionFunctions
 import com.jian.nemo.glass.engine.render.optics.NativeGlassSpectralFunctions
@@ -160,8 +162,30 @@ internal fun BackdropEffectScope.completeNativeFilteredGlass(
         shader.setFloatUniform("cornerRadii", glassCornerRadii(shape, size, layoutDirection, this))
     } else field.configure(shader)
     storage.materializeNativeGlassAtlas(atlas)
-    configureNativeGlassCompletion(shader, resolvedCompletion, storage, origin)
+    configureNativeGlassCompletion(shader, resolvedCompletion, storage, origin, sharedShadow = retainedPair)
     return RenderEffect.createRuntimeShaderEffect(shader, "content").also { renderEffect = it.asComposeRenderEffect() }
+}
+
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+internal fun BackdropEffectScopeImpl.pairedMenuShader(
+    field: String,
+    topology: NativeGlassCompletionTopology,
+): RuntimeShader {
+    val key = "NemoGlass.NativeControl.pairedMenu.$colorManagedNativeGlass.${topology.cacheKey}.${field.hashCode()}"
+    val sources = cachedResource("NemoGlass.NativeControl.pairedMenu.sources") {
+        mutableMapOf<NativeControlCompletionSourceKey, String>()
+    }
+    val source = sources.getOrPut(NativeControlCompletionSourceKey(
+        field, colorManagedNativeGlass, filteredIsNativeRaw = true, topology, "mip",
+    )) {
+        val sampling = if (colorManagedNativeGlass) nativeRegularHardwareManagedSampling else nativeRegularHardwareSdrSampling
+        nativeGlassCompletionFieldFunctions(field, topology.needsRoundedField) + sampling +
+            NativeAtlasMaterialFunctions + NativeMenuTransitionSampling +
+            nativeGlassCompletionShader(topology,
+                opticalStage = "    coordinate -= float2($FilterOutputInset.0);\n" + NativeAtlasOpticalStage,
+                menuTransition = true)
+    }
+    return obtainRuntimeShader(key, source).asAndroidRuntimeShader()
 }
 
 /** Only the owned menu caller supplies A and raw L0; generic control sources remain unchanged. */
@@ -171,9 +195,10 @@ internal fun BackdropEffectScope.completeNativeMenuFilteredGlass(
     origin: Offset,
     field: NativeGlassFilterField,
     completion: NativeGlassCompletion,
-    transitionRefraction: NativeMenuTransitionRefraction,
+    transitionRefraction: NativeMenuTransitionRefraction?,
     opticalRect: IntRect = IntRect(0, base.height, base.width, base.height * 2),
     storageSize: IntSize = IntSize(base.width, base.height * 2),
+    pairedMenu: Boolean = false,
 ): RenderEffect {
     val storage = this as BackdropEffectScopeImpl
     val topology = completion.programTopology()
@@ -182,27 +207,31 @@ internal fun BackdropEffectScope.completeNativeMenuFilteredGlass(
         null, storage.colorManagedNativeGlass,
         allowHardwareLinearSampling = storage.supportsNativeGlassHardwareLinearSampling)
     val functions = field.shaderFunctions
-    val sources = storage.cachedResource("NemoGlass.NativeControl.menuComplete.sources") {
-        object : LinkedHashMap<NativeControlCompletionSourceKey, String>(8, .75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<NativeControlCompletionSourceKey, String>?): Boolean =
-                size > 8
+    val shader = if (pairedMenu) storage.pairedMenuShader(functions, topology) else {
+        val sources = storage.cachedResource("NemoGlass.NativeControl.menuComplete.sources") {
+            object : LinkedHashMap<NativeControlCompletionSourceKey, String>(8, .75f, true) {
+                override fun removeEldestEntry(eldest: MutableMap.MutableEntry<NativeControlCompletionSourceKey, String>?): Boolean =
+                    size > 8
+            }
         }
+        val source = sources.getOrPut(NativeControlCompletionSourceKey(functions, atlas.colorManaged,
+            filteredIsNativeRaw = true, topology = topology, samplingLayoutKey = atlas.samplingLayoutKey)) {
+            nativeGlassCompletionFieldFunctions(functions, topology.needsRoundedField) +
+                atlas.samplingFunctions +
+                (if (!atlas.colorManaged && !atlas.nativeGammaStorage && topology.hasPressGlow) GlassColorSpaceShaderFunctions else "") +
+                NativeControlFlushFunctions + NativeGlassRefractionFunctions + NativeMenuTransitionSampling +
+                nativeGlassCompletionShader(topology,
+                    customShadowDistance = functions.contains("navigationGlassShadowDistance("),
+                    menuTransition = true)
+        }
+        obtainRuntimeShader("NemoGlass.NativeControl.menuComplete.${atlas.colorManaged}.${topology.cacheKey}.layout=${atlas.samplingLayoutKey}.${functions.hashCode()}",
+            source).asAndroidRuntimeShader()
     }
-    val source = sources.getOrPut(NativeControlCompletionSourceKey(functions, atlas.colorManaged,
-        filteredIsNativeRaw = true, topology = topology, samplingLayoutKey = atlas.samplingLayoutKey)) {
-        nativeGlassCompletionFieldFunctions(functions, topology.needsRoundedField) +
-            atlas.samplingFunctions +
-            (if (!atlas.colorManaged && !atlas.nativeGammaStorage && topology.hasPressGlow) GlassColorSpaceShaderFunctions else "") +
-            NativeMenuTransitionFilteredFunctions +
-            nativeGlassCompletionShader(topology,
-                customShadowDistance = functions.contains("navigationGlassShadowDistance("),
-                hasOutputAlpha = true)
-    }
-    val shader = obtainRuntimeShader("NemoGlass.NativeControl.menuComplete.${atlas.colorManaged}.${topology.cacheKey}.layout=${atlas.samplingLayoutKey}.${functions.hashCode()}",
-        source).asAndroidRuntimeShader()
     atlas.configure(shader)
+    if (pairedMenu) shader.setFloatUniform("nativeAtlasLastLevel", -1f)
     field.configure(shader)
-    transitionRefraction.configure(shader)
+    if (transitionRefraction != null) transitionRefraction.configure(shader)
+    else shader.setFloatUniform("transitionSampleExtent", 0f, 0f)
     storage.materializeNativeGlassAtlas(atlas)
     configureNativeGlassCompletion(shader, completion, storage, origin, setOutputAlpha = true)
     return RenderEffect.createRuntimeShaderEffect(shader, "content").also { renderEffect = it.asComposeRenderEffect() }
@@ -242,7 +271,7 @@ float4 nativeAtlasFiltered(float2 coordinate, float3 field) {
 """
 
 /** B samples A's private SDR texture once per address; raw L0 keeps its existing sampler. */
-private const val NativeMenuTransitionFilteredFunctions = NativeControlFlushFunctions + NativeGlassRefractionFunctions + """
+private const val NativeMenuTransitionSampling = """
 uniform float2 transitionSampleExtent;
 uniform float4 transitionDrawingBounds;
 uniform float2 transitionCenter;
@@ -255,7 +284,8 @@ half4 nativeMenuTransitionSample(float2 coord) {
 }
 half4 nativeGlassSample(float2 coord, float blurRadius) { return nativeMenuTransitionSample(coord); }
 """ + NativeGlassSpectralFunctions + CustomGlassChromaticFunctions + """
-float4 nativeAtlasFiltered(float2 coord, float3 liquid) {
+float4 nativeMenuFiltered(float2 coord, float3 liquid) {
+    if (transitionSampleExtent.x == 0.0) return nativeAtlasBilinear(coord, 1);
     if (coord.x < transitionDrawingBounds.x || coord.y < transitionDrawingBounds.y ||
         coord.x > transitionDrawingBounds.z || coord.y > transitionDrawingBounds.w) return float4(0.0);
     float2 p = coord - transitionCenter;

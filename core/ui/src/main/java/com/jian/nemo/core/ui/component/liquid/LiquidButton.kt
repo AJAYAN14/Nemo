@@ -6,9 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,9 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,11 +59,15 @@ import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.UiPalette
 import com.jian.nemo.core.designsystem.theme.screenBackground
-import com.kyant.capsule.ContinuousRoundedRectangle
-import com.kyant.shapes.Capsule as NemoGlassCapsule
+import com.jian.nemo.glass.core.LocalGlassColors
+import com.jian.nemo.glass.core.defaultGlassColors
 import com.jian.nemo.glass.engine.GlassEmphasis
 import com.jian.nemo.glass.engine.GlassSurface
-import com.jian.nemo.glass.engine.render.backdrops.emptyBackdrop
+import com.jian.nemo.glass.engine.InteractiveHighlight
+import com.jian.nemo.glass.engine.applyGlassDragScale
+import com.jian.nemo.glass.engine.render.backdrops.rememberCanvasBackdrop
+import com.kyant.capsule.ContinuousRoundedRectangle
+import com.kyant.shapes.Capsule as NemoGlassCapsule
 
 private fun Shape.toNemoGlassButtonShape(): Shape = when (this) {
     is Capsule -> NemoGlassCapsule()
@@ -69,22 +75,29 @@ private fun Shape.toNemoGlassButtonShape(): Shape = when (this) {
     else -> this
 }
 
+private fun Shape.toConcentricInsetShape(insetDp: Dp): Shape = when (this) {
+    is Capsule -> NemoGlassCapsule()
+    is RoundedRectangle -> ContinuousRoundedRectangle((this.cornerRadius - insetDp).coerceAtLeast(0.dp))
+    else -> this
+}
+
 /**
- * 通用强调液态按钮 (Unified Prominent Liquid Button)
- * 基于 [GlassSurface] 强调模式实现，具备实色强调填充、边缘光学高光与物理按压弹性形变。
+ * 通用液态按钮 (Unified Liquid Button)
+ * 基于 [GlassSurface] 原生 GPU 渲染管线实现：实色按钮启用 Prominent 强调材质与全分辨率 SDF 抗锯齿，
+ * 半透明按钮启用 Regular 淡染色材质，全透明按钮保留无底物理按压反馈，禁用态自动切换为中性灰 Regular 材质。
  *
  * @param onClick 点击事件回调。
  * @param modifier 外部布局修饰符。
- * @param backgroundColor 按钮容器底色。
+ * @param backgroundColor 按钮容器底色（支持实色、半透明与完全透明）。
  * @param shape 按钮轮廓几何形状。
- * @param border 可选外描边样式。
+ * @param border 可选外描边样式（在形变层内同心绘制，与按压缩放同步）。
  * @param elevation 阴影高度参数（保留用于调用兼容）。
  * @param useSoftShadow 是否启用软弥散阴影（保留用于调用兼容）。
  * @param highlight 是否启用立体高光（保留用于调用兼容）。
  * @param isInteractive 是否启用物理形变与手势交互。
  * @param enableStylusEnhancement 是否启用电容笔轻点防滑移容差与悬停高亮反馈。
  * @param enabled 是否启用按钮交互。
- * @param clipToShape 是否按形状裁切内容（保留用于调用兼容）。
+ * @param clipToShape 是否按形状裁切子内容（保留用于调用兼容）。
  * @param contentAlignment 内容对齐方式。
  * @param content 按钮内部子组件插槽。
  */
@@ -106,7 +119,8 @@ fun LiquidButton(
     content: @Composable BoxScope.() -> Unit
 ) {
     val debouncedOnClick = rememberDebouncedOnClick(onClick = onClick)
-    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val colorScheme = MaterialTheme.colorScheme
+    val isDarkTheme = colorScheme.background.luminance() < 0.5f
     val isInteractiveEffective = enabled && isInteractive
     val stylusHoverEffective = isInteractiveEffective && enableStylusEnhancement
     var isStylusHovered by remember(stylusHoverEffective) { mutableStateOf(false) }
@@ -116,52 +130,183 @@ fun LiquidButton(
         label = "liquidButtonStylusHover"
     )
     val glassShape = remember(shape) { shape.toNemoGlassButtonShape() }
-    val glassBackdrop = remember { emptyBackdrop() }
-    val resolvedSurfaceColor = backgroundColor.takeIf { it != Color.Unspecified }
+    val borderInsetShape = remember(shape, border?.width) {
+        border?.let { shape.toConcentricInsetShape(it.width * 0.5f) }
+    }
+    val resolvedSurfaceColor = if (backgroundColor == Color.Unspecified) {
+        colorScheme.primary
+    } else {
+        backgroundColor
+    }
+    val surfaceAlpha = resolvedSurfaceColor.alpha
+    val hoverDarkMode = if (surfaceAlpha >= 0.25f) {
+        resolvedSurfaceColor.luminance() <= 0.72f
+    } else {
+        isDarkTheme
+    }
 
-    GlassSurface(
-        modifier = modifier
-            .graphicsLayer { alpha = if (enabled) 1f else 0.55f }
-            .then(if (border != null) Modifier.border(border, glassShape) else Modifier)
-            .then(
-                if (hoverProgress > 0f) {
-                    Modifier.stylusHoverOverlay(
-                        shape = glassShape,
-                        hoverProgress = hoverProgress,
-                        isDarkTheme = isDarkTheme
-                    )
-                } else {
-                    Modifier
+    val concentricBorderModifier = if (border != null && borderInsetShape != null) {
+        Modifier.drawWithCache {
+            val borderStrokeWidthPx = border.width.toPx().coerceAtLeast(0f)
+            val borderHalfStroke = borderStrokeWidthPx / 2f
+            val borderOutline = if (borderStrokeWidthPx > 0f) {
+                val borderInsetSize = Size(
+                    width = (size.width - borderStrokeWidthPx).coerceAtLeast(0f),
+                    height = (size.height - borderStrokeWidthPx).coerceAtLeast(0f)
+                )
+                borderInsetShape.createOutline(borderInsetSize, layoutDirection, this)
+            } else null
+            val borderStroke = if (borderOutline != null) Stroke(width = borderStrokeWidthPx) else null
+            onDrawWithContent {
+                drawContent()
+                if (borderOutline != null && borderStroke != null) {
+                    translate(left = borderHalfStroke, top = borderHalfStroke) {
+                        drawOutline(
+                            outline = borderOutline,
+                            brush = border.brush,
+                            style = borderStroke
+                        )
+                    }
                 }
-            )
-            .stylusButtonEnhancement(
-                enabled = enabled && enableStylusEnhancement,
-                onHoverChange = { isStylusHovered = stylusHoverEffective && it },
-                onStylusTap = debouncedOnClick
-            )
-            .then(
-                if (!isInteractive) {
-                    Modifier.clickable(
-                        enabled = enabled,
-                        interactionSource = null,
-                        indication = LocalIndication.current,
-                        role = Role.Button,
-                        onClick = debouncedOnClick
-                    )
-                } else {
-                    Modifier
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    if (surfaceAlpha <= 0.001f && enabled) {
+        val animationScope = rememberCoroutineScope()
+        val interactiveHighlight = remember(animationScope) {
+            InteractiveHighlight(animationScope = animationScope)
+        }
+        Box(
+            modifier = modifier
+                .graphicsLayer {
+                    if (isInteractiveEffective) {
+                        applyGlassDragScale(
+                            pressProgress = interactiveHighlight.pressProgress,
+                            offset = interactiveHighlight.offset,
+                            nativeButtonLift = true,
+                            allowPressOvershoot = false
+                        )
+                    }
                 }
-            ),
-        backdrop = glassBackdrop,
-        shape = glassShape,
-        navigationSurfaceColor = resolvedSurfaceColor,
-        emphasis = GlassEmphasis.Prominent,
-        enabled = enabled,
-        sampleBackdrop = false,
-        onClick = if (isInteractive) debouncedOnClick else null,
-        contentAlignment = contentAlignment,
-        content = content
-    )
+                .then(concentricBorderModifier)
+                .then(
+                    if (hoverProgress > 0f) {
+                        Modifier.stylusHoverOverlay(
+                            shape = glassShape,
+                            hoverProgress = hoverProgress,
+                            isDarkTheme = hoverDarkMode
+                        )
+                    } else {
+                        Modifier
+                    }
+                )
+                .stylusButtonEnhancement(
+                    enabled = stylusHoverEffective,
+                    onHoverChange = { isStylusHovered = stylusHoverEffective && it },
+                    onStylusTap = debouncedOnClick
+                )
+                .then(
+                    if (isInteractive) {
+                        Modifier
+                            .clickable(
+                                enabled = true,
+                                interactionSource = null,
+                                indication = null,
+                                role = Role.Button,
+                                onClick = debouncedOnClick
+                            )
+                            .then(interactiveHighlight.gestureModifier)
+                    } else {
+                        Modifier.clickable(
+                            enabled = true,
+                            interactionSource = null,
+                            indication = LocalIndication.current,
+                            role = Role.Button,
+                            onClick = debouncedOnClick
+                        )
+                    }
+                ),
+            contentAlignment = contentAlignment,
+            content = content
+        )
+        return
+    }
+
+    val canvasBackdrop = rememberCanvasBackdrop(colorScheme.screenBackground)
+    val currentGlassColors = LocalGlassColors.current
+    val alignedGlassColors = remember(currentGlassColors, isDarkTheme, colorScheme.primary) {
+        if (currentGlassColors.isDark == isDarkTheme) {
+            currentGlassColors
+        } else {
+            defaultGlassColors(isDark = isDarkTheme, accent = colorScheme.primary)
+        }
+    }
+    val disabledContentColor = colorScheme.onSurface.copy(alpha = 0.28f)
+    val buttonGlassColors = remember(alignedGlassColors, enabled, disabledContentColor) {
+        if (enabled) alignedGlassColors else alignedGlassColors.copy(content = disabledContentColor)
+    }
+    val effectiveEmphasis = when {
+        !enabled -> GlassEmphasis.Regular
+        surfaceAlpha >= 0.85f -> GlassEmphasis.Prominent
+        else -> GlassEmphasis.Regular
+    }
+    val effectiveSurfaceColor = resolvedSurfaceColor.takeIf { enabled }
+
+    CompositionLocalProvider(LocalGlassColors provides buttonGlassColors) {
+        GlassSurface(
+            modifier = modifier
+                .stylusButtonEnhancement(
+                    enabled = stylusHoverEffective,
+                    onHoverChange = { isStylusHovered = stylusHoverEffective && it },
+                    onStylusTap = debouncedOnClick
+                ),
+            backdrop = canvasBackdrop,
+            shape = glassShape,
+            navigationSurfaceColor = effectiveSurfaceColor,
+            emphasis = effectiveEmphasis,
+            enabled = enabled,
+            sampleBackdrop = true,
+            adaptiveColorScheme = false,
+            onClick = if (isInteractive) debouncedOnClick else null,
+            contentAlignment = contentAlignment
+        ) {
+            if (border != null || hoverProgress > 0f || !isInteractive) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(concentricBorderModifier)
+                        .then(
+                            if (hoverProgress > 0f) {
+                                Modifier.stylusHoverOverlay(
+                                    shape = glassShape,
+                                    hoverProgress = hoverProgress,
+                                    isDarkTheme = hoverDarkMode
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .then(
+                            if (!isInteractive) {
+                                Modifier.clickable(
+                                    enabled = enabled,
+                                    interactionSource = null,
+                                    indication = LocalIndication.current,
+                                    role = Role.Button,
+                                    onClick = debouncedOnClick
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                )
+            }
+            content()
+        }
+    }
 }
 
 internal fun Modifier.stylusHoverOverlay(
@@ -413,17 +558,19 @@ fun resolveShapeFillMask(
 
 @Composable
 private fun LiquidButtonShowcaseContent() {
+    val colorScheme = MaterialTheme.colorScheme
+    val isDark = colorScheme.background.luminance() < 0.5f
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.screenBackground)
+            .background(colorScheme.screenBackground)
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         LiquidButton(
             onClick = {},
-            backgroundColor = UiPalette.LiquidBrandBlue,
+            backgroundColor = colorScheme.primary,
             shape = Capsule(),
             modifier = Modifier.height(48.dp)
         ) {
@@ -438,12 +585,46 @@ private fun LiquidButtonShowcaseContent() {
 
         LiquidButton(
             onClick = {},
-            backgroundColor = UiPalette.DialogBlackText,
+            backgroundColor = colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, colorScheme.outlineVariant),
+            shape = Capsule(),
+            elevation = 2.dp,
+            modifier = Modifier.height(48.dp)
+        ) {
+            Text(
+                text = "次要操作",
+                color = colorScheme.onSurface,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 32.dp)
+            )
+        }
+
+        LiquidButton(
+            onClick = {},
+            backgroundColor = UiPalette.BonusOrange.copy(alpha = if (isDark) 0.22f else 0.14f),
+            shape = Capsule(),
+            elevation = 0.dp,
+            modifier = Modifier.height(48.dp)
+        ) {
+            Text(
+                text = "半透明强调",
+                color = UiPalette.BonusOrange,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.padding(horizontal = 32.dp)
+            )
+        }
+
+        LiquidButton(
+            onClick = {},
+            backgroundColor = colorScheme.primary,
+            enabled = false,
             shape = Capsule(),
             modifier = Modifier.height(48.dp)
         ) {
             Text(
-                text = "确认",
+                text = "禁用状态",
                 color = UiPalette.PureWhite,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -453,37 +634,7 @@ private fun LiquidButtonShowcaseContent() {
 
         LiquidButton(
             onClick = {},
-            backgroundColor = UiPalette.BonusOrange,
-            shape = Capsule(),
-            modifier = Modifier.height(48.dp)
-        ) {
-            Text(
-                text = "开始",
-                color = UiPalette.PureWhite,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 32.dp)
-            )
-        }
-
-        LiquidButton(
-            onClick = {},
-            backgroundColor = UiPalette.PureWhite,
-            shape = Capsule(),
-            modifier = Modifier.height(48.dp)
-        ) {
-            Text(
-                text = "取消",
-                color = UiPalette.DialogBlackText,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 32.dp)
-            )
-        }
-
-        LiquidButton(
-            onClick = {},
-            backgroundColor = UiPalette.LiquidBrandBlue,
+            backgroundColor = colorScheme.primary,
             shape = RoundedRectangle(16.dp),
             modifier = Modifier
                 .fillMaxWidth()

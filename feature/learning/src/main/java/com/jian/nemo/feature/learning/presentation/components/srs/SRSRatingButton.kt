@@ -68,7 +68,7 @@ fun SRSRatingButton(
                 text = time,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
-                color = color
+                color = color.copy(alpha = 0.85f)
             )
         }
     }

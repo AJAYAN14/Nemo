@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,13 +66,16 @@ import java.lang.ref.WeakReference
 import java.util.WeakHashMap
 import kotlin.math.ceil
 
-val LocalGlassBackdrop = staticCompositionLocalOf<Backdrop> {
+val LocalGlassBackdrop = compositionLocalOf<Backdrop> {
     error("Glass controls must be hosted by NemoGlassBackdropHost or NemoGlassBackdropProvider")
 }
 
 /** The painted container behind a control lens, separate from its window's glass source. */
 @androidx.annotation.RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP)
-val LocalControlLensBackdrop = staticCompositionLocalOf<Backdrop?> { null }
+val LocalControlLensBackdrop = compositionLocalOf<Backdrop?> { null }
+
+@androidx.annotation.RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP)
+val LocalControlLensHostBackdrop = compositionLocalOf<Backdrop?> { null }
 
 @androidx.annotation.RestrictTo(androidx.annotation.RestrictTo.Scope.LIBRARY_GROUP)
 interface ControlLensPaintedBackground : Backdrop {
@@ -125,6 +129,7 @@ fun NemoGlassBackdropProvider(
 ) {
     CompositionLocalProvider(
         LocalGlassBackdrop provides backdrop,
+        LocalControlLensHostBackdrop provides backdrop,
         LocalBlurBackdrop provides backdrop,
         content = content,
     )
@@ -177,6 +182,7 @@ private fun BackdropHost(
     backdrop.fillsBoundsUniformly = uniformFill
     CompositionLocalProvider(
         LocalGlassBackdrop provides backdrop,
+        LocalControlLensHostBackdrop provides backdrop,
         LocalBlurBackdrop provides backdrop,
     ) {
         Box(modifier) {
