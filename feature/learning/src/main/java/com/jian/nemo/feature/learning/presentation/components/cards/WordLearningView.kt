@@ -565,7 +565,7 @@ private fun WordLearningScreenPreviewShell(
                         title = "单词学习",
                         onBack = {},
                         backgroundColor = Color.Transparent,
-                        backButtonSize = 44.dp,
+                        backButtonSize = 48.dp,
                         actions = {
                             LearnHeaderMoreMenuButton(
                                 isExpanded = false,

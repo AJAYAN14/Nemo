@@ -802,7 +802,7 @@ private fun WaitingPreviewScaffold(isDark: Boolean) {
                 title = "单词学习",
                 onBack = {},
                 backgroundColor = Color.Transparent,
-                backButtonSize = 44.dp
+                backButtonSize = 48.dp
             )
         }
     }

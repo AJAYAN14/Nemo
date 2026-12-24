@@ -219,7 +219,7 @@ fun RatingGuideScreen(
                 title = stringResource(R.string.rating_guide_title),
                 onBack = onDismiss,
                 backgroundColor = Color.Transparent,
-                backButtonSize = 44.dp
+                backButtonSize = 48.dp
             )
         }
     }

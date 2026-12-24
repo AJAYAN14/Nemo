@@ -238,7 +238,7 @@ fun NemoSheetTopBar(
                     },
                     shape = CircleShape,
                     contentPadding = PaddingValues(0.dp),
-                    modifier = Modifier.size(44.dp)
+                    modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = DesignR.drawable.ic_google_close_rounded_bold),

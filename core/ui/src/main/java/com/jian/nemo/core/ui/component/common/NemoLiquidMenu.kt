@@ -73,7 +73,7 @@ internal val MenuPressedFillDark = NemoPopupTokens.PressedFillDark
 fun NemoNativeLiquidMenuTrigger(
     items: List<NemoMenuItemRecord>,
     modifier: Modifier = Modifier,
-    buttonSize: Dp = 44.dp,
+    buttonSize: Dp = 48.dp,
     colorScheme: String = "auto",
     menuWidth: Dp? = null,
     alignment: String = "auto",
@@ -148,7 +148,7 @@ fun NemoLiquidMenuButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     backdrop: Any? = null,
-    buttonSize: Dp = 44.dp,
+    buttonSize: Dp = 48.dp,
     enableHaptic: Boolean = true,
     chromaticAberration: Boolean = false,
     content: (@Composable () -> Unit)? = null,

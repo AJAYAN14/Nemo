@@ -194,7 +194,7 @@ fun LearningScreen(
     val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
     val statusBarTopPx = with(density) { statusBarTop.toPx() }
     val defaultAnchor = remember(screenWidthPx, statusBarTopPx) {
-        val buttonSizePx = with(density) { 44.dp.toPx() }
+        val buttonSizePx = with(density) { 48.dp.toPx() }
         val rightMarginPx = with(density) { 20.dp.toPx() }
         val topOffsetPx = statusBarTopPx + with(density) { 6.dp.toPx() }
         val left = screenWidthPx - rightMarginPx - buttonSizePx
@@ -396,7 +396,7 @@ fun LearningScreen(
                         title = "",
                         onBack = onNavigateBack,
                         backgroundColor = Color.Transparent,
-                        backButtonSize = 44.dp,
+                        backButtonSize = 48.dp,
                         chromaticAberration = false,
                         trailingGroups = listOf(
                             SharedHeaderGroup(
@@ -412,7 +412,7 @@ fun LearningScreen(
                                             painter = painterResource(id = R.drawable.ic_share_glass),
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.onSurface,
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(30.dp)
                                         )
                                     }
                                 ),
@@ -443,7 +443,7 @@ fun LearningScreen(
                         title = headerTitle,
                         onBack = onNavigateBack,
                         backgroundColor = Color.Transparent,
-                        backButtonSize = 44.dp,
+                        backButtonSize = 48.dp,
                         chromaticAberration = false,
                         trailingGroups = buildList {
                             val primaryActions = buildList {
@@ -464,7 +464,7 @@ fun LearningScreen(
                                             painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_undo_wght700),
                                             contentDescription = null,
                                             tint = contentColor.copy(alpha = undoAlpha),
-                                            modifier = Modifier.size(24.dp)
+                                            modifier = Modifier.size(30.dp)
                                         )
                                     }
                                 )
@@ -480,14 +480,14 @@ fun LearningScreen(
                                             }
                                         ) {
                                             Row(
-                                                modifier = Modifier.padding(horizontal = 14.dp),
+                                                modifier = Modifier.padding(horizontal = 16.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
                                                 horizontalArrangement = Arrangement.Center
                                             ) {
                                                 Text(
                                                     text = remainingPrefix,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 13.5.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
                                                     color = contentColor.copy(alpha = 0.65f),
                                                     maxLines = 1,
                                                     softWrap = false
@@ -495,7 +495,7 @@ fun LearningScreen(
                                                 Spacer(modifier = Modifier.width(4.dp))
                                                 Text(
                                                     text = "$remainingTaskCount",
-                                                    fontSize = 16.sp,
+                                                    fontSize = 18.5.sp,
                                                     fontWeight = FontWeight.Black,
                                                     color = contentColor.copy(alpha = 0.95f),
                                                     maxLines = 1,
@@ -549,11 +549,11 @@ fun LearningScreen(
                                                 }
                                             ) {
                                                 if (nativeMenuItems.isNotEmpty()) {
-                                                    androidx.compose.foundation.Canvas(modifier = Modifier.size(24.dp)) {
+                                                    androidx.compose.foundation.Canvas(modifier = Modifier.size(48.dp)) {
                                                         val cx = size.width / 2f
                                                         val cy = size.height / 2f
-                                                        val dotRadius = 2.4.dp.toPx()
-                                                        val spacing = 6.5.dp.toPx()
+                                                        val dotRadius = 3.6.dp.toPx()
+                                                        val spacing = 8.5.dp.toPx()
                                                         drawCircle(color = contentColor, radius = dotRadius, center = androidx.compose.ui.geometry.Offset(cx - spacing, cy))
                                                         drawCircle(color = contentColor, radius = dotRadius, center = androidx.compose.ui.geometry.Offset(cx, cy))
                                                         drawCircle(color = contentColor, radius = dotRadius, center = androidx.compose.ui.geometry.Offset(cx + spacing, cy))

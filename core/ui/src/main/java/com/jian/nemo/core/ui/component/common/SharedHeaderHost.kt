@@ -285,7 +285,7 @@ fun rememberRegisterSharedHeader(
     showBackButton: Boolean,
     onBack: () -> Unit,
     backdrop: Any? = null,
-    backButtonSize: Dp = 44.dp,
+    backButtonSize: Dp = 48.dp,
     chromaticAberration: Boolean = false,
     leadingGroups: List<SharedHeaderGroup> = emptyList(),
     trailingGroups: List<SharedHeaderGroup> = emptyList(),
@@ -308,7 +308,7 @@ fun rememberRegisterSharedHeaderEntry(
     showBackButton: Boolean,
     onBack: () -> Unit,
     backdrop: Any? = null,
-    backButtonSize: Dp = 44.dp,
+    backButtonSize: Dp = 48.dp,
     chromaticAberration: Boolean = false,
     leadingGroups: List<SharedHeaderGroup> = emptyList(),
     trailingGroups: List<SharedHeaderGroup> = emptyList(),
@@ -345,7 +345,7 @@ fun rememberRegisterSharedHeaderEntry(
                             ),
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(24.dp),
+                            modifier = Modifier.size(backButtonSize * (26f / 48f)),
                         )
                     },
                 ),
@@ -658,7 +658,7 @@ fun SharedHeaderOverlay(
         }
     }
 
-    val minRowHeight = (activeEntry?.backButtonSize ?: 44.dp) + 12.dp
+    val minRowHeight = (activeEntry?.backButtonSize ?: 48.dp) + 12.dp
 
     Box(
         modifier = modifier

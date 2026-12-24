@@ -52,7 +52,7 @@ fun CommonHeader(
     centerContent: @Composable (() -> Unit)? = null,
     actions: @Composable (RowScope.() -> Unit)? = null,
     backdrop: Any? = null,
-    backButtonSize: Dp = 44.dp,
+    backButtonSize: Dp = 48.dp,
     chromaticAberration: Boolean = false,
     showBackButton: Boolean = true,
     showBottomDivider: Boolean = false,
@@ -142,7 +142,7 @@ fun CommonHeader(
                                     ),
                                     contentDescription = stringResource(R.string.core_common_btn_back),
                                     tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(backButtonSize * 0.52f),
+                                    modifier = Modifier.size(backButtonSize * (26f / 48f)),
                                 )
                             }
                         }

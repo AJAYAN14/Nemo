@@ -239,7 +239,7 @@ fun LibraryLevelSelectionButton(
     onScrollToTop: () -> Unit,
     modifier: Modifier = Modifier,
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-    buttonSize: Dp = 44.dp,
+    buttonSize: Dp = 48.dp,
     content: (@Composable () -> Unit)? = null
 ) {
     val items = rememberLibraryLevelMenuItems(
@@ -274,11 +274,11 @@ fun LibraryLevelSelectionButton(
                     contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.size(buttonSize)
                 ) {
-                    Canvas(modifier = Modifier.size(24.dp)) {
+                    Canvas(modifier = Modifier.size(buttonSize)) {
                         val cx = size.width / 2f
                         val cy = size.height / 2f
-                        val dotRadius = 2.4.dp.toPx()
-                        val spacing = 6.5.dp.toPx()
+                        val dotRadius = 3.6.dp.toPx()
+                        val spacing = 8.5.dp.toPx()
                         drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx - spacing, cy))
                         drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx, cy))
                         drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx + spacing, cy))
@@ -630,7 +630,7 @@ fun CollapsibleLibraryHeader(
     val isSharedHosted = rememberRegisterSharedHeader(
         showBackButton = showBackButton,
         onBack = onBack,
-        backButtonSize = 44.dp,
+        backButtonSize = 48.dp,
         chromaticAberration = false,
         trailingGroups = listOf(
             SharedHeaderGroup(
@@ -655,11 +655,11 @@ fun CollapsibleLibraryHeader(
                             },
                         )
                     ) {
-                        Canvas(modifier = Modifier.size(24.dp)) {
+                        Canvas(modifier = Modifier.size(48.dp)) {
                             val cx = size.width / 2f
                             val cy = size.height / 2f
-                            val dotRadius = 2.4.dp.toPx()
-                            val spacing = 6.5.dp.toPx()
+                            val dotRadius = 3.6.dp.toPx()
+                            val spacing = 8.5.dp.toPx()
                             drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx - spacing, cy))
                             drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx, cy))
                             drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx + spacing, cy))
@@ -716,7 +716,7 @@ fun CollapsibleLibraryHeader(
                     onExpandedChange = onMenuExpandedChange,
                     onScrollToTop = onScrollToTop,
                     isDark = isDark,
-                    buttonSize = 44.dp
+                    buttonSize = 48.dp
                 )
             }
         }
