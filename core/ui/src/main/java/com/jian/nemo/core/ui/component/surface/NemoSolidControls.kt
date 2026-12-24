@@ -639,7 +639,7 @@ fun NemoSegmentedControl(
     val isDarkTheme = colorScheme.background.luminance() < 0.5f
     val resolvedContainer = containerColor ?: colorScheme.surfaceContainerHigh
     val activeIndicator = indicatorColor ?: colorScheme.primary
-    val restIndicator = if (isDarkTheme) activeIndicator else colorScheme.surface
+    val restIndicator = if (isDarkTheme) colorScheme.surfaceContainerHighest else colorScheme.surface
 
     var totalWidthDp by remember { mutableFloatStateOf(0f) }
     val segmentWidthDp = ((totalWidthDp - insetDp * 2f) / items.size).coerceAtLeast(1f)
@@ -920,7 +920,7 @@ fun NemoSegmentedControl(
                 shadowPaint.maskFilter = null
             }
 
-            val indicatorProgress = if (isDarkTheme) 1f else lift.coerceIn(0f, 1f)
+            val indicatorProgress = lift.coerceIn(0f, 1f)
             val currentIndicatorColor = lerp(restIndicator, activeIndicator, indicatorProgress)
             drawRoundRect(
                 color = currentIndicatorColor,
@@ -930,11 +930,11 @@ fun NemoSegmentedControl(
             )
         }
 
-        val resolvedSelectedContentColor = selectedContentColor ?: if (isDarkTheme) {
-            colorScheme.onPrimary
-        } else {
-            lerp(colorScheme.onSurface, colorScheme.onPrimary, lift.coerceIn(0f, 1f))
-        }
+        val resolvedSelectedContentColor = selectedContentColor ?: lerp(
+            colorScheme.onSurface,
+            colorScheme.onPrimary,
+            lift.coerceIn(0f, 1f),
+        )
 
         Box(
             modifier = Modifier
