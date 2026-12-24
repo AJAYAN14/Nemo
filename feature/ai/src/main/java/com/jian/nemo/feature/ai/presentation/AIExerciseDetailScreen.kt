@@ -31,8 +31,6 @@ import com.jian.nemo.core.designsystem.theme.*
 import com.jian.nemo.core.domain.model.AIExerciseHistory
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.speaker.SpeakerButton
@@ -58,7 +56,6 @@ fun AIExerciseDetailDialog(
     // 拦截物理返回键
     BackHandler(onBack = onDismiss)
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -70,7 +67,6 @@ fun AIExerciseDetailDialog(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor)
                 .verticalScroll(rememberScrollState())
                 .padding(
@@ -133,7 +129,6 @@ fun AIExerciseDetailDialog(
         }
 
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -142,7 +137,6 @@ fun AIExerciseDetailDialog(
                 title = stringResource(R.string.learn_ai_detail_title),
                 onBack = onDismiss,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp
             )
         }

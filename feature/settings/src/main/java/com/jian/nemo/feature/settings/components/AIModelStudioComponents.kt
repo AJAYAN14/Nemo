@@ -135,7 +135,6 @@ import com.jian.nemo.feature.settings.R
 import com.jian.nemo.core.domain.model.AIPlatformConfig
 import com.jian.nemo.core.domain.repository.AIConfig
 import com.jian.nemo.core.designsystem.shape.Capsule
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
 import com.jian.nemo.feature.settings.AITestResult
 import kotlin.math.PI
 import kotlin.math.exp

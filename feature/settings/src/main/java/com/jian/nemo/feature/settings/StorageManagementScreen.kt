@@ -72,14 +72,14 @@ import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.feature.settings.components.LocalSettingIconStyle
 import com.jian.nemo.feature.settings.components.PremiumCard
 import com.jian.nemo.feature.settings.components.SettingsSectionTitle
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * 存储与内存管理界面
@@ -94,7 +94,6 @@ fun StorageManagementScreen(
     isEmbedded: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val backdrop = rememberLayerBackdrop()
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -163,7 +162,6 @@ fun StorageManagementScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(backgroundColor),
                 contentAlignment = Alignment.TopCenter
             ) {
@@ -275,9 +273,8 @@ fun StorageManagementScreen(
                 }
             }
 
-            // 悬浮顶栏与顶部渐进模糊背景
+            val refreshDesc = stringResource(R.string.settings_storage_cd_refresh)
             TopProgressiveBlurContainer(
-                backdrop = backdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
             ) {
@@ -285,30 +282,33 @@ fun StorageManagementScreen(
                     title = stringResource(R.string.settings_storage_title_screen),
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
                     backButtonSize = 48.dp,
                     showBackButton = !isEmbedded,
-                    actions = {
-                        FrostedLiquidGlassButton(
-                            onClick = { viewModel.refresh(showFeedback = true) },
-                            backdrop = backdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_refresh_wght700),
-                                contentDescription = stringResource(R.string.settings_storage_cd_refresh),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .graphicsLayer {
-                                        rotationZ = if (uiState.isRefreshing) refreshAngle else 0f
-                                    }
-                            )
-                        }
-                    }
+                    trailingGroups = listOf(
+                        SharedHeaderGroup(
+                            key = "settings_trailing",
+                            actions = listOf(
+                                SharedHeaderAction(
+                                    key = "refresh",
+                                    visualKey = "refresh",
+                                    contentDescription = refreshDesc,
+                                    onClick = { viewModel.refresh(showFeedback = true) }
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_refresh_wght700),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .graphicsLayer {
+                                                rotationZ = if (uiState.isRefreshing) refreshAngle else 0f
+                                            }
+                                    )
+                                }
+                            ),
+                            style = NemoToolbarActionStyle.Separated
+                        )
+                    )
                 )
             }
 

@@ -1,7 +1,8 @@
 package com.jian.nemo.feature.learning.presentation.home
 
 import com.jian.nemo.core.designsystem.theme.screenBackground
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSegmentedControl
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -1649,73 +1650,14 @@ private fun BentoAnimatedSegmentedControl(
     isDark: Boolean,
     onOptionSelected: (Int) -> Unit
 ) {
-    val trackColor = if (isDark) BentoColors.SegmentTrackDark else MaterialTheme.colorScheme.surfaceVariant
-    val pillColor = if (isDark) BentoColors.SegmentThumbDark else BentoColors.Surface
-
-    Surface(
-        shape = CircleShape,
-        color = trackColor
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.padding(3.dp).height(32.dp)
-        ) {
-            val optionWidth = 60.dp
-
-            // 滑动指示器位置动画 (弹性 Spring 动画)
-            val indicatorOffset by animateDpAsState(
-                targetValue = optionWidth * selectedIndex,
-                animationSpec = spring(dampingRatio = 0.8f, stiffness = 400f),
-                label = "indicatorOffset"
-            )
-
-            // 背景滑块 (Pill)
-            Box(
-                modifier = Modifier
-                    .offset(x = indicatorOffset)
-                    .width(optionWidth)
-                    .fillMaxHeight()
-                    .shadow(
-                        elevation = if (isDark) 2.dp else 1.dp,
-                        shape = CircleShape,
-                        clip = false
-                    )
-                    .clip(CircleShape)
-                    .background(pillColor)
-            )
-
-            Row {
-                options.forEachIndexed { index, text ->
-                    val isSelected = selectedIndex == index
-                    val textMain = if (isDark) MaterialTheme.colorScheme.onSurface else BentoColors.TextMain
-                    val textSub = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else BentoColors.TextSub
-                    val textColor by animateColorAsState(
-                        targetValue = if (isSelected) textMain else textSub,
-                        animationSpec = tween(300),
-                        label = "textColor_$index"
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .width(optionWidth)
-                            .fillMaxHeight()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { onOptionSelected(index) }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = text,
-                            color = textColor,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                        )
-                    }
-                }
-            }
-        }
-    }
+    val items = remember(options) { options.mapIndexed { index, label -> index to label } }
+    NemoSegmentedControl(
+        items = items,
+        selected = selectedIndex,
+        onSelected = onOptionSelected,
+        modifier = Modifier.width(60.dp * options.size + 6.dp),
+        height = 38.dp,
+    )
 }
 
 private val BentoStartShape = RoundedRectangle(24.dp)
@@ -1798,7 +1740,7 @@ private fun BentoStartButton(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        LiquidButton(
+        NemoSolidButton(
             onClick = onClick,
             modifier = Modifier
                 .fillMaxWidth()
@@ -1807,8 +1749,9 @@ private fun BentoStartButton(
             backgroundColor = effectiveBtnColor,
             shape = BentoStartShape,
             elevation = 0.dp,
-            clipToShape = false
+            contentPadding = PaddingValues(0.dp)
         ) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -1887,6 +1830,7 @@ private fun BentoStartButton(
                             }
                         }
                 )
+            }
             }
         }
 

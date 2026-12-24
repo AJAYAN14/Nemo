@@ -32,19 +32,16 @@ import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.ui.animation.LocalThemeRevealController
 import com.jian.nemo.core.ui.component.common.AnimatedMenuCloseIcon as CoreAnimatedMenuCloseIcon
 import com.jian.nemo.core.ui.component.common.LocalLiquidMenuAnchorBounds
-import com.jian.nemo.core.ui.component.common.LocalLiquidMenuMotionState
 import com.jian.nemo.core.ui.component.common.NemoLiquidMenuButton
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidMenuTrigger
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
-import com.jian.nemo.core.ui.component.liquid.menu.rememberLiquidMenuMotionState
+import com.jian.nemo.core.ui.component.surface.NemoMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.feature.learning.R
-import com.kyant.backdrop.Backdrop
 
 /**
  * 全局共享的活跃原生学习菜单项清单
  */
-internal val ActiveNativeLearnMenuItems = mutableStateOf<List<GlassMenuItemRecord>>(emptyList())
+internal val ActiveNativeLearnMenuItems = mutableStateOf<List<NemoMenuItemRecord>>(emptyList())
 
 /**
  * 全局共享的活跃原生学习菜单选项动作分发回调
@@ -85,14 +82,13 @@ fun AnimatedMenuCloseIcon(
 }
 
 /**
- * 学习界面顶部操作菜单触发按钮（底层对接原生 NemoGlassMenuView 引擎）
+ * 学习界面顶部操作菜单触发按钮
  */
 @Composable
 fun LearnHeaderMoreMenuButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isExpanded: Boolean = false,
-    backdrop: Backdrop? = null,
     buttonSize: Dp = 48.dp,
     content: (@Composable () -> Unit)? = null
 ) {
@@ -101,7 +97,7 @@ fun LearnHeaderMoreMenuButton(
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val iconColor = MaterialTheme.colorScheme.onSurface
     if (items.isNotEmpty()) {
-        val useComposeResting = backdrop != null && content == null
+        val useComposeResting = content == null
         NemoNativeLiquidMenuTrigger(
             items = items,
             modifier = modifier.onGloballyPositioned { coords ->
@@ -125,15 +121,10 @@ fun LearnHeaderMoreMenuButton(
             },
             contentWithOpen = if (useComposeResting) {
                 { openMenu ->
-                    FrostedLiquidGlassButton(
+                    NemoTonalButton(
                         onClick = openMenu,
                         shape = CircleShape,
-                        backdrop = backdrop,
-                        hasLens = true,
-                        chromaticAberration = false,
                         contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
-                        enableStylusEnhancement = true,
                         modifier = Modifier.size(buttonSize)
                     ) {
                         Canvas(modifier = Modifier.size(buttonSize)) {
@@ -160,7 +151,6 @@ fun LearnHeaderMoreMenuButton(
                 onClick()
             },
             modifier = modifier,
-            backdrop = backdrop,
             buttonSize = buttonSize,
             content = content
         )
@@ -189,12 +179,12 @@ internal fun buildLearnMenuNativeItems(
     hasWhiteboard: Boolean,
     isWhiteboardEnabled: Boolean,
     isDarkMode: Boolean?
-): List<GlassMenuItemRecord> {
-    val list = mutableListOf<GlassMenuItemRecord>()
+): List<NemoMenuItemRecord> {
+    val list = mutableListOf<NemoMenuItemRecord>()
 
     if (hasRatingGuide) {
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "rating_guide",
                 title = context.getString(R.string.learn_menu_item_rating_guide),
                 icon = "info",
@@ -205,7 +195,7 @@ internal fun buildLearnMenuNativeItems(
 
     if (remainingCount > 0) {
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "bury",
                 title = context.getString(R.string.learn_menu_item_bury),
                 icon = "calendar",
@@ -213,7 +203,7 @@ internal fun buildLearnMenuNativeItems(
             )
         )
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "suspend",
                 title = context.getString(R.string.learn_menu_item_suspend),
                 icon = "trash",
@@ -222,7 +212,7 @@ internal fun buildLearnMenuNativeItems(
             )
         )
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "report_error",
                 title = context.getString(R.string.learn_menu_item_report_error),
                 icon = "report",
@@ -232,12 +222,12 @@ internal fun buildLearnMenuNativeItems(
     }
 
     if (hasRatingGuide || remainingCount > 0) {
-        list.add(GlassMenuItemRecord(separator = true))
+        list.add(NemoMenuItemRecord(separator = true))
     }
 
     if (hasAutoAudio) {
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "auto_audio",
                 title = context.getString(R.string.learn_menu_toggle_auto_audio),
                 icon = "volume",
@@ -255,7 +245,7 @@ internal fun buildLearnMenuNativeItems(
             context.getString(R.string.learn_menu_status_disabled)
         }
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "delay",
                 title = context.getString(R.string.learn_menu_toggle_delay),
                 subtitle = delaySubtitle,
@@ -267,12 +257,12 @@ internal fun buildLearnMenuNativeItems(
         )
         if (isShowAnswerDelayEnabled && hasDelayDurationSubmenu) {
             list.add(
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = "delay_duration_menu",
                     title = context.getString(R.string.learn_menu_item_delay_duration, showAnswerDelayDurationLabel),
                     compact = true,
                     children = listOf(1, 2, 3, 5, 10).map { sec ->
-                        GlassMenuItemRecord(
+                        NemoMenuItemRecord(
                             id = "delay_sec_$sec",
                             title = "${sec}s",
                             checked = showAnswerDelaySeconds == sec
@@ -290,7 +280,7 @@ internal fun buildLearnMenuNativeItems(
             context.getString(R.string.learn_menu_status_disabled)
         }
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "auto_reveal",
                 title = context.getString(R.string.learn_menu_toggle_auto_reveal),
                 subtitle = autoRevealSubtitle,
@@ -302,12 +292,12 @@ internal fun buildLearnMenuNativeItems(
         )
         if (isAutoRevealAnswerEnabled && hasAutoRevealDurationSubmenu) {
             list.add(
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = "auto_reveal_duration_menu",
                     title = context.getString(R.string.learn_menu_item_auto_reveal_duration, autoRevealAnswerDurationLabel),
                     compact = true,
                     children = listOf(1, 2, 3, 5, 10).map { sec ->
-                        GlassMenuItemRecord(
+                        NemoMenuItemRecord(
                             id = "auto_reveal_sec_$sec",
                             title = "${sec}s",
                             checked = autoRevealAnswerSeconds == sec
@@ -320,7 +310,7 @@ internal fun buildLearnMenuNativeItems(
 
     if (hasWhiteboard) {
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "whiteboard",
                 title = context.getString(R.string.learn_menu_title_whiteboard),
                 icon = "pencil",
@@ -333,11 +323,11 @@ internal fun buildLearnMenuNativeItems(
 
     val hasPreferences = hasAutoAudio || hasDelay || hasAutoReveal || hasWhiteboard
     if (hasPreferences) {
-        list.add(GlassMenuItemRecord(separator = true))
+        list.add(NemoMenuItemRecord(separator = true))
     }
 
     list.add(
-        GlassMenuItemRecord(
+        NemoMenuItemRecord(
             id = "heading_display_mode",
             title = context.getString(R.string.learn_menu_section_display_mode),
             heading = true
@@ -345,7 +335,7 @@ internal fun buildLearnMenuNativeItems(
     )
 
     list.add(
-        GlassMenuItemRecord(
+        NemoMenuItemRecord(
             id = "theme_system",
             title = context.getString(R.string.learn_menu_theme_system),
             icon = "grid",
@@ -355,7 +345,7 @@ internal fun buildLearnMenuNativeItems(
     )
 
     list.add(
-        GlassMenuItemRecord(
+        NemoMenuItemRecord(
             id = "theme_dark",
             title = context.getString(R.string.learn_menu_theme_dark),
             icon = "moon",
@@ -365,7 +355,7 @@ internal fun buildLearnMenuNativeItems(
     )
 
     list.add(
-        GlassMenuItemRecord(
+        NemoMenuItemRecord(
             id = "theme_light",
             title = context.getString(R.string.learn_menu_theme_light),
             icon = "sun",
@@ -389,11 +379,7 @@ fun LearnHeaderMoreMenuOverlay(
     onBury: () -> Unit,
     onReportError: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     anchorBounds: Rect? = null,
-    blurRadius: Dp = 12.dp,
-    refractionHeightRatio: Float = 0.10f,
-    refractionAmountRatio: Float = 0.20f,
     onShowRatingGuide: (() -> Unit)? = null,
     isAutoAudioEnabled: Boolean = false,
     onToggleAutoAudio: ((Boolean) -> Unit)? = null,
@@ -520,7 +506,6 @@ fun LearnHeaderMoreMenu(
     onBury: () -> Unit,
     onReportError: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     onShowRatingGuide: (() -> Unit)? = null,
     isAutoAudioEnabled: Boolean = false,
     onToggleAutoAudio: ((Boolean) -> Unit)? = null,
@@ -550,11 +535,9 @@ fun LearnHeaderMoreMenu(
     }
 
     val anchorBoundsState = remember { mutableStateOf<Rect?>(null) }
-    val motionState = rememberLiquidMenuMotionState()
 
     CompositionLocalProvider(
-        LocalLiquidMenuAnchorBounds provides anchorBoundsState,
-        LocalLiquidMenuMotionState provides motionState
+        LocalLiquidMenuAnchorBounds provides anchorBoundsState
     ) {
         LearnHeaderMoreMenuOverlay(
             isVisible = expanded,
@@ -563,7 +546,6 @@ fun LearnHeaderMoreMenu(
             onSuspend = onSuspend,
             onBury = onBury,
             onReportError = onReportError,
-            backdrop = backdrop,
             anchorBounds = anchorBoundsState.value,
             onShowRatingGuide = onShowRatingGuide,
             isAutoAudioEnabled = isAutoAudioEnabled,
@@ -588,8 +570,7 @@ fun LearnHeaderMoreMenu(
         LearnHeaderMoreMenuButton(
             onClick = { setExpanded(!expanded) },
             isExpanded = expanded,
-            modifier = modifier,
-            backdrop = backdrop
+            modifier = modifier
         )
     }
 }

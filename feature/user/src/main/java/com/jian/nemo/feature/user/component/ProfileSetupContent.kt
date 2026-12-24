@@ -105,12 +105,9 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import com.jian.nemo.core.designsystem.theme.MPlusRounded1c
 import com.jian.nemo.core.designsystem.theme.OnboardingPalette
 import com.jian.nemo.core.ui.component.AvatarImage
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.ui.util.PresetAvatars
 import com.jian.nemo.feature.user.R
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 
 import kotlin.random.Random
@@ -219,7 +216,6 @@ fun ProfileSetupContent(
     initialStep: Int = 1
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val backdrop = rememberLayerBackdrop()
 
     var step by remember { mutableIntStateOf(initialStep.coerceIn(1, 6)) }
     var wordIdx by remember { mutableIntStateOf(1) }
@@ -309,7 +305,6 @@ fun ProfileSetupContent(
                 .fillMaxWidth()
                 .height(waveHeight)
                 .align(Alignment.TopCenter)
-                .layerBackdrop(backdrop)
         ) {
             KanaWaveBackground(
                 isDark = isDark,
@@ -350,7 +345,6 @@ fun ProfileSetupContent(
             ) {
                 OnboardingTopBar(
                     step = step,
-                    backdrop = backdrop,
                     trackBg = trackBg,
                     inkPrimary = inkPrimary,
                     inkSecondary = inkSecondary,
@@ -529,7 +523,6 @@ fun ProfileSetupContent(
 @Composable
 private fun OnboardingTopBar(
     step: Int,
-    backdrop: Backdrop,
     trackBg: Color,
     inkPrimary: Color,
     inkSecondary: Color,
@@ -557,13 +550,10 @@ private fun OnboardingTopBar(
             contentAlignment = Alignment.Center
         ) {
             if (step > 1) {
-                FrostedLiquidGlassButton(
+                NemoTonalButton(
                     onClick = onBackClick,
-                    backdrop = backdrop,
                     shape = CircleShape,
-                    hasLens = true,
                     contentPadding = PaddingValues(0.dp),
-                    isInteractive = true,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
@@ -602,9 +592,8 @@ private fun OnboardingTopBar(
 
         when (step) {
             1 -> {
-                FrostedLiquidGlassButton(
+                NemoTonalButton(
                     onClick = onSkipClick,
-                    backdrop = backdrop,
                     shape = Capsule(),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp),
                     modifier = Modifier.height(48.dp)

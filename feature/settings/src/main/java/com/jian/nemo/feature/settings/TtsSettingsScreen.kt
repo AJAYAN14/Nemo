@@ -32,15 +32,13 @@ import com.jian.nemo.feature.settings.components.SettingsSectionTitle
 import com.jian.nemo.feature.settings.components.SquircleSettingItem
 import com.jian.nemo.feature.settings.components.ChineseVoiceSelectionBottomSheet
 import com.jian.nemo.feature.settings.components.VoiceSelectionBottomSheet
-import com.jian.nemo.core.ui.component.liquid.LiquidSlider
-import com.jian.nemo.core.ui.component.liquid.LiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidSlider
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.feature.settings.components.LocalSettingIconStyle
 import java.util.Locale
 
 import androidx.compose.ui.graphics.Brush
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 
 /**
  * TTS 语音设置界面 (Flat UI 风格)
@@ -62,7 +60,6 @@ fun TtsSettingsScreen(
     val secondaryAccent = SystemColors.Cyan // 次要强调色
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -91,11 +88,9 @@ fun TtsSettingsScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-            // 1. 底层滚动内容（被 backdrop 采样源录制）
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(backgroundColor)
                     .verticalScroll(scrollState)
                     .padding(
@@ -284,9 +279,7 @@ fun TtsSettingsScreen(
                 }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -294,7 +287,6 @@ fun TtsSettingsScreen(
                 title = stringResource(R.string.settings_tts_title_screen),
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded
             )
@@ -411,19 +403,17 @@ private fun FlatSliderSettingItem(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // 液态玻璃滑动条 (LiquidSlider) 具备阻尼拖拽与光影折射（无震动干扰）
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(vertical = 10.dp, horizontal = 4.dp)
         ) {
-            LiquidSlider(
-                value = { value },
+            NemoSolidSlider(
+                value = value,
                 onValueChange = onValueChange,
                 onValueChangeFinished = onValueChangeFinished,
                 valueRange = valueRange,
-                visibilityThreshold = 0.01f,
-                accentColor = accentColor
+                activeColor = accentColor
             )
         }
 
@@ -470,14 +460,12 @@ private fun LiquidPreviewButton(
         if (isDark) color.copy(alpha = 0.95f) else color
     }
 
-    LiquidGlassButton(
+    NemoTonalButton(
         onClick = onClick,
         modifier = modifier.fillMaxWidth(),
-        surfaceColor = buttonSurfaceColor,
+        containerColor = buttonSurfaceColor,
+        contentColor = contentColor,
         shape = RoundedRectangle(16.dp),
-        border = null,
-        hasLens = true,
-        isInteractive = true,
         contentPadding = PaddingValues(vertical = 14.dp, horizontal = 8.dp)
     ) {
         Row(

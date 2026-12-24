@@ -45,7 +45,7 @@ import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.core.ui.component.dialog.NemoWindowBlurBehind
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.core.ui.util.PosterExportHelper
 import com.jian.nemo.feature.learning.R
 import kotlinx.coroutines.CancellationException
@@ -492,14 +492,12 @@ fun DailyAchievementShareDialog(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // 3. 底部操作栏下方居中放置液态关闭按钮
-            LiquidButton(
+            NemoSolidButton(
                 onClick = onDismissRequest,
                 backgroundColor = MaterialTheme.colorScheme.primary,
                 shape = CircleShape,
                 elevation = 0.dp,
-                highlight = true,
-                isInteractive = true,
+                contentPadding = PaddingValues(0.dp),
                 modifier = Modifier.size(44.dp)
             ) {
                 Icon(

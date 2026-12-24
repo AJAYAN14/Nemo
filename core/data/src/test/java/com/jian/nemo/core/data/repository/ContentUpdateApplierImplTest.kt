@@ -5,11 +5,13 @@ import androidx.room.withTransaction
 import com.jian.nemo.core.data.local.NemoDatabase
 import com.jian.nemo.core.data.local.dao.GrammarDao
 import com.jian.nemo.core.data.local.dao.GrammarExampleDao
+import com.jian.nemo.core.data.local.dao.GrammarTestQuestionDao
 import com.jian.nemo.core.data.local.dao.GrammarUsageDao
 import com.jian.nemo.core.data.local.dao.WordDao
 import com.jian.nemo.core.data.local.dao.WordRelationDao
 import com.jian.nemo.core.domain.model.GrammarContentDto
 import com.jian.nemo.core.domain.model.GrammarDto
+import com.jian.nemo.core.domain.model.RemoteGrammarTestQuestionDto
 import com.jian.nemo.core.domain.model.WordDto
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -32,6 +34,7 @@ class ContentUpdateApplierImplTest {
     private lateinit var grammarUsageDao: GrammarUsageDao
     private lateinit var grammarExampleDao: GrammarExampleDao
     private lateinit var wordRelationDao: WordRelationDao
+    private lateinit var grammarTestQuestionDao: GrammarTestQuestionDao
     private lateinit var applier: ContentUpdateApplierImpl
 
     @Before
@@ -55,6 +58,7 @@ class ContentUpdateApplierImplTest {
         grammarUsageDao = mockk(relaxed = true)
         grammarExampleDao = mockk(relaxed = true)
         wordRelationDao = mockk(relaxed = true)
+        grammarTestQuestionDao = mockk(relaxed = true)
 
         applier = ContentUpdateApplierImpl(
             database = database,
@@ -63,6 +67,7 @@ class ContentUpdateApplierImplTest {
             grammarUsageDao = grammarUsageDao,
             grammarExampleDao = grammarExampleDao,
             wordRelationDao = wordRelationDao,
+            grammarTestQuestionDao = grammarTestQuestionDao,
             json = Json { ignoreUnknownKeys = true }
         )
     }
@@ -128,5 +133,36 @@ class ContentUpdateApplierImplTest {
         coVerify(exactly = 0) { grammarDao.markAllMissingAsDelisted(any()) }
         assertTrue(delistChunks.all { it.size <= 500 })
         assertTrue(delistChunks.flatten() == (1051..2200).toList())
+    }
+
+    @Test
+    fun `applyAllGrammarTestQuestions full sync uses transaction and chunks delisting`() = runTest {
+        val remoteQuestions = (1..600).map { index ->
+            RemoteGrammarTestQuestionDto(
+                id = "GT_N5_$index",
+                level = "N5",
+                targetGrammarId = "N5_001",
+                targetUsageIndex = 0,
+                type = "CHOICE",
+                question = "問題$index",
+                options = listOf("は", "が", "に", "を"),
+                correctIndex = 0,
+                explanation = "解説$index"
+            )
+        }
+        val localActiveIds = (1..1200).map { "GT_N5_$it" }
+        val delistChunks = mutableListOf<List<String>>()
+
+        coEvery { grammarTestQuestionDao.getActiveIds() } returns localActiveIds
+        coEvery { grammarTestQuestionDao.markAsDelisted(capture(delistChunks)) } answers {
+            firstArg<List<String>>().size
+        }
+
+        applier.applyAllGrammarTestQuestions(remoteQuestions, isFullSync = true)
+
+        coVerify(exactly = 1) { database.withTransaction(any<suspend () -> Any?>()) }
+        assertTrue(delistChunks.isNotEmpty())
+        assertTrue(delistChunks.all { it.size <= 500 })
+        assertTrue(delistChunks.flatten() == (601..1200).map { "GT_N5_$it" })
     }
 }

@@ -66,7 +66,6 @@ import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.GrammarPreloadItem
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.animation.animateListItem
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
@@ -79,8 +78,6 @@ import com.jian.nemo.feature.library.presentation.components.LibraryScrollToTopB
 import com.jian.nemo.feature.library.presentation.components.PremiumCard
 import com.jian.nemo.feature.library.presentation.components.formatMixedCnHnString
 import com.jian.nemo.feature.library.presentation.components.getLevelColor
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 
 /**
@@ -159,9 +156,6 @@ internal fun GrammarListContent(
             }
         }
 
-        val backdrop = rememberLayerBackdrop()
-        val isTransitionSettled = rememberIsTransitionSettled()
-        val activeBackdrop = if (isTransitionSettled) backdrop else null
         val layoutDirection = LocalLayoutDirection.current
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottomInset = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
@@ -177,7 +171,6 @@ internal fun GrammarListContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
             ) {
                 Box(
                     modifier = Modifier
@@ -309,7 +302,6 @@ internal fun GrammarListContent(
                 },
                 isMenuExpanded = isMenuExpanded,
                 onMenuExpandedChange = { isMenuExpanded = it },
-                backdrop = activeBackdrop,
                 selectedFilter = uiState.filterState,
                 onFilterSelected = onFilterSelected,
                 searchQuery = searchQuery,
@@ -322,7 +314,6 @@ internal fun GrammarListContent(
 
             LibraryScrollToTopButton(
                 lazyListState = lazyListState,
-                backdrop = activeBackdrop,
                 isMenuExpanded = isMenuExpanded,
                 bottomPadding = bottomInset + if (isEmbedded) 104.dp else 20.dp
             )

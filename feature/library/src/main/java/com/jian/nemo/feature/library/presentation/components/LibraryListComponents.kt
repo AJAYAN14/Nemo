@@ -93,18 +93,22 @@ import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidMenuTrigger
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
+import com.jian.nemo.core.ui.component.common.SharedHeaderMenuSpec
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurLayer
+import com.jian.nemo.core.ui.component.common.rememberRegisterSharedHeader
 import com.jian.nemo.core.ui.component.discoverybar.DiscoveryBar
 import com.jian.nemo.core.ui.component.discoverybar.DiscoveryBarStyle
 import com.jian.nemo.core.ui.component.discoverybar.DiscoveryOption
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.library.R
 import com.jian.nemo.feature.library.presentation.list.StudyFilter
 import com.jian.nemo.feature.library.presentation.list.WordListUiState
-import com.kyant.backdrop.Backdrop
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -118,7 +122,6 @@ private val ChineseSpanStyle = SpanStyle(fontFamily = NotoSerifSC, localeList = 
 @Composable
 fun BoxScope.LibraryScrollToTopButton(
     lazyListState: LazyListState,
-    backdrop: Backdrop?,
     isMenuExpanded: Boolean,
     bottomPadding: Dp,
     modifier: Modifier = Modifier
@@ -142,17 +145,14 @@ fun BoxScope.LibraryScrollToTopButton(
             .align(Alignment.BottomEnd)
             .padding(end = horizontalSafePadding + 20.dp, bottom = bottomPadding)
     ) {
-        FrostedLiquidGlassButton(
+        NemoTonalButton(
             onClick = {
                 coroutineScope.launch {
                     lazyListState.animateScrollToItem(0)
                 }
             },
             shape = CircleShape,
-            backdrop = backdrop,
-            hasLens = backdrop != null,
             contentPadding = PaddingValues(0.dp),
-            isInteractive = true,
             modifier = Modifier.size(56.dp)
         ) {
             Icon(
@@ -182,7 +182,7 @@ internal fun computeAllLevelsCount(countsByLevel: Map<String, Int>): Int {
 private fun rememberLibraryLevelMenuItems(
     selectedLevel: String,
     countsByLevel: Map<String, Int>
-): List<GlassMenuItemRecord> {
+): List<NemoMenuItemRecord> {
     val allCount = remember(countsByLevel) { computeAllLevelsCount(countsByLevel) }
     val isAllSelected = selectedLevel.equals(WordListUiState.LEVEL_ALL, ignoreCase = true)
     val allLevelsTitle = stringResource(R.string.lib_components_all_levels_count_format, allCount)
@@ -202,7 +202,7 @@ private fun rememberLibraryLevelMenuItems(
         )
         buildList(LibraryLevelsOrder.size + 2) {
             add(
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = WordListUiState.LEVEL_ALL,
                     title = allLevelsTitle,
                     icon = "grid",
@@ -210,10 +210,10 @@ private fun rememberLibraryLevelMenuItems(
                     iconColor = SystemColors.Indigo.toArgb()
                 )
             )
-            add(GlassMenuItemRecord(separator = true))
+            add(NemoMenuItemRecord(separator = true))
             LibraryLevelsOrder.forEach { level ->
                 add(
-                    GlassMenuItemRecord(
+                    NemoMenuItemRecord(
                         id = level,
                         title = titleMap[level] ?: level,
                         icon = "filter",
@@ -239,8 +239,7 @@ fun LibraryLevelSelectionButton(
     onScrollToTop: () -> Unit,
     modifier: Modifier = Modifier,
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-    buttonSize: Dp = 48.dp,
-    backdrop: Backdrop? = null,
+    buttonSize: Dp = 44.dp,
     content: (@Composable () -> Unit)? = null
 ) {
     val items = rememberLibraryLevelMenuItems(
@@ -269,21 +268,17 @@ fun LibraryLevelSelectionButton(
         },
         contentWithOpen = if (useComposeResting) {
             { openMenu ->
-                FrostedLiquidGlassButton(
+                NemoTonalButton(
                     onClick = openMenu,
                     shape = CircleShape,
-                    backdrop = backdrop,
-                    hasLens = backdrop != null,
-                    chromaticAberration = false,
                     contentPadding = PaddingValues(0.dp),
-                    isInteractive = true,
                     modifier = Modifier.size(buttonSize)
                 ) {
-                    Canvas(modifier = Modifier.size(buttonSize)) {
+                    Canvas(modifier = Modifier.size(24.dp)) {
                         val cx = size.width / 2f
                         val cy = size.height / 2f
-                        val dotRadius = 3.6.dp.toPx()
-                        val spacing = 8.5.dp.toPx()
+                        val dotRadius = 2.4.dp.toPx()
+                        val spacing = 6.5.dp.toPx()
                         drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx - spacing, cy))
                         drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx, cy))
                         drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx + spacing, cy))
@@ -576,7 +571,6 @@ fun CollapsibleLibraryHeader(
     onScrollToTop: () -> Unit,
     isMenuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
-    backdrop: Backdrop?,
     selectedFilter: StudyFilter,
     onFilterSelected: (StudyFilter) -> Unit,
     searchQuery: String,
@@ -627,30 +621,75 @@ fun CollapsibleLibraryHeader(
 
     val currentBgHeight = statusBarTop + lerp(128.dp, 72.dp, collapseProgressState.value)
 
+    val levelMenuItems = rememberLibraryLevelMenuItems(
+        selectedLevel = selectedLevel,
+        countsByLevel = countsByLevel
+    )
+    val iconColor = MaterialTheme.colorScheme.onSurface
+
+    val isSharedHosted = rememberRegisterSharedHeader(
+        showBackButton = showBackButton,
+        onBack = onBack,
+        backButtonSize = 44.dp,
+        chromaticAberration = false,
+        trailingGroups = listOf(
+            SharedHeaderGroup(
+                key = "library_level_menu",
+                actions = listOf(
+                    SharedHeaderAction(
+                        key = "more",
+                        visualKey = "more",
+                        contentDescription = "",
+                        onClick = {},
+                        menu = SharedHeaderMenuSpec(
+                            items = levelMenuItems,
+                            onSelect = { item, _ ->
+                                onLevelSelected(item.id)
+                                onMenuExpandedChange(false)
+                                onScrollToTop()
+                            },
+                            onOpenChange = { open ->
+                                if (open != isMenuExpanded) {
+                                    onMenuExpandedChange(open)
+                                }
+                            },
+                        )
+                    ) {
+                        Canvas(modifier = Modifier.size(24.dp)) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val dotRadius = 2.4.dp.toPx()
+                            val spacing = 6.5.dp.toPx()
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx - spacing, cy))
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx, cy))
+                            drawCircle(color = iconColor, radius = dotRadius, center = Offset(cx + spacing, cy))
+                        }
+                    }
+                ),
+                style = NemoToolbarActionStyle.Separated
+            )
+        )
+    )
+
     Box(
         modifier = modifier.fillMaxWidth()
     ) {
         TopProgressiveBlurLayer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(currentBgHeight)
         )
-        if (showBackButton) {
+        if (!isSharedHosted && showBackButton) {
             Box(
                 modifier = Modifier
                     .padding(start = safeStart + 20.dp, top = statusBarTop + 6.dp)
                     .align(Alignment.TopStart)
             ) {
-                FrostedLiquidGlassButton(
+                NemoTonalButton(
                     onClick = onBack,
-                    backdrop = backdrop,
                     shape = CircleShape,
-                    hasLens = backdrop != null,
-                    chromaticAberration = false,
                     contentPadding = PaddingValues(0.dp),
-                    isInteractive = true,
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(
@@ -663,22 +702,23 @@ fun CollapsibleLibraryHeader(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .padding(end = safeEnd + 20.dp, top = statusBarTop + 6.dp)
-                .align(Alignment.TopEnd)
-        ) {
-            LibraryLevelSelectionButton(
-                selectedLevel = selectedLevel,
-                countsByLevel = countsByLevel,
-                onLevelSelected = onLevelSelected,
-                isExpanded = isMenuExpanded,
-                onExpandedChange = onMenuExpandedChange,
-                onScrollToTop = onScrollToTop,
-                isDark = isDark,
-                buttonSize = 48.dp,
-                backdrop = backdrop
-            )
+        if (!isSharedHosted) {
+            Box(
+                modifier = Modifier
+                    .padding(end = safeEnd + 20.dp, top = statusBarTop + 6.dp)
+                    .align(Alignment.TopEnd)
+            ) {
+                LibraryLevelSelectionButton(
+                    selectedLevel = selectedLevel,
+                    countsByLevel = countsByLevel,
+                    onLevelSelected = onLevelSelected,
+                    isExpanded = isMenuExpanded,
+                    onExpandedChange = onMenuExpandedChange,
+                    onScrollToTop = onScrollToTop,
+                    isDark = isDark,
+                    buttonSize = 44.dp
+                )
+            }
         }
 
         Box(
@@ -745,7 +785,6 @@ fun CollapsibleLibraryHeader(
                 onSearchQueryChange = onSearchQueryChange,
                 searchPlaceholder = searchPlaceholder,
                 collapseProgressProvider = { collapseProgressState.value },
-                backdrop = backdrop,
                 isDark = isDark,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -766,7 +805,6 @@ fun LibraryDiscoveryBar(
     modifier: Modifier = Modifier,
     collapseProgress: Float = 0f,
     collapseProgressProvider: (() -> Float)? = null,
-    backdrop: Backdrop? = null,
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f
 ) {
     val tabAllText = stringResource(R.string.lib_word_list_tab_all)
@@ -814,7 +852,6 @@ fun LibraryDiscoveryBar(
         searchQuery = searchQuery,
         onSearchQueryChange = onSearchQueryChange,
         searchPlaceholder = searchPlaceholder,
-        backdrop = backdrop,
         collapseProgress = collapseProgress,
         collapseProgressProvider = collapseProgressProvider,
         style = DiscoveryBarStyle(

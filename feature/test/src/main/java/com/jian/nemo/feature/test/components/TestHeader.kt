@@ -100,8 +100,7 @@ fun TestHeader(
             isFavorite = isFavorite,
             itemId = itemId,
             onToggleFavorite = onToggleFavorite,
-            onPause = onPause,
-            backdrop = null
+            onPause = onPause
         )
 
         val items = ActiveNativeTestMenuItems.value
@@ -112,7 +111,6 @@ fun TestHeader(
                 items = items,
                 buttonSize = 48.dp,
                 colorScheme = if (isDarkTheme) "dark" else "light",
-                menuWidth = 260.dp,
                 onSelect = { item, _ ->
                     ActiveNativeTestMenuActionHandler.value?.invoke(item.id)
                 },
@@ -125,7 +123,6 @@ fun TestHeader(
             NemoLiquidMenuButton(
                 isExpanded = menuExpanded,
                 onClick = { menuExpanded = !menuExpanded },
-                backdrop = null,
                 buttonSize = 48.dp
             )
         }

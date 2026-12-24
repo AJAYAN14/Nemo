@@ -10,6 +10,7 @@ data class DictionarySyncResult(
     val updatedWords: Int = 0,
     val updatedGrammars: Int = 0,
     val updatedWordRelations: Int = 0,
+    val updatedGrammarQuestions: Int = 0,
     val isFullSync: Boolean = false,
     val localVersion: Int = 0,
     val remoteVersion: Int = 0
@@ -65,4 +66,19 @@ data class GrammarExampleDto(
     @SerialName("translation") val translation: String,
     @SerialName("source") val source: String? = null,
     @SerialName("isDialog") val isDialog: Boolean = false
+)
+
+@Serializable
+data class RemoteGrammarTestQuestionDto(
+    @SerialName("id") val id: String,
+    @SerialName("level") val level: String,
+    @SerialName("target_grammar_id") val targetGrammarId: String,
+    @SerialName("target_usage_index") val targetUsageIndex: Int = 0,
+    @SerialName("type") val type: String = "CHOICE",
+    @SerialName("question") val question: String,
+    @SerialName("options") val options: List<String>,
+    @SerialName("correct_index") val correctIndex: Int,
+    @SerialName("explanation") val explanation: String = "",
+    @SerialName("is_delisted") val isDelisted: Boolean = false,
+    @SerialName("updated_at") val updatedAt: String? = null
 )

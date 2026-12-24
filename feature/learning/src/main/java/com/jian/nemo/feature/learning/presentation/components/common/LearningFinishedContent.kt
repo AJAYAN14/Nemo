@@ -88,12 +88,10 @@ import com.jian.nemo.core.designsystem.theme.NemoVibrantThemeColors
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.dialog.BonusMode
 import com.jian.nemo.core.ui.component.dialog.BonusStudyDialog
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.feature.learning.R
 import com.jian.nemo.feature.learning.presentation.components.dialogs.DailyAchievementShareDialog
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.dionsegijn.konfetti.compose.KonfettiView
@@ -1080,12 +1078,13 @@ private fun FinishedActionButtons(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onNextGroupClick,
                     backgroundColor = themePrimary,
                     shape = RoundedRectangle(16.dp),
                     elevation = 0.dp,
                     useSoftShadow = false,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
@@ -1112,13 +1111,13 @@ private fun FinishedActionButtons(
                     }
                 }
 
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onBackClick,
                     backgroundColor = restBtnBg,
                     shape = RoundedRectangle(16.dp),
                     elevation = 0.dp,
                     useSoftShadow = false,
-                    highlight = false,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(54.dp)
@@ -1151,13 +1150,13 @@ private fun FinishedActionButtons(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onBackClick,
                     backgroundColor = restBtnBg,
                     shape = RoundedRectangle(16.dp),
                     elevation = 0.dp,
                     useSoftShadow = false,
-                    highlight = false,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(54.dp)
@@ -1184,12 +1183,13 @@ private fun FinishedActionButtons(
                     }
                 }
 
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onNextGroupClick,
                     backgroundColor = themePrimary,
                     shape = RoundedRectangle(16.dp),
                     elevation = 0.dp,
                     useSoftShadow = false,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier
                         .weight(1f)
                         .height(54.dp)
@@ -1218,12 +1218,13 @@ private fun FinishedActionButtons(
             }
         }
     } else {
-        LiquidButton(
+        NemoSolidButton(
             onClick = onBackClick,
             backgroundColor = themePrimary,
             shape = RoundedRectangle(16.dp),
             elevation = 0.dp,
             useSoftShadow = false,
+            contentPadding = PaddingValues(0.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp)
@@ -1408,7 +1409,6 @@ private fun FinishedPreviewScaffold(
         darkTheme = isDark,
         themeColor = NemoVibrantThemeColors.DragonFruitPink
     ) {
-        val backdrop = rememberLayerBackdrop()
         val bgColor = if (isDark) LearningPalette.WaitingBgDark else LearningPalette.WaitingBgLight
 
         Box(
@@ -1419,7 +1419,6 @@ private fun FinishedPreviewScaffold(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(bgColor)
             ) {
                 LearningFinishedContent(
@@ -1445,18 +1444,13 @@ private fun FinishedPreviewScaffold(
                 title = "",
                 onBack = {},
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 chromaticAberration = false,
                 actions = {
-                    FrostedLiquidGlassButton(
+                    NemoTonalButton(
                         onClick = {},
-                        backdrop = backdrop,
                         shape = CircleShape,
-                        hasLens = true,
-                        chromaticAberration = false,
                         contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(

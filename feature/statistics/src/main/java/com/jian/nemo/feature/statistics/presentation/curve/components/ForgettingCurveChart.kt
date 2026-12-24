@@ -75,10 +75,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 
 /**
  * 遗忘曲线对比折线图组件
@@ -91,8 +88,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 @Composable
 fun ForgettingCurveChart(
     data: ForgettingCurveData,
-    modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null
+    modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val textMeasurer = rememberTextMeasurer()
@@ -155,7 +151,6 @@ fun ForgettingCurveChart(
     )
 
     var touchX by remember { mutableStateOf<Float?>(null) }
-    val chartBackdrop = rememberLayerBackdrop()
 
     BoxWithConstraints(
         modifier = modifier
@@ -212,7 +207,6 @@ fun ForgettingCurveChart(
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(chartBackdrop)
                 .pointerInput(data, chartLeft, chartRight, chartTop, chartBottom) {
                     awaitPointerEventScope {
                         var isStylusHoverActive = false
@@ -399,11 +393,9 @@ fun ForgettingCurveChart(
             }
         }
 
-        // ========== 悬浮 Tooltip (实验室同款带底色液态按钮) ==========
         if (activeTooltip != null) {
-            CurveLiquidTooltip(
+            CurveTooltip(
                 info = activeTooltip,
-                backdrop = chartBackdrop,
                 isDark = isDark,
                 userColor = userLineColor,
                 stageLabel = data.activeStage.label
@@ -500,9 +492,8 @@ private data class TooltipInfo(
 )
 
 @Composable
-private fun CurveLiquidTooltip(
+private fun CurveTooltip(
     info: TooltipInfo,
-    backdrop: Backdrop?,
     isDark: Boolean,
     userColor: Color,
     stageLabel: String
@@ -536,17 +527,11 @@ private fun CurveLiquidTooltip(
                 translationY = boxTop
             }
     ) {
-        FrostedLiquidGlassButton(
+        NemoTonalButton(
             onClick = {},
-            backdrop = backdrop,
-            surfaceColor = if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.3f),
+            containerColor = if (isDark) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface,
             shape = RoundedRectangle(16.dp),
-            border = BorderStroke(
-                1.dp,
-                if (isDark) Color.White.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.6f)
-            ),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            isInteractive = false
         ) {
             Column(
                 verticalArrangement = Arrangement.spacedBy(4.dp),

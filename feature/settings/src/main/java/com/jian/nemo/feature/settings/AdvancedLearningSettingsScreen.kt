@@ -56,8 +56,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.feature.settings.components.FloatingLiquidIsland
 import com.jian.nemo.feature.settings.components.LeechSentinelCard
 import com.jian.nemo.feature.settings.components.LiquidMemoryHud
@@ -65,8 +67,6 @@ import com.jian.nemo.feature.settings.components.RetentionPrecisionRuler
 import com.jian.nemo.feature.settings.components.StepPipelineEditor
 import com.jian.nemo.feature.settings.components.TemporalHorizonSection
 import com.jian.nemo.feature.settings.components.UnsavedChangesDialog
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.roundToInt
 
 /**
@@ -77,7 +77,7 @@ import kotlin.math.roundToInt
  * 2. 多维度语义色彩系统：赋予每个卡片模块贴合其物理隐喻的专属色系，告别单一紫色；
  * 3. 顶部操作栏集成一键「恢复默认设置」功能（仅非默认状态下显示，采用 30/48 比例与 Replay 图标）；
  * 4. 时间胶囊序号像素级绝对居中，阈值计数器与目标保留率均配备大号字号与机械翻牌物理动效；
- * 5. 悬浮操作岛改用全透明无底色液态玻璃（ClearLiquidGlassButton），实时透镜折射。
+ * 5. 悬浮操作岛采用纯实色胶囊容器与实色强调按钮。
  */
 private data class AlgorithmDraftBaseline(
     val learningSteps: String,
@@ -230,7 +230,6 @@ fun AdvancedLearningSettingsScreen(
     val backlogColor = if (isDark) SystemColors.GreenDark else SystemColors.Green
 
     val backgroundColor = MaterialTheme.colorScheme.background
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -259,11 +258,9 @@ fun AdvancedLearningSettingsScreen(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // 1. 底层页面滚动内容（被 backdrop 采样源录制，全屏贯穿至状态栏）
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
@@ -341,9 +338,8 @@ fun AdvancedLearningSettingsScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        val resetDesc = stringResource(R.string.settings_algorithm_btn_reset_desc)
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -357,41 +353,39 @@ fun AdvancedLearningSettingsScreen(
                     }
                 },
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded,
-                actions = {
-                    // 右侧一键「恢复默认」流体玻璃按钮：仅当非默认配置时显示，严格采用 30/48 比例与环形 Replay 图标
-                    AnimatedVisibility(
-                        visible = !isDefaultSettings,
-                        enter = fadeIn() + scaleIn(),
-                        exit = fadeOut() + scaleOut()
-                    ) {
-                        FrostedLiquidGlassButton(
-                            onClick = { showResetConfirmDialog = true },
-                            backdrop = backdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_replay_wght700),
-                                contentDescription = stringResource(R.string.settings_algorithm_btn_reset_desc),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                    }
+                trailingGroups = if (!isDefaultSettings) {
+                    listOf(
+                        SharedHeaderGroup(
+                            key = "settings_trailing",
+                            actions = listOf(
+                                SharedHeaderAction(
+                                    key = "reset",
+                                    visualKey = "reset",
+                                    contentDescription = resetDesc,
+                                    onClick = { showResetConfirmDialog = true }
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_replay_wght700),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            ),
+                            style = NemoToolbarActionStyle.Separated
+                        )
+                    )
+                } else {
+                    emptyList()
                 }
             )
         }
 
-        // 3. 底部流体悬浮操作岛 (有修改时以果冻弹簧滑出，应用按钮为全透明无底色液态玻璃)
         FloatingLiquidIsland(
             visible = hasUnsavedChanges,
             onApply = onSaveAndExit,
-            backdrop = backdrop,
             accentColor = retentionColor,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

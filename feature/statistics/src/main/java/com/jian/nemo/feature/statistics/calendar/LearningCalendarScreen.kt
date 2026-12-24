@@ -40,13 +40,13 @@ import com.jian.nemo.core.designsystem.theme.Rubik
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.statistics.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.util.Calendar
 
 /**
@@ -69,7 +69,6 @@ fun LearningCalendarScreen(
     var isMonthMode by remember { mutableStateOf(false) }
 
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val view = LocalView.current
@@ -79,11 +78,9 @@ fun LearningCalendarScreen(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // 1. 底层滚动内容（被 backdrop 采样源录制）
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -132,53 +129,62 @@ fun LearningCalendarScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
+            val modeLabel = if (isMonthMode) {
+                stringResource(R.string.stats_calendar_mode_month)
+            } else {
+                stringResource(R.string.stats_calendar_mode_week)
+            }
             CommonHeader(
                 title = stringResource(R.string.stats_calendar_title_screen),
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded,
-                actions = {
-                    FrostedLiquidGlassButton(
-                        onClick = {
-                            view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                            isMonthMode = !isMonthMode
-                        },
-                        backdrop = backdrop,
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
-                        modifier = Modifier.height(48.dp)
-                    ) {
-                        AnimatedContent(
-                            targetState = isMonthMode,
-                            transitionSpec = {
-                                if (targetState) {
-                                    (slideInVertically { height -> height } + fadeIn()) togetherWith
-                                            (slideOutVertically { height -> -height } + fadeOut())
-                                } else {
-                                    (slideInVertically { height -> -height } + fadeIn()) togetherWith
-                                            (slideOutVertically { height -> height } + fadeOut())
-                                }.using(SizeTransform(clip = false))
-                            },
-                            label = "calendarViewToggleText"
-                        ) { monthMode ->
-                            Text(
-                                text = if (monthMode) stringResource(R.string.stats_calendar_mode_month) else stringResource(R.string.stats_calendar_mode_week),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-                }
+                trailingGroups = listOf(
+                    SharedHeaderGroup(
+                        key = "calendar_trailing",
+                        actions = listOf(
+                            SharedHeaderAction(
+                                key = "toggle_mode",
+                                visualKey = "toggle_mode",
+                                contentDescription = modeLabel,
+                                onClick = {
+                                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                    isMonthMode = !isMonthMode
+                                }
+                            ) {
+                                AnimatedContent(
+                                    targetState = isMonthMode,
+                                    modifier = Modifier.padding(horizontal = 6.dp),
+                                    transitionSpec = {
+                                        if (targetState) {
+                                            (slideInVertically { height -> height } + fadeIn()) togetherWith
+                                                (slideOutVertically { height -> -height } + fadeOut())
+                                        } else {
+                                            (slideInVertically { height -> -height } + fadeIn()) togetherWith
+                                                (slideOutVertically { height -> height } + fadeOut())
+                                        }.using(SizeTransform(clip = false))
+                                    },
+                                    label = "calendarViewToggleText"
+                                ) { monthMode ->
+                                    Text(
+                                        text = if (monthMode) stringResource(R.string.stats_calendar_mode_month) else stringResource(R.string.stats_calendar_mode_week),
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        ),
+                        style = NemoToolbarActionStyle.Separated
+                    )
+                )
             )
         }
     }

@@ -29,8 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.ui.component.sheet.NemoPageBottomSheet
 import com.jian.nemo.core.ui.component.sheet.NemoSheetTopBar
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.jian.nemo.feature.settings.R
 
 /**
@@ -66,12 +64,10 @@ fun ChineseVoiceSelectionBottomSheet(
     NemoPageBottomSheet(
         onDismissed = onDismiss
     ) { slideOut ->
-        val sheetBackdrop = rememberLayerBackdrop()
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(sheetBackdrop)
                     .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     top = 72.dp,
@@ -147,7 +143,6 @@ fun ChineseVoiceSelectionBottomSheet(
             NemoSheetTopBar(
                 title = titleText,
                 onBack = slideOut,
-                backdrop = sheetBackdrop,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)

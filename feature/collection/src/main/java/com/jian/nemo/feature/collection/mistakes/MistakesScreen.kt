@@ -46,9 +46,6 @@ import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import androidx.compose.ui.graphics.Brush
 import com.jian.nemo.feature.collection.components.CollectionActionButton
 import com.jian.nemo.feature.collection.components.CollectionActionOverlay
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.animation.LocalNavAnimatedVisibilityScope
 import com.jian.nemo.core.ui.animation.LocalSharedTransitionScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -79,9 +76,6 @@ fun MistakesScreen(
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     var isMenuExpanded by remember { mutableStateOf(false) }
 
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val backdrop = rememberLayerBackdrop()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -92,13 +86,10 @@ fun MistakesScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-        // 1. 底层全量画布（滚动内容整体录入 backdrop，提供真实折射源）
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop, enabled = isTransitionSettled)
         ) {
-            // 底层实色背景（录入 backdrop，消除空白区域透明空洞）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -135,9 +126,7 @@ fun MistakesScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = activeBackdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -145,7 +134,6 @@ fun MistakesScreen(
                 title = stringResource(R.string.collection_mistakes_title_screen),
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                backdrop = activeBackdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded,
                 actions = {
@@ -153,14 +141,12 @@ fun MistakesScreen(
                         CollectionActionButton(
                             isExpanded = isMenuExpanded,
                             onClick = { isMenuExpanded = !isMenuExpanded },
-                            backdrop = null
                         )
                     }
                 }
             )
         }
 
-        // 3. 页面同级液态悬浮菜单浮层 (同级兄弟节点采样 backdrop，彻底激活真实物理透镜折射)
         CollectionActionOverlay(
             isVisible = isMenuExpanded,
             onDismiss = { isMenuExpanded = false },
@@ -170,7 +156,6 @@ fun MistakesScreen(
             onClearAll = viewModel::clearAllWrongAnswers,
             onClearWords = viewModel::clearAllWordMistakes,
             onClearGrammars = viewModel::clearAllGrammarMistakes,
-            backdrop = backdrop
         )
         }
     }

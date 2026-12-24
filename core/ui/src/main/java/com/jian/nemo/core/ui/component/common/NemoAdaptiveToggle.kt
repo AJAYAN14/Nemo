@@ -5,21 +5,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
 import com.jian.nemo.core.domain.repository.ToggleStyle
-import com.jian.nemo.core.ui.component.liquid.LiquidToggle
+import com.jian.nemo.core.ui.component.surface.NemoSolidToggle
 
 /**
- * 自适应开关控件 (Adaptive Toggle)
- *
- * 根据传入的 [ToggleStyle] 或当前全局设置，自适应渲染为：
- * - [ToggleStyle.LIQUID_GLASS]: 液态玻璃质感开关
- * - [ToggleStyle.GOOEY]: 液态拉伸果冻物理开关
- *
- * @param checked 当前是否开启
- * @param onCheckedChange 开关改变回调
- * @param modifier 修饰符
- * @param style 开关视觉风格，默认为 LIQUID_GLASS
- * @param enabled 是否可用
- * @param activeColor 开启状态的激活高亮颜色
+ * 自适应开关控件，统一渲染为纯实色非玻璃物理开关。
  */
 @Composable
 fun NemoAdaptiveToggle(
@@ -28,15 +17,16 @@ fun NemoAdaptiveToggle(
     modifier: Modifier = Modifier,
     style: ToggleStyle = ToggleStyle.LIQUID_GLASS,
     enabled: Boolean = true,
-    activeColor: Color = NemoPrimary
+    activeColor: Color = NemoPrimary,
 ) {
     when (style) {
         ToggleStyle.LIQUID_GLASS -> {
-            LiquidToggle(
+            NemoSolidToggle(
                 checked = checked,
-                onCheckedChange = { if (enabled) onCheckedChange(it) },
+                onCheckedChange = onCheckedChange,
                 modifier = modifier,
-                accentColor = activeColor
+                enabled = enabled,
+                accentColor = activeColor,
             )
         }
         ToggleStyle.GOOEY -> {
@@ -45,7 +35,7 @@ fun NemoAdaptiveToggle(
                 onCheckedChange = onCheckedChange,
                 modifier = modifier,
                 enabled = enabled,
-                activeColor = activeColor
+                activeColor = activeColor,
             )
         }
     }

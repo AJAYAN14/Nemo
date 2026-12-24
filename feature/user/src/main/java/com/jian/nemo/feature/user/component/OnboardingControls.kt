@@ -65,7 +65,7 @@ import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.designsystem.theme.MPlusRounded1c
 import com.jian.nemo.core.designsystem.theme.Nunito
 import com.jian.nemo.core.designsystem.theme.OnboardingPalette
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.feature.user.R
 
 data class TierDockOption(
@@ -520,13 +520,12 @@ fun OnboardingBottomCtaBar(
             ) + fadeOut(tween(150)) + scaleOut(targetScale = 0.88f, animationSpec = tween(180))
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onBackClick,
                     backgroundColor = backBg,
                     shape = Capsule(),
                     elevation = 4.dp,
                     enabled = !isLoading,
-                    isInteractive = !isLoading,
                     modifier = Modifier
                         .width(96.dp)
                         .height(54.dp)
@@ -543,13 +542,12 @@ fun OnboardingBottomCtaBar(
             }
         }
 
-        LiquidButton(
+        NemoSolidButton(
             onClick = onPrimaryClick,
             backgroundColor = primaryTint,
             shape = Capsule(),
             elevation = 6.dp,
             enabled = primaryEnabled && !isLoading,
-            isInteractive = primaryEnabled && !isLoading,
             modifier = Modifier
                 .weight(1f)
                 .height(54.dp)

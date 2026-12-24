@@ -114,19 +114,16 @@ import com.jian.nemo.core.designsystem.theme.SettingsPalette
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
-import com.jian.nemo.core.ui.component.liquid.LiquidToggle
+import com.jian.nemo.core.ui.component.surface.NemoSolidToggle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.core.ui.modifier.tiltOnPress
 import com.jian.nemo.feature.settings.components.LocalSettingIconStyle
 import com.jian.nemo.feature.settings.components.PremiumCard
 import com.jian.nemo.feature.settings.components.SettingsSectionTitle
 import com.jian.nemo.feature.settings.components.SquircleSettingItem
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.dionsegijn.konfetti.compose.KonfettiView
@@ -371,9 +368,6 @@ fun AboutScreen(
     }
 
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
-    val backdrop = rememberLayerBackdrop()
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val paperTextureCache = remember { ArtisticPaperTextureCache() }
@@ -434,8 +428,7 @@ fun AboutScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled),
+                    .fillMaxSize(),
                 contentAlignment = Alignment.TopCenter
             ) {
                 Box(
@@ -496,7 +489,7 @@ fun AboutScreen(
                             },
                             showDivider = true,
                             trailing = {
-                                LiquidToggle(
+                                NemoSolidToggle(
                                     checked = aboutUiState.checkUpdateOnStartup,
                                     onCheckedChange = { next ->
                                         viewModel.setCheckUpdateOnStartup(next)
@@ -765,7 +758,6 @@ fun AboutScreen(
             }
 
             TopProgressiveBlurContainer(
-                backdrop = activeBackdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
             ) {
@@ -773,7 +765,6 @@ fun AboutScreen(
                     title = stringResource(R.string.settings_about_title_screen),
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = activeBackdrop,
                     backButtonSize = 48.dp,
                     showBackButton = !isEmbedded
                 )

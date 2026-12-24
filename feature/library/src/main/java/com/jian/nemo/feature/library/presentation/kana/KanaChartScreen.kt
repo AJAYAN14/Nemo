@@ -5,12 +5,8 @@ import android.util.LruCache
 import com.jian.nemo.core.designsystem.theme.LearningPalette
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.createInteractiveHighlightRuntimeShader
-import com.jian.nemo.core.ui.component.liquid.resolveShapeBorderMask
-import com.jian.nemo.core.ui.component.liquid.resolveShapeFillMask
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -141,8 +137,9 @@ import androidx.compose.ui.util.lerp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.compose.runtime.collectAsState
 import com.jian.nemo.core.designsystem.theme.NotoSerifJP
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.library.R
 import kotlinx.coroutines.Job
@@ -269,9 +266,6 @@ fun KanaChartScreen(
     val playingAudioId by viewModel.playingAudioId.collectAsState()
 
     val sectionOrder = remember { mapOf("seion" to 0, "dakuon" to 1, "yoon" to 2) }
-    val backdrop = rememberLayerBackdrop()
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val textMeasurer = rememberTextMeasurer(cacheSize = 256)
@@ -316,7 +310,6 @@ fun KanaChartScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (isTransitionSettled) Modifier.layerBackdrop(backdrop) else Modifier)
                 .background(backgroundColor),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -499,59 +492,68 @@ fun KanaChartScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = activeBackdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
+            val toggleDesc = stringResource(R.string.kana_btn_toggle_type)
+            val toggleLabel = if (currentType == 0) {
+                stringResource(R.string.kana_tab_hiragana)
+            } else {
+                stringResource(R.string.kana_tab_katakana)
+            }
+            val toggleFg = if (currentType == 0) {
+                if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
+            } else {
+                SystemColors.Pink
+            }
             CommonHeader(
                 title = stringResource(R.string.kana_chart_title),
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                backdrop = activeBackdrop,
                 backButtonSize = 48.dp,
-                actions = {
-                    val toggleFg = if (currentType == 0) {
-                        if (isDark) SystemColors.IndigoDark else SystemColors.Indigo
-                    } else {
-                        if (isDark) SystemColors.Pink else SystemColors.Pink
-                    }
-                    FrostedLiquidGlassButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            currentType = if (currentType == 0) 1 else 0
-                        },
-                        backdrop = activeBackdrop,
-                        contentPadding = PaddingValues(horizontal = 16.dp),
-                        isInteractive = true,
-                        modifier = Modifier.height(48.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_swap_horiz_wght700),
-                                contentDescription = stringResource(R.string.kana_btn_toggle_type),
-                                modifier = Modifier
-                                    .size(28.dp)
-                                    .graphicsLayer { rotationZ = swapIconRotation.value },
-                                tint = toggleFg
-                            )
-                            Text(
-                                text = if (currentType == 0) stringResource(R.string.kana_tab_hiragana) else stringResource(R.string.kana_tab_katakana),
-                                style = MaterialTheme.typography.labelLarge.copy(
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black
-                                ),
-                                color = toggleFg,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
+                trailingGroups = listOf(
+                    SharedHeaderGroup(
+                        key = "kana_trailing",
+                        actions = listOf(
+                            SharedHeaderAction(
+                                key = "toggle_kana_type",
+                                visualKey = "toggle_kana_type",
+                                contentDescription = toggleDesc,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    currentType = if (currentType == 0) 1 else 0
+                                }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_swap_horiz_wght700),
+                                        contentDescription = null,
+                                        modifier = Modifier
+                                            .size(28.dp)
+                                            .graphicsLayer { rotationZ = swapIconRotation.value },
+                                        tint = toggleFg
+                                    )
+                                    Text(
+                                        text = toggleLabel,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontSize = 16.sp,
+                                            fontWeight = FontWeight.Black
+                                        ),
+                                        color = toggleFg,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+                        ),
+                        style = NemoToolbarActionStyle.Separated
+                    )
+                )
             )
         }
 
@@ -586,15 +588,13 @@ fun KanaChartScreen(
                         if (isDark) Color.White.copy(alpha = 0.7f) else colorScheme.onSurfaceVariant
                     }
 
-                    FrostedLiquidGlassButton(
+                    NemoTonalButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             currentSection = sectionKey
                         },
-                        backdrop = activeBackdrop,
-                        surfaceColor = if (isSelected) selectedSurface else unselectedSurface,
+                        containerColor = if (isSelected) selectedSurface else unselectedSurface,
                         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                        isInteractive = true,
                         modifier = Modifier.height(46.dp)
                     ) {
                         Row(
@@ -1401,17 +1401,8 @@ private class KanaCardSurfaceNode(
                 clipPathDirty = true
             }
 
-            val canUseMask = widthPx in 1..480 && heightPx in 1..480
-            fillMask = if (hasVisibleBg && canUseMask) {
-                resolveShapeFillMask(shape, widthPx, heightPx, layoutDirection, this)
-            } else {
-                null
-            }
-            borderMask = if (canUseMask && strokeWidthPx > 0f && hasSolidBorder && borderColor.alpha > 0f) {
-                resolveShapeBorderMask(shape, widthPx, heightPx, strokeWidthPx, layoutDirection, this)
-            } else {
-                null
-            }
+            fillMask = null
+            borderMask = null
             fallbackFillOutline = if (hasVisibleBg && fillMask == null) {
                 shape.createOutline(size, layoutDirection, this@draw)
             } else {
@@ -1625,38 +1616,6 @@ private class KanaCardSurfaceNode(
     }
 
     private fun DrawScope.drawPressedHighlight(progress: Float, position: Offset) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (!highlightShaderInitialized) {
-                highlightShaderInitialized = true
-                val shader = createInteractiveHighlightRuntimeShader()
-                highlightRuntimeShader = shader
-                highlightShaderBrush = shader?.let { ShaderBrush(it) }
-            }
-            val shader = highlightRuntimeShader
-            val brush = highlightShaderBrush
-            if (shader != null && brush != null) {
-                drawRect(
-                    color = Color.White.copy(alpha = 0.02f * progress),
-                    blendMode = BlendMode.Plus
-                )
-                shader.setFloatUniform("size", size.width, size.height)
-                shader.setColorUniform(
-                    "color",
-                    android.graphics.Color.valueOf(1f, 1f, 1f, 0.05f * progress).toArgb()
-                )
-                shader.setFloatUniform("radius", size.minDimension * 1.5f)
-                shader.setFloatUniform(
-                    "position",
-                    position.x.fastCoerceIn(0f, size.width),
-                    position.y.fastCoerceIn(0f, size.height)
-                )
-                drawRect(
-                    brush = brush,
-                    blendMode = BlendMode.Plus
-                )
-                return
-            }
-        }
         drawRect(
             color = Color.White.copy(alpha = 0.03f * progress),
             blendMode = BlendMode.Plus
@@ -1730,10 +1689,9 @@ private fun KanaHeaderHiraganaPreview() {
                 backgroundColor = Color.Transparent,
                 backButtonSize = 48.dp,
                 actions = {
-                    FrostedLiquidGlassButton(
+                    NemoTonalButton(
                         onClick = {},
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        isInteractive = true,
                         modifier = Modifier.height(48.dp)
                     ) {
                         Row(
@@ -1779,10 +1737,9 @@ private fun KanaHeaderKatakanaPreview() {
                 backgroundColor = Color.Transparent,
                 backButtonSize = 48.dp,
                 actions = {
-                    FrostedLiquidGlassButton(
+                    NemoTonalButton(
                         onClick = {},
                         contentPadding = PaddingValues(horizontal = 16.dp),
-                        isInteractive = true,
                         modifier = Modifier.height(48.dp)
                     ) {
                         Row(

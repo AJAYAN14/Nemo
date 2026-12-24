@@ -1,13 +1,10 @@
 package com.jian.nemo.feature.statistics.navigation
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
+import com.jian.nemo.core.ui.animation.SubScreenContainer
 import com.jian.nemo.core.ui.navigation.NavDestination
 import com.jian.nemo.feature.statistics.StatisticsScreen
 import com.jian.nemo.feature.statistics.HistoricalStatisticsScreen
@@ -18,17 +15,7 @@ import com.jian.nemo.feature.statistics.presentation.dashboard.LeechManagementSc
  */
 fun NavGraphBuilder.statisticsScreen(navController: NavHostController) {
     composable(route = NavDestination.STATISTICS) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    compositingStrategy = if (transition.currentState != transition.targetState) {
-                        CompositingStrategy.Offscreen
-                    } else {
-                        CompositingStrategy.Auto
-                    }
-                }
-        ) {
+        SubScreenContainer(backgroundColor = Color.Transparent) {
             StatisticsScreen(
                 onBack = { navController.popBackStack() },
                 onNavigateToWordDetail = { wordId ->
@@ -47,15 +34,17 @@ fun NavGraphBuilder.statisticsScreen(navController: NavHostController) {
  */
 fun NavGraphBuilder.historicalStatisticsScreen(navController: NavHostController) {
     composable(route = NavDestination.HISTORICAL_STATISTICS) {
-        HistoricalStatisticsScreen(
-            onBack = { navController.popBackStack() },
-            onNavigateToWordDetail = { wordId ->
-                navController.navigate(NavDestination.wordDetail(wordId))
-            },
-            onNavigateToGrammarDetail = { grammarId ->
-                navController.navigate(NavDestination.grammarDetail(grammarId))
-            }
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            HistoricalStatisticsScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToWordDetail = { wordId ->
+                    navController.navigate(NavDestination.wordDetail(wordId))
+                },
+                onNavigateToGrammarDetail = { grammarId ->
+                    navController.navigate(NavDestination.grammarDetail(grammarId))
+                }
+            )
+        }
     }
 }
 
@@ -64,15 +53,17 @@ fun NavGraphBuilder.historicalStatisticsScreen(navController: NavHostController)
  */
 fun NavGraphBuilder.leechManagementScreen(navController: NavHostController) {
     composable(route = NavDestination.LEECH_MANAGEMENT) {
-        LeechManagementScreen(
-            onBack = { navController.popBackStack() },
-            onNavigateToWordDetail = { wordId ->
-                navController.navigate(NavDestination.wordDetail(wordId))
-            },
-            onNavigateToGrammarDetail = { grammarId ->
-                navController.navigate(NavDestination.grammarDetail(grammarId))
-            }
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            LeechManagementScreen(
+                onBack = { navController.popBackStack() },
+                onNavigateToWordDetail = { wordId ->
+                    navController.navigate(NavDestination.wordDetail(wordId))
+                },
+                onNavigateToGrammarDetail = { grammarId ->
+                    navController.navigate(NavDestination.grammarDetail(grammarId))
+                }
+            )
+        }
     }
 }
 
@@ -102,9 +93,11 @@ fun NavHostController.navigateToLeechManagement() {
  */
 fun NavGraphBuilder.forgettingCurveScreen(navController: NavHostController) {
     composable(route = NavDestination.FORGETTING_CURVE) {
-        com.jian.nemo.feature.statistics.presentation.curve.ForgettingCurveScreen(
-            onBack = { navController.popBackStack() }
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            com.jian.nemo.feature.statistics.presentation.curve.ForgettingCurveScreen(
+                onBack = { navController.popBackStack() }
+            )
+        }
     }
 }
 

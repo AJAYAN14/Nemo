@@ -56,11 +56,9 @@ import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.UserPalette
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.feature.user.component.KanaWaveBackground
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @Composable
 fun InitialSyncScreen(
@@ -94,7 +92,6 @@ internal fun InitialSyncContent(
     onLogout: () -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val backdrop = rememberLayerBackdrop()
     val isPreview = LocalInspectionMode.current
 
     val pageBgColor = if (isDark) UserPalette.AuthBgDark else UserPalette.AuthBgLight
@@ -117,7 +114,6 @@ internal fun InitialSyncContent(
                     .fillMaxWidth()
                     .height(340.dp)
                     .align(Alignment.TopCenter)
-                    .layerBackdrop(backdrop)
             )
         }
 
@@ -247,11 +243,10 @@ internal fun InitialSyncContent(
                         .fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    ColoredLiquidGlassButton(
+                    NemoColoredSolidButton(
                         onClick = onRetry,
-                        backdrop = backdrop,
-                        tint = primaryTint,
-                        isInteractive = !uiState.isLoggingOut,
+                        containerColor = primaryTint,
+                        enabled = !uiState.isLoggingOut,
                         shape = RoundedRectangle(16.dp),
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier
@@ -279,10 +274,9 @@ internal fun InitialSyncContent(
                         }
                     }
 
-                    FrostedLiquidGlassButton(
+                    NemoTonalButton(
                         onClick = onLogout,
-                        backdrop = backdrop,
-                        isInteractive = !uiState.isLoggingOut,
+                        enabled = !uiState.isLoggingOut,
                         shape = RoundedRectangle(16.dp),
                         contentPadding = PaddingValues(0.dp),
                         modifier = Modifier

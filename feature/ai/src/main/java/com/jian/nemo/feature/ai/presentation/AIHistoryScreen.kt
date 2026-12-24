@@ -45,14 +45,14 @@ import com.jian.nemo.core.domain.model.AIExerciseHistory
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.ai.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -71,7 +71,6 @@ fun AIHistoryScreen(
     val colorScheme = MaterialTheme.colorScheme
     val isDark = colorScheme.background.luminance() < 0.5f
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -92,7 +91,6 @@ fun AIHistoryScreen(
                     onStartPractice = onNavigateBack,
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(backdrop)
                         .background(backgroundColor)
                         .padding(top = statusBarTop + 60.dp, bottom = navBarBottom)
                 )
@@ -102,7 +100,6 @@ fun AIHistoryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(backdrop)
                         .background(backgroundColor),
                     contentAlignment = Alignment.TopCenter
                 ) {
@@ -149,7 +146,6 @@ fun AIHistoryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(backdrop)
                         .background(backgroundColor),
                     contentAlignment = Alignment.TopCenter
                 ) {
@@ -176,8 +172,8 @@ fun AIHistoryScreen(
                 }
             }
 
+            val clearDesc = stringResource(R.string.learn_ai_history_cd_clear)
             TopProgressiveBlurContainer(
-                backdrop = backdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
             ) {
@@ -185,26 +181,31 @@ fun AIHistoryScreen(
                     title = stringResource(R.string.learn_ai_history_title),
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
                     backButtonSize = 48.dp,
-                    actions = {
-                        if (historyList.isNotEmpty()) {
-                            FrostedLiquidGlassButton(
-                                onClick = { showClearConfirm = true },
-                                backdrop = backdrop,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(0.dp),
-                                isInteractive = true,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_delete_wght700),
-                                    contentDescription = stringResource(R.string.learn_ai_history_cd_clear),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
+                    trailingGroups = if (historyList.isNotEmpty()) {
+                        listOf(
+                            SharedHeaderGroup(
+                                key = "ai_trailing",
+                                actions = listOf(
+                                    SharedHeaderAction(
+                                        key = "clear",
+                                        visualKey = "clear",
+                                        contentDescription = clearDesc,
+                                        onClick = { showClearConfirm = true }
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_delete_wght700),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                ),
+                                style = NemoToolbarActionStyle.Separated
+                            )
+                        )
+                    } else {
+                        emptyList()
                     }
                 )
             }
@@ -438,10 +439,11 @@ private fun ExerciseDetailPreviewCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onOpenDetail,
                     backgroundColor = colorScheme.primary,
                     shape = CircleShape,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.height(48.dp)
                 ) {
                     Row(
@@ -640,10 +642,11 @@ private fun EmptyHistoryView(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            LiquidButton(
+            NemoSolidButton(
                 onClick = onStartPractice,
                 backgroundColor = colorScheme.primary,
                 shape = CircleShape,
+                contentPadding = PaddingValues(0.dp),
                 modifier = if (isTablet) {
                     Modifier.height(50.dp)
                 } else {

@@ -15,15 +15,14 @@ import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.common.NemoLiquidMenuButton
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidMenuTrigger
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.feature.collection.R
-import com.kyant.backdrop.Backdrop
 
 /**
  * 全局共享的活跃原生收藏/错题菜单项清单
  */
-internal val ActiveNativeCollectionMenuItems = mutableStateOf<List<GlassMenuItemRecord>>(emptyList())
+internal val ActiveNativeCollectionMenuItems = mutableStateOf<List<NemoMenuItemRecord>>(emptyList())
 
 /**
  * 全局共享的活跃原生收藏/错题菜单选项动作分发回调
@@ -49,10 +48,6 @@ fun CollectionActionOverlay(
     onClearWords: () -> Unit,
     onClearGrammars: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
-    blurRadius: Dp = 12.dp,
-    refractionHeightRatio: Float = 0.10f,
-    refractionAmountRatio: Float = 0.20f
 ) {
     var showClearAllDialog by remember { mutableStateOf(false) }
     var showClearWordsDialog by remember { mutableStateOf(false) }
@@ -64,21 +59,21 @@ fun CollectionActionOverlay(
 
     val nativeItems = remember(wordCount, grammarCount, titleSuffix, titleClearAll, titleClearWords, titleClearGrammars) {
         listOf(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "clear_all",
                 title = titleClearAll,
                 icon = "trash",
                 destructive = true
             ),
-            GlassMenuItemRecord(separator = true),
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(separator = true),
+            NemoMenuItemRecord(
                 id = "clear_words",
                 title = titleClearWords,
                 icon = "trash",
                 destructive = true,
                 disabled = wordCount <= 0
             ),
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "clear_grammars",
                 title = titleClearGrammars,
                 icon = "folder",
@@ -154,7 +149,6 @@ fun CollectionActionButton(
     isExpanded: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
     buttonSize: Dp = 48.dp,
     content: (@Composable () -> Unit)? = null
 ) {
@@ -182,14 +176,10 @@ fun CollectionActionButton(
             },
             contentWithOpen = if (useComposeResting) {
                 { openMenu ->
-                    FrostedLiquidGlassButton(
+                    NemoTonalButton(
                         onClick = openMenu,
                         shape = CircleShape,
-                        backdrop = backdrop,
-                        hasLens = backdrop != null,
-                        chromaticAberration = false,
                         contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
                         modifier = Modifier.size(buttonSize)
                     ) {
                         Canvas(modifier = Modifier.size(buttonSize)) {
@@ -213,7 +203,6 @@ fun CollectionActionButton(
             isExpanded = isExpanded,
             onClick = onClick,
             modifier = modifier,
-            backdrop = backdrop,
             buttonSize = buttonSize,
             content = content
         )

@@ -49,11 +49,11 @@ import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.designsystem.theme.*
 import com.jian.nemo.core.ui.component.AvatarImage
 import com.jian.nemo.core.ui.component.NemoDialog
-import com.jian.nemo.core.ui.component.liquid.LiquidToggle
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidCapsuleMenuTrigger
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
-import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoSolidToggle
 import com.jian.nemo.feature.settings.components.*
 import java.text.SimpleDateFormat
 import java.util.*
@@ -505,15 +505,15 @@ private fun UserProfileRow(
                 else Color.Transparent
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // 头像代替 Icon
         AvatarImage(
             username = username,
             avatarPath = avatarPath,
-            size = 42.dp,
-            shape = RoundedRectangle(12.dp),
+            size = 36.dp,
+            shape = RoundedRectangle(10.dp),
             modifier = Modifier
         )
 
@@ -593,9 +593,9 @@ private fun SettingsSplitEmptyState(
 @Composable
 private fun SettingsCapsuleMenuButton(
     label: String,
-    items: List<GlassMenuItemRecord>,
+    items: List<NemoMenuItemRecord>,
     useDarkTheme: Boolean,
-    onSelect: (GlassMenuItemRecord) -> Unit
+    onSelect: (NemoMenuItemRecord) -> Unit
 ) {
     NemoNativeLiquidCapsuleMenuTrigger(
         items = items,
@@ -623,7 +623,7 @@ private fun SettingsCapsuleMenuButton(
                 imageVector = Icons.Rounded.UnfoldMore,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(14.dp)
             )
         }
     }
@@ -678,7 +678,7 @@ private fun LazyListScope.settingsListItems(
                     onClick = onOpenAccountOrLogin
                 )
                 HorizontalDivider(
-                    modifier = Modifier.padding(start = 74.dp),
+                    modifier = Modifier.padding(start = 68.dp),
                     color = MaterialTheme.colorScheme.outline,
                     thickness = 0.5.dp
                 )
@@ -734,7 +734,7 @@ private fun LazyListScope.settingsListItems(
         CompactSectionTitle(stringResource(R.string.settings_section_title_learning))
         PremiumCard {
             val dailyGoalItems = listOf(5, 10, 20, 30, 50).map { goal ->
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = goal.toString(),
                     title = stringResource(R.string.settings_components_format_word_goal, goal),
                     checked = uiState.dailyGoal == goal
@@ -759,7 +759,7 @@ private fun LazyListScope.settingsListItems(
             )
 
             val grammarGoalItems = listOf(5, 10, 15, 20, 25).map { goal ->
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = goal.toString(),
                     title = stringResource(R.string.settings_components_format_grammar_goal, goal),
                     checked = uiState.grammarDailyGoal == goal
@@ -792,7 +792,7 @@ private fun LazyListScope.settingsListItems(
                     6 -> stringResource(R.string.settings_components_reset_hour_6am)
                     else -> "${hour}:00"
                 }
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = hour.toString(),
                     title = label,
                     checked = uiState.learningDayResetHour == hour
@@ -823,11 +823,10 @@ private fun LazyListScope.settingsListItems(
                 clickable = false,
                 showDivider = true,
                 trailing = {
-                    LiquidToggle(
+                    NemoSolidToggle(
                         checked = uiState.isRandomNewContentEnabled,
                         onCheckedChange = onRequestToggleRandomNewContent,
-                        accentColor = MaterialTheme.colorScheme.primary,
-                        optimisticToggle = false
+                        accentColor = MaterialTheme.colorScheme.primary
                     )
                 }
             )

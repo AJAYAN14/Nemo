@@ -42,7 +42,12 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jian.nemo.core.designsystem.theme.LearningPalette
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.sheet.NemoModalBottomSheet
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceCard
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceCardDark
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceBackground
@@ -51,9 +56,6 @@ import com.jian.nemo.core.ui.component.dialog.TypingPracticeDialog
 import com.jian.nemo.feature.library.presentation.category.components.CategoryWordCard
 import com.jian.nemo.feature.library.presentation.category.components.getThemeColorForCategory
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidGlassButton
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,26 +96,32 @@ fun CategoryCardBrowseScreen(
 
     Scaffold(
         topBar = {
+            val answerSheetDesc = stringResource(R.string.learn_category_desc_answer_sheet)
             com.jian.nemo.core.ui.component.common.CommonHeader(
                 title = titleWithCount,
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                actions = {
-                    FrostedLiquidGlassButton(
-                        onClick = { showAnswerSheetDrawer = true },
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ViewList,
-                            contentDescription = stringResource(R.string.learn_category_desc_answer_sheet),
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(32.dp)
-                        )
-                    }
-                }
+                trailingGroups = listOf(
+                    SharedHeaderGroup(
+                        key = "category_trailing",
+                        actions = listOf(
+                            SharedHeaderAction(
+                                key = "answer_sheet",
+                                visualKey = "answer_sheet",
+                                contentDescription = answerSheetDesc,
+                                onClick = { showAnswerSheetDrawer = true }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.ViewList,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                        ),
+                        style = NemoToolbarActionStyle.Separated
+                    )
+                )
             )
         }
     ) { paddingValues ->
@@ -347,12 +355,11 @@ fun CategoryCardBrowseActionButtons(
         val prevTint = if (hasPrevious) themeColor else disabledColor
         val nextTint = if (hasNext) themeColor else disabledColor
 
-        // 向后翻页按钮 (48dp 规格液态玻璃磨砂按钮，无折射)
-        FrostedLiquidGlassButton(
+        NemoTonalButton(
             onClick = { if (hasPrevious) onPrevious() },
+            enabled = hasPrevious,
             shape = CircleShape,
             contentPadding = PaddingValues(0.dp),
-            isInteractive = hasPrevious,
             modifier = Modifier.size(48.dp)
         ) {
             Icon(
@@ -363,15 +370,13 @@ fun CategoryCardBrowseActionButtons(
             )
         }
 
-        // 跟打练习按钮 (48dp 高度胶囊液态玻璃按钮，无折射)
-        LiquidGlassButton(
+        NemoTonalButton(
             onClick = onPractice,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp),
-            surfaceColor = themeColor.copy(alpha = 0.85f),
+            containerColor = themeColor.copy(alpha = 0.85f),
             shape = CircleShape,
-            isInteractive = true,
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 0.dp)
         ) {
             Box(
@@ -387,12 +392,11 @@ fun CategoryCardBrowseActionButtons(
             }
         }
 
-        // 向前翻页按钮 (48dp 规格液态玻璃磨砂按钮，无折射)
-        FrostedLiquidGlassButton(
+        NemoTonalButton(
             onClick = { if (hasNext) onNext() },
+            enabled = hasNext,
             shape = CircleShape,
             contentPadding = PaddingValues(0.dp),
-            isInteractive = hasNext,
             modifier = Modifier.size(48.dp)
         ) {
             Icon(
@@ -419,14 +423,15 @@ private fun TintedSquircleIconButton(
     val containerColor = if (enabled) themeColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
     val contentColor = if (enabled) themeColor else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
 
-    LiquidButton(
+    NemoSolidButton(
         onClick = onClick,
         modifier = modifier,
+        enabled = enabled,
         backgroundColor = containerColor,
         shape = RoundedRectangle(20.dp),
         elevation = if (enabled) 4.dp else 0.dp,
         useSoftShadow = enabled,
-        isInteractive = enabled
+        contentPadding = PaddingValues(0.dp)
     ) {
         Icon(
             imageVector = icon,

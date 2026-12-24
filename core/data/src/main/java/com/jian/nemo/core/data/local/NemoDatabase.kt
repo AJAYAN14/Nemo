@@ -29,9 +29,10 @@ import com.jian.nemo.core.data.local.entity.*
         AIReadingHistoryEntity::class,
         WordRelationEntity::class,
         SyncOutboxEntity::class,
-        StudyRecordShardEntity::class
+        StudyRecordShardEntity::class,
+        GrammarTestQuestionEntity::class
     ],
-    version = 27,
+    version = 28,
     exportSchema = true
 )
 abstract class NemoDatabase : RoomDatabase() {
@@ -56,6 +57,7 @@ abstract class NemoDatabase : RoomDatabase() {
     abstract fun wordRelationDao(): WordRelationDao
     abstract fun syncOutboxDao(): SyncOutboxDao
     abstract fun studyRecordShardDao(): StudyRecordShardDao
+    abstract fun grammarTestQuestionDao(): GrammarTestQuestionDao
 
     open suspend fun clearUserDataTables() {
         withTransaction {

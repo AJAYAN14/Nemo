@@ -42,15 +42,16 @@ import com.jian.nemo.core.domain.model.ReadingVocabulary
 import androidx.compose.ui.tooling.preview.Preview
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.NemoRoundCheckbox
 import android.content.res.Configuration
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSegmentedControl
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import androidx.compose.ui.platform.LocalConfiguration
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Brush
 import com.jian.nemo.core.ui.component.speaker.SpeakerButton
 import com.jian.nemo.feature.ai.R
@@ -109,10 +110,7 @@ fun AIReadingScreen(
 
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val backdrop = rememberLayerBackdrop()
     val containerBg = colorScheme.background
-
-    val effectiveBackdrop = backdrop
 
     CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
         Box(
@@ -120,11 +118,9 @@ fun AIReadingScreen(
                 .fillMaxSize()
                 .background(containerBg)
         ) {
-        // 1. 底层页面滚动内容（被 backdrop 采样源录制，全屏贯穿至状态栏）
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(containerBg)
         ) {
             when {
@@ -164,9 +160,9 @@ fun AIReadingScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+        val historyDesc = stringResource(R.string.learn_reading_desc_history)
+        val settingsDesc = stringResource(R.string.learn_reading_desc_settings)
         TopProgressiveBlurContainer(
-            backdrop = effectiveBackdrop,
             backgroundColor = containerBg,
         ) {
             CommonHeader(
@@ -179,62 +175,65 @@ fun AIReadingScreen(
                     }
                 },
                 backgroundColor = Color.Transparent,
-                backdrop = effectiveBackdrop,
-                actions = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FrostedLiquidGlassButton(
-                            onClick = onNavigateToHistory,
-                            backdrop = effectiveBackdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(DesignR.drawable.ic_history_wght700),
-                                contentDescription = stringResource(R.string.learn_reading_desc_history),
-                                modifier = Modifier.size(28.dp),
-                                tint = colorScheme.onSurface
-                            )
-                        }
-                        if (uiState.isConfigured) {
-                            FrostedLiquidGlassButton(
-                                onClick = { viewModel.onEvent(AIReadingEvent.QuickSwitchPlatform) },
-                                backdrop = effectiveBackdrop,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(0.dp),
-                                isInteractive = true,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                val platform = uiState.aiPlatform
-                                when (platform) {
-                                    "gemini" -> Icon(painterResource(DesignR.drawable.ic_gemini), contentDescription = "Gemini", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                    "deepseek" -> Icon(painterResource(DesignR.drawable.ic_deepseek), contentDescription = "DeepSeek", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                    "openai" -> Icon(painterResource(DesignR.drawable.ic_openai), contentDescription = "OpenAI", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                    "claude" -> Icon(painterResource(DesignR.drawable.ic_claude), contentDescription = "Claude", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                    "doubao" -> Icon(painterResource(DesignR.drawable.ic_doubao), contentDescription = "Doubao", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                    "mimo" -> Icon(painterResource(DesignR.drawable.ic_mimo), contentDescription = "Mimo", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
-                                    else -> Icon(Icons.Rounded.Memory, contentDescription = "Custom", modifier = Modifier.size(30.dp), tint = colorScheme.onSurface)
+                trailingGroups = listOf(
+                    SharedHeaderGroup(
+                        key = "ai_trailing",
+                        actions = buildList {
+                            add(
+                                SharedHeaderAction(
+                                    key = "history",
+                                    visualKey = "history",
+                                    contentDescription = historyDesc,
+                                    onClick = onNavigateToHistory
+                                ) {
+                                    Icon(
+                                        painter = painterResource(DesignR.drawable.ic_history_wght700),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(28.dp),
+                                        tint = colorScheme.onSurface
+                                    )
                                 }
-                            }
-                        }
-                        FrostedLiquidGlassButton(
-                            onClick = onNavigateToSettings,
-                            backdrop = effectiveBackdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(DesignR.drawable.ic_tune_wght700),
-                                contentDescription = stringResource(R.string.learn_reading_desc_settings),
-                                modifier = Modifier.size(28.dp),
-                                tint = colorScheme.onSurface
                             )
-                        }
-                    }
-                }
+                            if (uiState.isConfigured) {
+                                val platform = uiState.aiPlatform
+                                add(
+                                    SharedHeaderAction(
+                                        key = "platform",
+                                        visualKey = "platform_$platform",
+                                        contentDescription = platform,
+                                        onClick = { viewModel.onEvent(AIReadingEvent.QuickSwitchPlatform) }
+                                    ) {
+                                        when (platform) {
+                                            "gemini" -> Icon(painterResource(DesignR.drawable.ic_gemini), contentDescription = null, modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                            "deepseek" -> Icon(painterResource(DesignR.drawable.ic_deepseek), contentDescription = null, modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                            "openai" -> Icon(painterResource(DesignR.drawable.ic_openai), contentDescription = null, modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                            "claude" -> Icon(painterResource(DesignR.drawable.ic_claude), contentDescription = null, modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                            "doubao" -> Icon(painterResource(DesignR.drawable.ic_doubao), contentDescription = null, modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                            "mimo" -> Icon(painterResource(DesignR.drawable.ic_mimo), contentDescription = null, modifier = Modifier.size(30.dp), tint = Color.Unspecified)
+                                            else -> Icon(Icons.Rounded.Memory, contentDescription = null, modifier = Modifier.size(30.dp), tint = colorScheme.onSurface)
+                                        }
+                                    }
+                                )
+                            }
+                            add(
+                                SharedHeaderAction(
+                                    key = "settings",
+                                    visualKey = "settings",
+                                    contentDescription = settingsDesc,
+                                    onClick = onNavigateToSettings
+                                ) {
+                                    Icon(
+                                        painter = painterResource(DesignR.drawable.ic_tune_wght700),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(28.dp),
+                                        tint = colorScheme.onSurface
+                                    )
+                                }
+                            )
+                        },
+                        style = NemoToolbarActionStyle.Separated
+                    )
+                )
             )
         }
 
@@ -712,14 +711,14 @@ private fun ReadingEditorialCoverCard(
                 }
                 HorizontalDivider(color = borderColor)
                 Spacer(Modifier.height(18.dp))
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onStartReading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
                     backgroundColor = colorScheme.primary,
                     shape = CircleShape,
-                    isInteractive = true
+                    contentPadding = PaddingValues(0.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -893,90 +892,19 @@ private fun FluidLevelSegmentedPicker(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    val colorScheme = MaterialTheme.colorScheme
-    val trackBg = if (isDark) colorScheme.surfaceContainerHigh else colorScheme.surfaceVariant
-    val indicatorBg = if (isDark) colorScheme.surfaceContainerHighest else Color.White
-    val selectedIndex = remember(selectedLevel, levels) {
-        val idx = levels.indexOf(selectedLevel)
-        if (idx >= 0) idx else 0
-    }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .background(trackBg, CircleShape)
-            .padding(4.dp)
-    ) {
-        val segmentWidth = maxWidth / levels.size.coerceAtLeast(1)
-
-        val indicatorOffset by animateDpAsState(
-            targetValue = segmentWidth * selectedIndex,
-            animationSpec = spring(
-                dampingRatio = 0.78f,
-                stiffness = 420f
-            ),
-            label = "fluidCapsuleOffset"
-        )
-
-        Box(
-            modifier = Modifier
-                .offset(x = indicatorOffset)
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .softShadow(
-                    color = Color.Black.copy(alpha = if (isDark) 0.25f else 0.08f),
-                    borderRadius = 20.dp,
-                    blurRadius = 6.dp,
-                    offsetY = 2.dp
-                )
-                .background(
-                    color = indicatorBg,
-                    shape = CircleShape
-                )
-        )
-
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            levels.forEachIndexed { index, level ->
-                val isSelected = index == selectedIndex
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) colorScheme.onSurface else colorScheme.onSurfaceVariant,
-                    animationSpec = tween(180),
-                    label = "levelTextColor"
-                )
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = {
-                                if (!isSelected) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelectLevel(level)
-                                }
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = level,
-                        style = MaterialTheme.typography.labelLarge.copy(
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                            letterSpacing = 0.3.sp
-                        ),
-                        color = textColor
-                    )
-                }
+    val items = remember(levels) { levels.map { it to it } }
+    NemoSegmentedControl(
+        items = items,
+        selected = selectedLevel,
+        onSelected = { level ->
+            if (level != selectedLevel) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onSelectLevel(level)
             }
-        }
-    }
+        },
+        modifier = modifier.fillMaxWidth(),
+        height = 44.dp,
+    )
 }
 
 @Composable
@@ -1736,16 +1664,15 @@ private fun ArticleContentScreen(
                         animationSpec = tween(200),
                         label = "readingSubmitButtonBg"
                     )
-                    LiquidButton(
+                    NemoSolidButton(
                         onClick = { if (allAnswered) onEvent(AIReadingEvent.SubmitAnswers) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(54.dp),
                         backgroundColor = submitBg,
                         shape = CircleShape,
-                        highlight = allAnswered,
                         useSoftShadow = allAnswered,
-                        isInteractive = allAnswered
+                        contentPadding = PaddingValues(0.dp)
                     ) {
                         Text(
                             text = if (allAnswered) stringResource(R.string.learn_reading_btn_submit_score) else stringResource(R.string.learn_reading_btn_complete_all_questions),
@@ -1760,13 +1687,14 @@ private fun ArticleContentScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         val backBtnBg = if (isDark) colorScheme.surfaceContainerHigh else NemoNeutrals.Gray200
-                        LiquidButton(
+                        NemoSolidButton(
                             onClick = { onEvent(AIReadingEvent.ResetReader) },
                             modifier = Modifier
                                 .weight(1f)
                                 .height(54.dp),
                             backgroundColor = backBtnBg,
-                            shape = CircleShape
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(0.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.learn_reading_btn_back_to_config),
@@ -1775,13 +1703,14 @@ private fun ArticleContentScreen(
                             )
                         }
 
-                        LiquidButton(
+                        NemoSolidButton(
                             onClick = { onEvent(AIReadingEvent.GenerateArticle) },
                             modifier = Modifier
                                 .weight(1.5f)
                                 .height(54.dp),
                             backgroundColor = colorScheme.primary,
-                            shape = CircleShape
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(0.dp)
                         ) {
                             Text(
                                 text = stringResource(R.string.learn_reading_btn_switch_article),
@@ -2248,12 +2177,13 @@ private fun ErrorScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    LiquidButton(
+                    NemoSolidButton(
                         onClick = onBack,
                         backgroundColor = cardSurface,
                         shape = CircleShape,
-                        border = BorderStroke(1.dp, borderColor),
+                        showBorder = true,
                         elevation = 2.dp,
+                        contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.height(50.dp)
                     ) {
                         Text(
@@ -2264,10 +2194,11 @@ private fun ErrorScreen(
                         )
                     }
 
-                    LiquidButton(
+                    NemoSolidButton(
                         onClick = primaryAction,
                         backgroundColor = colorScheme.primary,
                         shape = CircleShape,
+                        contentPadding = PaddingValues(0.dp),
                         modifier = Modifier.height(50.dp)
                     ) {
                         Text(
@@ -2283,10 +2214,11 @@ private fun ErrorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    LiquidButton(
+                    NemoSolidButton(
                         onClick = primaryAction,
                         backgroundColor = colorScheme.primary,
                         shape = CircleShape,
+                        contentPadding = PaddingValues(0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp)
@@ -2298,12 +2230,13 @@ private fun ErrorScreen(
                         )
                     }
 
-                    LiquidButton(
+                    NemoSolidButton(
                         onClick = onBack,
                         backgroundColor = cardSurface,
                         shape = CircleShape,
-                        border = BorderStroke(1.dp, borderColor),
+                        showBorder = true,
                         elevation = 2.dp,
+                        contentPadding = PaddingValues(0.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
@@ -2446,7 +2379,7 @@ private fun AIReadingHeaderLightPreview() {
                 backButtonSize = 48.dp,
                 actions = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = {},
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
@@ -2454,7 +2387,7 @@ private fun AIReadingHeaderLightPreview() {
                         ) {
                             Icon(painterResource(DesignR.drawable.ic_history_wght700), contentDescription = null, modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurface)
                         }
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = {},
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
@@ -2462,7 +2395,7 @@ private fun AIReadingHeaderLightPreview() {
                         ) {
                             Icon(painterResource(DesignR.drawable.ic_gemini), contentDescription = "Gemini", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
                         }
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = {},
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
@@ -2493,7 +2426,7 @@ private fun AIReadingHeaderDarkPreview() {
                 backButtonSize = 48.dp,
                 actions = {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = {},
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
@@ -2501,7 +2434,7 @@ private fun AIReadingHeaderDarkPreview() {
                         ) {
                             Icon(painterResource(DesignR.drawable.ic_history_wght700), contentDescription = null, modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurface)
                         }
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = {},
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
@@ -2509,7 +2442,7 @@ private fun AIReadingHeaderDarkPreview() {
                         ) {
                             Icon(painterResource(DesignR.drawable.ic_gemini), contentDescription = "Gemini", modifier = Modifier.size(30.dp), tint = Color.Unspecified)
                         }
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = {},
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),

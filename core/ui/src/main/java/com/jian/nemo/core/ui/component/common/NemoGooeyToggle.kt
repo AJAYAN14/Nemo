@@ -20,8 +20,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.NemoNeutrals
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
-import com.jian.nemo.core.ui.component.liquid.stylusButtonEnhancement
-import com.jian.nemo.core.ui.component.liquid.stylusHoverOverlay
+import com.jian.nemo.core.ui.component.common.stylusButtonEnhancement
+import com.jian.nemo.core.ui.component.common.stylusHoverOverlay
 
 /**
  * 高保真液态拉伸开关 (Gooey Stretch Toggle)

@@ -67,8 +67,6 @@ import androidx.compose.animation.core.tween
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.feature.test.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * 能力工坊界面 - 提供多种专项能力训练游戏
@@ -81,9 +79,6 @@ fun AbilityWorkshopScreen(
     isEmbedded: Boolean = false
 ) {
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val backdrop = rememberLayerBackdrop()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -92,11 +87,9 @@ fun AbilityWorkshopScreen(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // 1. 底层滚动内容（被 backdrop 采样源录制）
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop, enabled = isTransitionSettled)
                 .background(backgroundColor),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -171,9 +164,7 @@ fun AbilityWorkshopScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = activeBackdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -181,7 +172,6 @@ fun AbilityWorkshopScreen(
                 title = stringResource(R.string.test_dashboard_workshop_title),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = activeBackdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded
             )

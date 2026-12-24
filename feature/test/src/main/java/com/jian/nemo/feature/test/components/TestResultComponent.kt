@@ -81,7 +81,7 @@ import com.jian.nemo.core.designsystem.theme.NemoWarning
 import com.jian.nemo.core.designsystem.theme.NemoWarningDark
 import com.jian.nemo.core.designsystem.theme.TestResultPalette
 import com.jian.nemo.core.domain.model.TestQuestion
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.feature.test.R
 import kotlinx.coroutines.delay
 import nl.dionsegijn.konfetti.compose.KonfettiView
@@ -535,18 +535,16 @@ private fun ResultActionButtons(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        LiquidButton(
+        NemoSolidButton(
             onClick = onExitTest,
             modifier = Modifier
                 .weight(1f)
                 .height(52.dp),
             backgroundColor = cardBackground,
             shape = buttonShape,
-            border = BorderStroke(1.5.dp, sideBorderColor),
             elevation = 4.dp,
             useSoftShadow = true,
-            isInteractive = true,
-            contentAlignment = Alignment.Center
+            showBorder = true
         ) {
             Text(
                 text = stringResource(R.string.test_result_btn_back_menu),
@@ -556,15 +554,13 @@ private fun ResultActionButtons(
             )
         }
 
-        LiquidButton(
+        NemoSolidButton(
             onClick = onRetakeTest,
             modifier = Modifier
                 .weight(1f)
                 .height(52.dp),
             backgroundColor = primaryColor,
-            shape = buttonShape,
-            isInteractive = true,
-            contentAlignment = Alignment.Center
+            shape = buttonShape
         ) {
             Text(
                 text = stringResource(R.string.test_result_btn_retake),

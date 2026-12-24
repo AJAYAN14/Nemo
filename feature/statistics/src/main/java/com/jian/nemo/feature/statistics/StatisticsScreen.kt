@@ -57,12 +57,6 @@ import com.jian.nemo.core.ui.navigation.DetailContextHolder
 import com.jian.nemo.feature.statistics.model.StatisticDisplayItem
 import com.jian.nemo.feature.statistics.model.StatisticSource
 
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-
 /**
  * 今日统计界面 (UI/UX Pro Max)
  *
@@ -85,22 +79,8 @@ fun StatisticsScreen(
 
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val listState = rememberLazyListState()
-    val backdrop = rememberLayerBackdrop {
-        drawRect(
-            color = backgroundColor,
-            size = Size(this.size.width * 3, this.size.height * 3),
-            topLeft = Offset(-this.size.width, -this.size.height)
-        )
-        drawContent()
-    }
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-
-    var isTransitionSettled by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(320L)
-        isTransitionSettled = true
-    }
 
     CompositionLocalProvider(LocalSettingIconStyle provides uiState.settingIconStyle) {
         Box(
@@ -108,15 +88,10 @@ fun StatisticsScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-        // 1. 底层滚动内容（转场就位后再激活背景离屏录制）
         LazyColumn(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(
-                    backdrop = backdrop,
-                    enabled = isTransitionSettled
-                )
                 .background(backgroundColor),
             contentPadding = PaddingValues(
                 start = 16.dp,
@@ -184,23 +159,18 @@ fun StatisticsScreen(
             }
         }
 
-        // 2. 悬浮回顶按钮（单词列表同款液态玻璃回顶）
         LiquidScrollToTopButton(
             listState = listState,
-            backdrop = if (isTransitionSettled) backdrop else null,
             bottomPadding = navBarBottom + if (isEmbedded) 104.dp else 20.dp
         )
 
-        // 3. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = if (isTransitionSettled) backdrop else null,
             backgroundColor = backgroundColor,
         ) {
             CommonHeader(
                 title = stringResource(R.string.stats_screen_title_screen),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = if (isTransitionSettled) backdrop else null,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded
             )

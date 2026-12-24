@@ -39,9 +39,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.jian.nemo.feature.library.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.srs.SrsStatusChip
@@ -204,7 +202,6 @@ private fun WordDetailContent(
     onNavigateToWordDetail: (Int) -> Unit = {},
     resetHour: Int = 4
 ) {
-    val backdrop = rememberLayerBackdrop()
     val scrollState = rememberScrollState()
     val density = LocalDensity.current
 
@@ -222,11 +219,9 @@ private fun WordDetailContent(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // === 1. 可滚动主体内容层 (挂载 layerBackdrop 用于背景折射采样) ===
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor)
                 .verticalScroll(scrollState)
                 .statusBarsPadding()
@@ -440,9 +435,7 @@ private fun WordDetailContent(
             }
         }
 
-        // === 2. 悬浮固定顶栏（顶部渐进模糊背景，随滚动进度平滑浮现，读取 backdrop） ===
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
             alpha = { scrollProgress },
@@ -452,23 +445,19 @@ private fun WordDetailContent(
                 title = "",
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 centerContent = {
                     SrsStatusChip(
                         nextReviewDay = word.nextReviewDate,
                         repetitionCount = word.repetitionCount,
-                        resetHour = resetHour,
-                        backdrop = backdrop
+                        resetHour = resetHour
                     )
                 },
                 actions = {
-                    FrostedLiquidGlassButton(
+                    NemoTonalButton(
                         onClick = onReportClick,
-                        backdrop = backdrop,
                         shape = CircleShape,
                         contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(

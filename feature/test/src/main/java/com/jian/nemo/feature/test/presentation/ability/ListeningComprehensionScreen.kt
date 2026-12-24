@@ -48,10 +48,10 @@ import com.jian.nemo.core.designsystem.theme.TestResultPalette
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.NemoNeutrals
 import androidx.compose.foundation.shape.CircleShape
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.sheet.NemoModalBottomSheet
 import com.jian.nemo.core.domain.model.TestRecord
@@ -95,7 +95,6 @@ fun ListeningComprehensionScreen(
         return
     }
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -107,7 +106,6 @@ fun ListeningComprehensionScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(containerColor)
                 .padding(
                     top = statusBarTop + 60.dp + 16.dp,
@@ -153,13 +151,12 @@ fun ListeningComprehensionScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = containerColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
+            val historyDesc = stringResource(R.string.test_listening_cd_history)
             CommonHeader(
                 title = stringResource(R.string.test_listening_header_title),
                 onBack = {
@@ -170,25 +167,28 @@ fun ListeningComprehensionScreen(
                     }
                 },
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
-                actions = {
-                    FrostedLiquidGlassButton(
-                        onClick = { showHistoryView = true },
-                        backdrop = backdrop,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = stringResource(R.string.test_listening_cd_history),
-                            tint = textMain,
-                            modifier = Modifier.size(28.dp)
-                        )
-                    }
-                }
+                trailingGroups = listOf(
+                    SharedHeaderGroup(
+                        key = "ability_trailing",
+                        actions = listOf(
+                            SharedHeaderAction(
+                                key = "history",
+                                visualKey = "history",
+                                contentDescription = historyDesc,
+                                onClick = { showHistoryView = true }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.History,
+                                    contentDescription = null,
+                                    tint = textMain,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                            }
+                        ),
+                        style = NemoToolbarActionStyle.Separated
+                    )
+                )
             )
         }
     }
@@ -222,7 +222,6 @@ private fun ListeningHistoryView(
 ) {
     val textColor = if (isDark) MaterialTheme.colorScheme.onSurface else NemoNeutrals.Gray800
     val containerColor = MaterialTheme.colorScheme.background
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -234,7 +233,6 @@ private fun ListeningHistoryView(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(containerColor)
         ) {
         if (historyRecords.isEmpty()) {
@@ -279,9 +277,7 @@ private fun ListeningHistoryView(
         }
         }
 
-        // 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = containerColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -290,7 +286,6 @@ private fun ListeningHistoryView(
                 title = stringResource(R.string.test_listening_history_title),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp
             )
         }

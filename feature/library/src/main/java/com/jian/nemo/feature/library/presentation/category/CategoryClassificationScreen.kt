@@ -66,14 +66,11 @@ import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.designsystem.theme.NemoCategoryTheme
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.library.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 
 private data class CategoryItem(
@@ -185,9 +182,6 @@ internal fun CategoryClassificationContent(
         )
     }
 
-    val backdrop = rememberLayerBackdrop()
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val layoutDirection = LocalLayoutDirection.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -204,7 +198,6 @@ internal fun CategoryClassificationContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
                     .background(backgroundColor)
                     .verticalScroll(rememberScrollState())
                     .padding(
@@ -246,7 +239,6 @@ internal fun CategoryClassificationContent(
             }
 
             TopProgressiveBlurContainer(
-                backdrop = activeBackdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -255,7 +247,6 @@ internal fun CategoryClassificationContent(
                     title = title,
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = activeBackdrop,
                     backButtonSize = 48.dp,
                     showBackButton = !isEmbedded
                 )

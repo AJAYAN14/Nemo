@@ -39,9 +39,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import com.jian.nemo.core.ui.component.common.LocalSharedHeaderController
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
+import com.jian.nemo.core.ui.component.common.SharedHeaderOverlay
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurLayer
+import com.jian.nemo.core.ui.component.common.rememberSharedHeaderController
+import com.jian.nemo.core.ui.component.popup.LocalNemoPopupHost
+import com.jian.nemo.core.ui.component.popup.NemoPopupOverlay
+import com.jian.nemo.core.ui.component.popup.rememberNemoPopupHostController
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -78,25 +84,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.jian.nemo.core.ui.animation.LocalDecorativeAnimationsPaused
 import com.jian.nemo.core.ui.animation.ThemeRevealContainer
-import com.jian.nemo.glass.core.GlassAppearance
-import com.jian.nemo.glass.core.GlassDimensions
-import com.jian.nemo.glass.core.NemoGlassShapes
-import com.jian.nemo.glass.core.NemoGlassSpacing
-import com.jian.nemo.glass.core.LocalGlassAppearance
-import com.jian.nemo.glass.core.LocalGlassColors
-import com.jian.nemo.glass.core.LocalGlassDimensions
-import com.jian.nemo.glass.core.LocalNemoGlassLetterSpacing
-import com.jian.nemo.glass.core.LocalNemoGlassShapes
-import com.jian.nemo.glass.core.LocalNemoGlassSpacing
-import com.jian.nemo.glass.core.LocalNemoGlassTextStyles
-import com.jian.nemo.glass.core.ProvideNemoGlassDisplayCutoutFix
-import com.jian.nemo.glass.core.defaultGlassColors
-import com.jian.nemo.glass.core.nemoGlassTypography
-import com.jian.nemo.glass.core.rememberNemoGlassTextStyles
-import com.jian.nemo.glass.engine.LocalBlurBackdrop
-import com.jian.nemo.glass.engine.LocalGlassBackdrop
-import com.jian.nemo.glass.engine.render.backdrops.conditionalLayerBackdrop
-import com.jian.nemo.glass.engine.render.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.unit.TextUnit
 import kotlin.time.Duration.Companion.minutes
 
@@ -251,34 +238,8 @@ class MainActivity : ComponentActivity() {
                     darkTheme = isDarkTheme,
                     themeColor = themeState.themeColor?.let { Color(it.toULong()) }
                 ) {
-                    ProvideNemoGlassDisplayCutoutFix()
-                    val glassAccent = MaterialTheme.colorScheme.primary
-                    val glassColors = remember(isDarkTheme, glassAccent) {
-                        defaultGlassColors(isDark = isDarkTheme, accent = glassAccent)
-                    }
-                    val glassAppearance = remember {
-                        GlassAppearance(
-                            reduceTransparency = Build.VERSION.SDK_INT < Build.VERSION_CODES.S
-                        )
-                    }
-                    val glassDimensions = remember { GlassDimensions() }
-                    val glassShapes = remember { NemoGlassShapes() }
-                    val glassSpacing = remember { NemoGlassSpacing() }
-                    val glassTypography = remember { nemoGlassTypography() }
-                    val glassTextStyles = rememberNemoGlassTextStyles(
-                        dynamicTypeSize = null,
-                        typography = glassTypography,
-                        letterSpacing = TextUnit.Unspecified
-                    )
                     CompositionLocalProvider(
                         LocalSettingIconStyle provides themeState.settingIconStyle,
-                        LocalGlassColors provides glassColors,
-                        LocalGlassAppearance provides glassAppearance,
-                        LocalGlassDimensions provides glassDimensions,
-                        LocalNemoGlassShapes provides glassShapes,
-                        LocalNemoGlassSpacing provides glassSpacing,
-                        LocalNemoGlassTextStyles provides glassTextStyles,
-                        LocalNemoGlassLetterSpacing provides TextUnit.Unspecified
                     ) {
                         NemoApp(viewModel = mainViewModel)
                     }
@@ -308,44 +269,13 @@ fun NemoApp(
     // 根据当前路由和主题标准化系统栏配置
     SetupSystemBars(isSplashScreen = isSplashScreen)
 
-    val glassBackdrop = rememberLayerBackdrop()
+    val sharedHeaderController = rememberSharedHeaderController()
+    val popupHostController = rememberNemoPopupHostController()
     val isBottomBarInteracting = remember { mutableStateOf(false) }
-    var keepBackdropActive by remember { mutableStateOf(showBottomBar) }
-    var topBlurReady by remember { mutableStateOf(showBottomBar) }
-    LaunchedEffect(showBottomBar) {
-        if (showBottomBar) {
-            keepBackdropActive = true
-            if (!topBlurReady) {
-                kotlinx.coroutines.delay(260L)
-                topBlurReady = true
-            }
-        } else {
-            topBlurReady = false
-            if (keepBackdropActive) {
-                kotlinx.coroutines.delay(300L)
-                keepBackdropActive = false
-            }
-        }
-    }
-    var backdropScrollTick by remember { mutableIntStateOf(0) }
-    val backdropScrollConnection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(
-                consumed: Offset,
-                available: Offset,
-                source: NestedScrollSource
-            ): Offset {
-                if (keepBackdropActive && consumed != Offset.Zero) {
-                    backdropScrollTick++
-                }
-                return Offset.Zero
-            }
-        }
-    }
 
     CompositionLocalProvider(
-        LocalGlassBackdrop provides glassBackdrop,
-        LocalBlurBackdrop provides glassBackdrop
+        LocalSharedHeaderController provides sharedHeaderController,
+        LocalNemoPopupHost provides popupHostController,
     ) {
     Scaffold(
         bottomBar = {
@@ -353,10 +283,8 @@ fun NemoApp(
                 currentRoute = currentRoute,
                 onNavigate = appState::navigateToTopLevelDestination,
                 visible = showBottomBar,
-                glassBackdrop = glassBackdrop,
-                enableBackdrop = true,
                 onInteractionChanged = { isBottomBarInteracting.value = it },
-                user = uiState.currentUser
+                user = uiState.currentUser,
             )
         },
         contentWindowInsets = WindowInsets(0.dp)
@@ -368,25 +296,8 @@ fun NemoApp(
             val statusBarHeight = with(LocalDensity.current) {
                 WindowInsets.statusBars.getTop(this).toDp()
             }
-            @SuppressLint("RestrictedApi")
-            val backdropCaptureModifier = Modifier
-                .nestedScroll(backdropScrollConnection)
-                .drawBehind {
-                    if (keepBackdropActive) {
-                        backdropScrollTick
-                    }
-                }
-                .conditionalLayerBackdrop(
-                    backdrop = glassBackdrop,
-                    captureEnabled = keepBackdropActive,
-                    reuseContent = true
-                )
             Box(modifier = Modifier.fillMaxSize()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(backdropCaptureModifier)
-                ) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     CompositionLocalProvider(
                         LocalDecorativeAnimationsPaused provides isBottomBarInteracting
                     ) {
@@ -402,13 +313,22 @@ fun NemoApp(
 
                 if (showBottomBar) {
                     TopProgressiveBlurLayer(
-                        glassBackdrop = if (topBlurReady) glassBackdrop else null,
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .fillMaxWidth()
                             .height(statusBarHeight + 18.dp),
                     )
                 }
+
+                SharedHeaderOverlay(
+                    controller = sharedHeaderController,
+                    modifier = Modifier.align(Alignment.TopCenter)
+                )
+
+                NemoPopupOverlay(
+                    controller = popupHostController,
+                    modifier = Modifier.fillMaxSize()
+                )
 
                 NemoSnackbar(
                     visible = snackbarVisible,

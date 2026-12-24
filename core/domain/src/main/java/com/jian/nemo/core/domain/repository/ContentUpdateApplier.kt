@@ -2,6 +2,7 @@ package com.jian.nemo.core.domain.repository
 
 import com.jian.nemo.core.domain.model.WordDto
 import com.jian.nemo.core.domain.model.GrammarDto
+import com.jian.nemo.core.domain.model.RemoteGrammarTestQuestionDto
 
 /**
  * 将云端词库 JSON 合并到本地 DB（按等级）
@@ -40,4 +41,10 @@ interface ContentUpdateApplier {
      * @param isFullSync 是否为全量同步。全量同步时会先清空本地关联表。
      */
     suspend fun applyAllWordRelations(relations: List<com.jian.nemo.core.domain.model.WordRelationDto>, isFullSync: Boolean = false)
+
+    /**
+     * 批量应用从 Supabase 获取的语法测试题 DTO
+     * @param isFullSync 是否为全量同步。全量同步时会下架不在列表中的题目。
+     */
+    suspend fun applyAllGrammarTestQuestions(questions: List<RemoteGrammarTestQuestionDto>, isFullSync: Boolean = false)
 }

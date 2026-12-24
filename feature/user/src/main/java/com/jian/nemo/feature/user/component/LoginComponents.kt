@@ -49,11 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.NemoTextFieldDefaults
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.ui.modifier.softCardShadow
-import com.kyant.backdrop.Backdrop
 import com.jian.nemo.core.designsystem.theme.NemoDanger
 import com.jian.nemo.core.designsystem.theme.NemoDangerDark
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
@@ -199,8 +198,7 @@ fun AppAuthForm(
     passwordError: Boolean = false,
     confirmPasswordError: Boolean = false,
     onFocusFieldChange: (FocusedAuthField?) -> Unit = {},
-    onInputsBottomChanged: (Float) -> Unit = {},
-    backdrop: Backdrop? = null
+    onInputsBottomChanged: (Float) -> Unit = {}
 ) {
     val focusManager = LocalFocusManager.current
     val emailInteractionSource = remember { MutableInteractionSource() }
@@ -348,11 +346,10 @@ fun AppAuthForm(
                     ) + fadeOut(animationSpec = tween(durationMillis = 110))
                 ) {
                     Row(modifier = Modifier.width(forgotBtnWidth + 12.dp)) {
-                        LiquidButton(
+                        NemoSolidButton(
                             onClick = { if (!isLoading) onForgotPasswordClick() },
                             backgroundColor = secondaryBtnBg,
                             enabled = !isLoading,
-                            isInteractive = !isLoading,
                             shape = RoundedRectangle(15.dp),
                             modifier = Modifier
                                 .width(forgotBtnWidth)
@@ -370,11 +367,10 @@ fun AppAuthForm(
                     }
                 }
 
-                LiquidButton(
+                NemoSolidButton(
                     onClick = { if (!isLoading) onSubmit() },
                     backgroundColor = primaryBtnBg,
                     enabled = !isLoading,
-                    isInteractive = !isLoading,
                     shape = RoundedRectangle(15.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -452,11 +448,10 @@ fun AppAuthForm(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        LiquidButton(
+        NemoSolidButton(
             onClick = { if (!isLoading) onGoogleLoginClick() },
             backgroundColor = secondaryBtnBg,
             enabled = !isLoading,
-            isInteractive = !isLoading,
             shape = RoundedRectangle(15.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -517,8 +512,7 @@ fun AppLoginForm(
     emailError: Boolean = false,
     passwordError: Boolean = false,
     onGoogleLoginClick: () -> Unit,
-    onFocusFieldChange: (FocusedAuthField?) -> Unit = {},
-    backdrop: Backdrop? = null
+    onFocusFieldChange: (FocusedAuthField?) -> Unit = {}
 ) {
     val primaryGlassTint = if (isDark) UserPalette.PrimaryGlassTintDark else UserPalette.PrimaryGlassTintLight
 
@@ -576,17 +570,14 @@ fun AppLoginForm(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        // 3. 核心横向双按钮：左侧带底色磨砂液态玻璃「忘记密码」，右侧彩色液态玻璃「立即登录 >」
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 左侧：没颜色选用「带底色磨砂液态玻璃按钮」
-            FrostedLiquidGlassButton(
+            NemoTonalButton(
                 onClick = { if (!isLoading) onForgotPasswordClick() },
-                backdrop = backdrop,
-                isInteractive = !isLoading,
+                enabled = !isLoading,
                 shape = RoundedRectangle(15.dp),
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
@@ -606,12 +597,10 @@ fun AppLoginForm(
                 }
             }
 
-            // 右侧：有颜色选用「彩色液态玻璃主按钮」
-            ColoredLiquidGlassButton(
+            NemoColoredSolidButton(
                 onClick = { if (!isLoading) onLogin() },
-                backdrop = backdrop,
-                tint = primaryGlassTint,
-                isInteractive = !isLoading,
+                containerColor = primaryGlassTint,
+                enabled = !isLoading,
                 shape = RoundedRectangle(15.dp),
                 contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
@@ -671,11 +660,10 @@ fun AppLoginForm(
         }
 
         val googleBtnBg = if (isDark) NemoSurfaceCardDark else NemoSurfaceCard
-        LiquidButton(
+        NemoSolidButton(
             onClick = { if (!isLoading) onGoogleLoginClick() },
             backgroundColor = googleBtnBg,
             enabled = !isLoading,
-            isInteractive = !isLoading,
             shape = RoundedRectangle(15.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -733,8 +721,7 @@ fun AppRegisterForm(
     passwordError: Boolean = false,
     confirmPasswordError: Boolean = false,
     onGoogleLoginClick: () -> Unit,
-    onFocusFieldChange: (FocusedAuthField?) -> Unit = {},
-    backdrop: Backdrop? = null
+    onFocusFieldChange: (FocusedAuthField?) -> Unit = {}
 ) {
     val registerPrimaryBg = if (isDark) UserPalette.PrimaryGlassTintDark else UserPalette.PrimaryGlassTintLight
     val registerGoogleBtnBg = if (isDark) NemoSurfaceCardDark else NemoSurfaceCard
@@ -810,11 +797,10 @@ fun AppRegisterForm(
 
         Spacer(modifier = Modifier.height(2.dp))
 
-        LiquidButton(
+        NemoSolidButton(
             onClick = { if (!isLoading) onRegister() },
             backgroundColor = registerPrimaryBg,
             enabled = !isLoading,
-            isInteractive = !isLoading,
             shape = RoundedRectangle(15.dp),
             modifier = Modifier
                 .fillMaxWidth()
@@ -871,11 +857,10 @@ fun AppRegisterForm(
             )
         }
 
-        LiquidButton(
+        NemoSolidButton(
             onClick = { if (!isLoading) onGoogleLoginClick() },
             backgroundColor = registerGoogleBtnBg,
             enabled = !isLoading,
-            isInteractive = !isLoading,
             shape = RoundedRectangle(15.dp),
             modifier = Modifier
                 .fillMaxWidth()

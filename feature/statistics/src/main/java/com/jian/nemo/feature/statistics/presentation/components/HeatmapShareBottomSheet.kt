@@ -41,7 +41,7 @@ import androidx.compose.ui.zIndex
 import com.jian.nemo.core.designsystem.theme.NemoPrimary
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.core.ui.component.sheet.NemoPageBottomSheet
 import com.jian.nemo.core.ui.component.sheet.NemoSheetTopBar
 import com.jian.nemo.feature.statistics.ActivityHeatmapUiState
@@ -120,9 +120,9 @@ fun HeatmapShareBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                LiquidButton(
+                NemoSolidButton(
                     onClick = {
-                        if (isSaving || isSharing) return@LiquidButton
+                        if (isSaving || isSharing) return@NemoSolidButton
                         isSaving = true
                         scope.launch {
                             try {
@@ -151,7 +151,7 @@ fun HeatmapShareBottomSheet(
                     backgroundColor = Color(0xFFF1F5F9),
                     shape = CircleShape,
                     useSoftShadow = false,
-                    isInteractive = !isSaving && !isSharing
+                    enabled = !isSaving && !isSharing
                 ) {
                     if (isSaving) {
                         CircularProgressIndicator(
@@ -169,9 +169,9 @@ fun HeatmapShareBottomSheet(
                     }
                 }
 
-                LiquidButton(
+                NemoSolidButton(
                     onClick = {
-                        if (isSharing || isSaving) return@LiquidButton
+                        if (isSharing || isSaving) return@NemoSolidButton
                         isSharing = true
                         scope.launch {
                             try {
@@ -192,7 +192,7 @@ fun HeatmapShareBottomSheet(
                         .height(48.dp),
                     backgroundColor = NemoPrimary,
                     shape = CircleShape,
-                    isInteractive = !isSaving && !isSharing
+                    enabled = !isSaving && !isSharing
                 ) {
                     if (isSharing) {
                         CircularProgressIndicator(

@@ -50,16 +50,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceCard
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceCardDark
 import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.UserPalette
 import com.jian.nemo.feature.user.component.*
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import io.github.jan.supabase.compose.auth.composeAuth
 import io.github.jan.supabase.compose.auth.composable.rememberSignInWithGoogle
 import io.github.jan.supabase.compose.auth.composable.NativeSignInResult
@@ -245,7 +243,6 @@ private fun LoginScreenContent(
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val backdrop = rememberLayerBackdrop()
 
     var focusedField by remember { mutableStateOf<FocusedAuthField?>(null) }
     var formBottomInWindowPx by remember { mutableFloatStateOf(0f) }
@@ -356,7 +353,6 @@ private fun LoginScreenContent(
         )
         val totalWaveShift = (waveShift + imeLiftDp * 0.65f).coerceAtMost(fixedWaveHeight * 0.75f)
 
-        // 1. 底层：假名天幕（绑定 backdrop 透镜采样源）
         KanaWaveBackground(
             isDark = isDark,
             modifier = Modifier
@@ -364,10 +360,8 @@ private fun LoginScreenContent(
                 .height(fixedWaveHeight)
                 .graphicsLayer { translationY = -totalWaveShift.toPx() }
                 .align(Alignment.TopCenter)
-                .layerBackdrop(backdrop)
         )
 
-        // 2. 顶部操作栏：液态玻璃返回按钮随表单页进入/返回平滑浮现与收起
         AnimatedVisibility(
             visible = stage != AuthStage.WELCOME || (uiState.isCloudSessionExpired && onNavigateBack != null),
             enter = fadeIn(animationSpec = tween(durationMillis = 220, delayMillis = 60)) +
@@ -386,9 +380,8 @@ private fun LoginScreenContent(
                 .align(Alignment.TopStart)
                 .zIndex(10f)
         ) {
-            FrostedLiquidGlassButton(
+            NemoTonalButton(
                 onClick = handleBackNavigation,
-                backdrop = backdrop,
                 modifier = Modifier.size(48.dp),
                 shape = CircleShape,
                 contentPadding = PaddingValues(0.dp)
@@ -482,7 +475,7 @@ private fun LoginScreenContent(
 
                         val welcomePrimaryBg = if (isDark) UserPalette.PrimaryGlassTintDark else UserPalette.PrimaryGlassTintLight
                         val welcomeSecondaryBg = if (isDark) NemoSurfaceCardDark else NemoSurfaceCard
-                        LiquidButton(
+                        NemoSolidButton(
                             onClick = {
                                 onStageChange(AuthStage.LOGIN)
                                 if (!uiState.isLoginMode) onToggleLoginMode()
@@ -516,7 +509,7 @@ private fun LoginScreenContent(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        LiquidButton(
+                        NemoSolidButton(
                             onClick = {
                                 onStageChange(AuthStage.REGISTER)
                                 if (uiState.isLoginMode) onToggleLoginMode()
@@ -590,7 +583,7 @@ private fun LoginScreenContent(
 
                             Spacer(modifier = Modifier.width(12.dp))
 
-                            FrostedLiquidGlassButton(
+                            NemoTonalButton(
                                 onClick = {
                                     if (isRegister) {
                                         onStageChange(AuthStage.LOGIN)
@@ -600,7 +593,6 @@ private fun LoginScreenContent(
                                         if (uiState.isLoginMode) onToggleLoginMode()
                                     }
                                 },
-                                backdrop = backdrop,
                                 shape = Capsule(),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp)
                             ) {
@@ -737,8 +729,7 @@ private fun LoginScreenContent(
                             passwordError = uiState.passwordError,
                             confirmPasswordError = uiState.confirmPasswordError,
                             onFocusFieldChange = { focusedField = it },
-                            onInputsBottomChanged = { inputsBottomInWindowPx = it },
-                            backdrop = backdrop
+                            onInputsBottomChanged = { inputsBottomInWindowPx = it }
                         )
                     }
                 }

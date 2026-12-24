@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.domain.model.CardState
 import com.jian.nemo.core.domain.model.FeedbackPanelState
 import com.jian.nemo.core.domain.model.MatchableCard
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.Color
@@ -139,7 +139,7 @@ fun FlippableCard(
                 .fillMaxWidth()
                 .scale(scale)
         ) {
-            LiquidButton(
+            NemoSolidButton(
                 onClick = {
                     if (cardState == CardState.DEFAULT || cardState == CardState.SELECTED) {
                         hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -148,13 +148,12 @@ fun FlippableCard(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 80.dp),
+                    .heightIn(min = 80.dp)
+                    .border(borderWidth, borderColor, cardShape),
                 backgroundColor = backgroundColor,
                 shape = cardShape,
-                border = BorderStroke(borderWidth, borderColor),
                 useSoftShadow = true,
-                isInteractive = true,
-                contentAlignment = Alignment.Center
+                contentPadding = PaddingValues(0.dp)
             ) {
                 Box(
                     modifier = Modifier.fillMaxWidth(),

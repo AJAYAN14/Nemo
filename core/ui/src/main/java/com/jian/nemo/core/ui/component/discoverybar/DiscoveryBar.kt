@@ -60,10 +60,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
+import com.jian.nemo.core.designsystem.theme.NemoElevationLevel
+import com.jian.nemo.core.designsystem.theme.nemoSurfaceBorder
+import com.jian.nemo.core.designsystem.theme.nemoSurfaceShadow
 import com.jian.nemo.core.ui.R
 
 /**
@@ -88,7 +87,7 @@ fun DiscoveryBar(
     onSearchQueryChange: ((String) -> Unit)? = null,
     searchPlaceholder: String = "Search",
     style: DiscoveryBarStyle = DiscoveryBarStyle(),
-    backdrop: Backdrop? = null,
+    backdrop: Any? = null,
     collapseProgress: Float = 0f,
     collapseProgressProvider: (() -> Float)? = null,
     modifier: Modifier = Modifier,
@@ -321,7 +320,7 @@ private fun MorphingContainer(
     width: Dp,
     height: Dp,
     backgroundColor: Color,
-    backdrop: Backdrop? = null,
+    backdrop: Any? = null,
     collapseProgressProvider: () -> Float = { 0f },
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -329,41 +328,17 @@ private fun MorphingContainer(
     val shape = Capsule()
     val isDark = backgroundColor.luminance() < 0.5f
 
-    val glassModifier = if (backdrop != null) {
-        Modifier.drawBackdrop(
-            backdrop = backdrop,
-            shape = { shape },
-            effects = {
-                blur(2f.dp.toPx())
-                lens(
-                    12f.dp.toPx(),
-                    24f.dp.toPx(),
-                    chromaticAberration = false,
-                    saturation = 1.5f
-                )
-            },
-            onDrawSurface = {
-                val p = collapseProgressProvider().coerceIn(0f, 1f)
-                val effectiveSurfaceColor = if (isDark) {
-                    backgroundColor.copy(alpha = lerp(0.85f, 0.15f, p))
-                } else {
-                    Color.White.copy(alpha = lerp(0.90f, 0.32f, p))
-                }
-                drawRect(effectiveSurfaceColor)
-            }
-        )
-    } else {
-        Modifier
-            .softCardShadow(borderRadius = height / 2, isDark = isDark)
-            .clip(shape)
-            .background(backgroundColor, shape)
-    }
+    val surfaceModifier = Modifier
+        .nemoSurfaceShadow(shape = shape, level = NemoElevationLevel.E2, isDark = isDark)
+        .clip(shape)
+        .background(backgroundColor, shape)
+        .nemoSurfaceBorder(shape = shape, lightAlpha = 0.22f, darkAlpha = 0.55f)
 
     Box(
         modifier = modifier
             .width(width)
             .height(height)
-            .then(glassModifier),
+            .then(surfaceModifier),
         contentAlignment = Alignment.Center,
     ) {
         content()

@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,7 +47,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import kotlinx.coroutines.delay
 
 private const val ACTION_TRANSITION_GUARD_MS = 400L
@@ -186,12 +187,12 @@ fun SRSActionArea(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        LiquidButton(
+                        NemoSolidButton(
                             onClick = {
-                                if (!isShowAnswerButtonEnabled) return@LiquidButton
+                                if (!isShowAnswerButtonEnabled) return@NemoSolidButton
                                 val currentElapsed = SystemClock.elapsedRealtime()
                                 if (currentElapsed - lastActionElapsedMs.longValue < ACTION_TRANSITION_GUARD_MS) {
-                                    return@LiquidButton
+                                    return@NemoSolidButton
                                 }
                                 if (canShowAnswer) {
                                     lastActionElapsedMs.longValue = currentElapsed
@@ -205,7 +206,7 @@ fun SRSActionArea(
                             backgroundColor = if (canShowAnswer) LearningPalette.ActionDarkBg else LearningPalette.ActionMutedText,
                             shape = RoundedRectangle(16.dp),
                             elevation = 0.dp,
-                            enableStylusEnhancement = true,
+                            contentPadding = PaddingValues(0.dp),
                             enabled = isShowAnswerButtonEnabled,
                             modifier = Modifier
                                 .fillMaxWidth()

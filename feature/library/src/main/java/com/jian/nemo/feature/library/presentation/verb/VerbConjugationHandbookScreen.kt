@@ -42,8 +42,6 @@ import com.jian.nemo.core.designsystem.theme.NotoSerifJP
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.graphics.Brush
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -354,7 +352,6 @@ private fun VerbConjugationHandbookContent(
         List(grammarList.size) { BringIntoViewRequester() }
     }
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -363,11 +360,9 @@ private fun VerbConjugationHandbookContent(
             .fillMaxSize()
             .background(containerColor)
     ) {
-        // 1. 底层页面滚动内容（被 backdrop 采样源录制，全屏贯穿至状态栏）
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(containerColor)
                 .verticalScroll(scrollState)
                 .padding(horizontal = 16.dp)
@@ -771,16 +766,13 @@ private fun VerbConjugationHandbookContent(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = containerColor,
         ) {
             CommonHeader(
                 title = stringResource(R.string.learn_verb_handbook_title),
                 onBack = onNavigateBack,
-                backgroundColor = Color.Transparent,
-                backdrop = backdrop
+                backgroundColor = Color.Transparent
             )
         }
     }

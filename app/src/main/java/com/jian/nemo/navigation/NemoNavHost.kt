@@ -680,27 +680,35 @@ fun NemoNavHost(
         }
 
         composable(NavDestination.VERB_CONJUGATION) {
-            com.jian.nemo.feature.test.presentation.ability.VerbConjugationScreen(
-                onNavigateBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                com.jian.nemo.feature.test.presentation.ability.VerbConjugationScreen(
+                    onNavigateBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
         composable(NavDestination.VERB_CONJUGATION_HANDBOOK) {
-            com.jian.nemo.feature.library.presentation.verb.VerbConjugationHandbookScreen(
-                onNavigateBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                com.jian.nemo.feature.library.presentation.verb.VerbConjugationHandbookScreen(
+                    onNavigateBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
         composable(NavDestination.LISTENING_COMPREHENSION) {
-            com.jian.nemo.feature.test.presentation.ability.ListeningComprehensionScreen(
-                onNavigateBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                com.jian.nemo.feature.test.presentation.ability.ListeningComprehensionScreen(
+                    onNavigateBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
         composable(NavDestination.WORD_CLOZE) {
-            com.jian.nemo.feature.test.presentation.ability.WordClozeScreen(
-                onNavigateBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                com.jian.nemo.feature.test.presentation.ability.WordClozeScreen(
+                    onNavigateBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
 
@@ -821,57 +829,59 @@ fun NemoNavHost(
             popEnterTransition = mainPopEnterTransition,
             popExitTransition = mainPopExitTransition
         ) {
-            SettingsScreen(
-                onNavigateToLogin = {
-                    if (authUiState.isLoggedIn) {
-                        navController.safeNavigate(NavDestination.PROFILE)
-                    } else {
-                        navController.safeNavigate(ROUTE_LOGIN)
-                    }
-                },
-                onNavigateToTtsSettings = {
-                    navController.safeNavigate(NavDestination.TTS_SETTINGS)
-                },
-                onNavigateToLearningDisplay = {
-                    navController.safeNavigate(NavDestination.LEARNING_DISPLAY_SETTINGS)
-                },
-                onNavigateToAdvancedLearning = {
-                    navController.safeNavigate(NavDestination.ADVANCED_LEARNING)
-                },
-                onNavigateToAiSettings = {
-                    navController.safeNavigate(NavDestination.AI_SETTINGS)
-                },
-                onNavigateToThemeSettings = {
-                    navController.safeNavigate(NavDestination.THEME_SETTINGS)
-                },
-                onNavigateToCloudBackupHistory = {
-                    navController.safeNavigate(NavDestination.cloudBackupHistory(isFromLogin = false))
-                },
-                onNavigateToLiquidLab = {
-                    navController.safeNavigate(NavDestination.LIQUID_GLASS_LAB)
-                },
-                onNavigateToCornerLab = {
-                    navController.safeNavigate(NavDestination.CORNER_LAB)
-                },
-                onNavigateToStorageManagement = {
-                    navController.safeNavigate(NavDestination.STORAGE_MANAGEMENT)
-                },
-                onNavigateToAbout = {
-                    navController.safeNavigate(NavDestination.ABOUT)
-                },
-                onCheckUpdate = onCheckUpdate,
-                accountDetailContent = {
-                    AccountManagementScreen(
-                        onNavigateBack = {},
-                        onLogoutSuccess = navigateToLoginClearingBackStack,
-                        onNavigateToReLogin = {
+            CompositionLocalProvider(LocalNavAnimatedVisibilityScope provides this) {
+                SettingsScreen(
+                    onNavigateToLogin = {
+                        if (authUiState.isLoggedIn) {
+                            navController.safeNavigate(NavDestination.PROFILE)
+                        } else {
                             navController.safeNavigate(ROUTE_LOGIN)
-                        },
-                        viewModel = authViewModel,
-                        isEmbedded = true
-                    )
-                }
-            )
+                        }
+                    },
+                    onNavigateToTtsSettings = {
+                        navController.safeNavigate(NavDestination.TTS_SETTINGS)
+                    },
+                    onNavigateToLearningDisplay = {
+                        navController.safeNavigate(NavDestination.LEARNING_DISPLAY_SETTINGS)
+                    },
+                    onNavigateToAdvancedLearning = {
+                        navController.safeNavigate(NavDestination.ADVANCED_LEARNING)
+                    },
+                    onNavigateToAiSettings = {
+                        navController.safeNavigate(NavDestination.AI_SETTINGS)
+                    },
+                    onNavigateToThemeSettings = {
+                        navController.safeNavigate(NavDestination.THEME_SETTINGS)
+                    },
+                    onNavigateToCloudBackupHistory = {
+                        navController.safeNavigate(NavDestination.cloudBackupHistory(isFromLogin = false))
+                    },
+                    onNavigateToLiquidLab = {
+                        navController.safeNavigate(NavDestination.LIQUID_GLASS_LAB)
+                    },
+                    onNavigateToCornerLab = {
+                        navController.safeNavigate(NavDestination.CORNER_LAB)
+                    },
+                    onNavigateToStorageManagement = {
+                        navController.safeNavigate(NavDestination.STORAGE_MANAGEMENT)
+                    },
+                    onNavigateToAbout = {
+                        navController.safeNavigate(NavDestination.ABOUT)
+                    },
+                    onCheckUpdate = onCheckUpdate,
+                    accountDetailContent = {
+                        AccountManagementScreen(
+                            onNavigateBack = {},
+                            onLogoutSuccess = navigateToLoginClearingBackStack,
+                            onNavigateToReLogin = {
+                                navController.safeNavigate(ROUTE_LOGIN)
+                            },
+                            viewModel = authViewModel,
+                            isEmbedded = true
+                        )
+                    }
+                )
+            }
         }
 
         // 关于 Nemo 页面
@@ -1021,10 +1031,12 @@ fun NemoNavHost(
             } else {
                 hiltViewModel()
             }
-            com.jian.nemo.feature.settings.AdvancedLearningSettingsScreen(
-                onNavigateBack = { navController.safePopBackStack() },
-                viewModel = viewModel
-            )
+            SubScreenContainer {
+                com.jian.nemo.feature.settings.AdvancedLearningSettingsScreen(
+                    onNavigateBack = { navController.safePopBackStack() },
+                    viewModel = viewModel
+                )
+            }
         }
 
         // 专项训练/专项词汇 - 分类选择
@@ -1066,11 +1078,13 @@ fun NemoNavHost(
             val category = backStackEntry.arguments?.getString("category") ?: ""
             val categoryTitle = backStackEntry.arguments?.getString("categoryTitle") ?: ""
 
-            com.jian.nemo.feature.library.presentation.category.CategoryCardBrowseScreen(
-                category = category,
-                categoryTitle = categoryTitle,
-                onNavigateBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer {
+                com.jian.nemo.feature.library.presentation.category.CategoryCardBrowseScreen(
+                    category = category,
+                    categoryTitle = categoryTitle,
+                    onNavigateBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
         // 专项词汇 - 分类单词列表
@@ -1110,9 +1124,11 @@ fun NemoNavHost(
 
         // 学习日历
         composable(NavDestination.LEARNING_CALENDAR) {
-            com.jian.nemo.feature.statistics.calendar.LearningCalendarScreen(
-                onNavigateBack = { navController.safePopBackStack() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                com.jian.nemo.feature.statistics.calendar.LearningCalendarScreen(
+                    onNavigateBack = { navController.safePopBackStack() }
+                )
+            }
         }
 
         // 历史统计
@@ -1188,10 +1204,12 @@ fun NemoNavHost(
             route = NavDestination.WORD_DETAIL,
             arguments = listOf(navArgument("wordId") { type = NavType.IntType })
         ) {
-            com.jian.nemo.feature.library.presentation.detail.WordDetailScreen(
-                onNavigateBack = { navController.safeNavigateUp() },
-                onNavigateToWordDetail = { wordId -> navController.safeNavigate(NavDestination.wordDetail(wordId)) }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                com.jian.nemo.feature.library.presentation.detail.WordDetailScreen(
+                    onNavigateBack = { navController.safeNavigateUp() },
+                    onNavigateToWordDetail = { wordId -> navController.safeNavigate(NavDestination.wordDetail(wordId)) }
+                )
+            }
         }
 
         // 语法详情
@@ -1199,9 +1217,11 @@ fun NemoNavHost(
             route = NavDestination.GRAMMAR_DETAIL,
             arguments = listOf(navArgument("grammarId") { type = NavType.IntType })
         ) {
-            com.jian.nemo.feature.library.presentation.detail.GrammarDetailScreen(
-                onNavigateBack = { navController.safeNavigateUp() }
-            )
+            SubScreenContainer(backgroundColor = Color.Transparent) {
+                com.jian.nemo.feature.library.presentation.detail.GrammarDetailScreen(
+                    onNavigateBack = { navController.safeNavigateUp() }
+                )
+            }
         }
 
         // 用户中心与认证模块 (Login, Register, Profile)

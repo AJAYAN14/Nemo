@@ -15,194 +15,96 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.screenBackground
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
-import com.jian.nemo.core.ui.component.liquid.rememberNemoGlassBackdropAdapter
-import com.kyant.backdrop.Backdrop
-import com.jian.nemo.glass.core.LocalGlassAppearance
-import com.jian.nemo.glass.engine.progressiveBlurBackdrop
-import com.jian.nemo.glass.engine.render.Backdrop as NemoGlassBackdrop
 
 /**
- * 顶部渐进模糊背景层。
- *
- * 在支持 Backdrop 的设备上渲染两遍可分离高斯渐进模糊并叠加轻度背景渐变，
- * 在低版本系统或无采样源时回退为四阶垂直渐变遮罩。
+ * 顶部纯实色渐隐遮罩层（无模糊与折射）。
  */
 @Composable
 fun TopProgressiveBlurLayer(
-    backdrop: Backdrop?,
+    backdrop: Any? = null,
     modifier: Modifier = Modifier,
     backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
-    maxBlurRadius: Dp = 10.dp,
-    tintTopAlpha: Float = 0.42f,
+    maxBlurRadius: Dp = 0.dp,
+    tintTopAlpha: Float = 0.96f,
     alpha: () -> Float = { 1f },
 ) {
-    ProgressiveBlurEdgeLayer(
-        backdrop = backdrop,
+    SolidFadeEdgeLayer(
         modifier = modifier,
         backgroundColor = backgroundColor,
-        maxBlurRadius = maxBlurRadius,
-        tintEdgeAlpha = tintTopAlpha,
-        bottomEdge = false,
-        alpha = alpha,
-    )
-}
-
-@Composable
-fun TopProgressiveBlurLayer(
-    glassBackdrop: NemoGlassBackdrop?,
-    modifier: Modifier = Modifier,
-    backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
-    maxBlurRadius: Dp = 10.dp,
-    tintTopAlpha: Float = 0.42f,
-    alpha: () -> Float = { 1f },
-) {
-    ProgressiveBlurNemoGlassEdgeLayer(
-        glassBackdrop = glassBackdrop,
-        modifier = modifier,
-        backgroundColor = backgroundColor,
-        maxBlurRadius = maxBlurRadius,
-        tintEdgeAlpha = tintTopAlpha,
+        peakAlpha = tintTopAlpha,
         bottomEdge = false,
         alpha = alpha,
     )
 }
 
 /**
- * 底部渐进模糊背景层。
- *
- * 在支持 Backdrop 的设备上渲染反向两遍可分离高斯渐进模糊并叠加轻度底部渐变，
- * 在低版本系统或无采样源时回退为底部垂直渐变遮罩。
+ * 底部纯实色渐隐遮罩层（无模糊与折射）。
  */
 @Composable
 fun BottomProgressiveBlurLayer(
-    backdrop: Backdrop?,
+    backdrop: Any? = null,
     modifier: Modifier = Modifier,
     backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
-    maxBlurRadius: Dp = 10.dp,
-    tintBottomAlpha: Float = 0.48f,
+    maxBlurRadius: Dp = 0.dp,
+    tintBottomAlpha: Float = 0.96f,
     alpha: () -> Float = { 1f },
 ) {
-    ProgressiveBlurEdgeLayer(
-        backdrop = backdrop,
+    SolidFadeEdgeLayer(
         modifier = modifier,
         backgroundColor = backgroundColor,
-        maxBlurRadius = maxBlurRadius,
-        tintEdgeAlpha = tintBottomAlpha,
+        peakAlpha = tintBottomAlpha,
         bottomEdge = true,
         alpha = alpha,
     )
 }
 
 @Composable
-private fun ProgressiveBlurEdgeLayer(
-    backdrop: Backdrop?,
+private fun SolidFadeEdgeLayer(
     modifier: Modifier = Modifier,
     backgroundColor: Color,
-    maxBlurRadius: Dp,
-    tintEdgeAlpha: Float,
+    peakAlpha: Float,
     bottomEdge: Boolean,
     alpha: () -> Float,
 ) {
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val usesBackdrop = isTransitionSettled && LocalGlassAppearance.current.usesBackdrop && backdrop != null
-    val glassBackdrop = if (usesBackdrop) {
-        rememberNemoGlassBackdropAdapter(
-            legacyBackdrop = backdrop,
-            fallbackBackground = backgroundColor,
+    val clampedPeak = peakAlpha.coerceIn(0f, 1f)
+    val overlayBrush = remember(backgroundColor, clampedPeak, bottomEdge) {
+        val colors = listOf(
+            backgroundColor.copy(alpha = clampedPeak),
+            backgroundColor.copy(alpha = clampedPeak * 0.94f),
+            backgroundColor.copy(alpha = clampedPeak * 0.66f),
+            backgroundColor.copy(alpha = 0f),
         )
-    } else {
-        null
+        Brush.verticalGradient(colors = if (bottomEdge) colors.asReversed() else colors)
     }
-    ProgressiveBlurNemoGlassEdgeLayer(
-        glassBackdrop = glassBackdrop,
-        modifier = modifier,
-        backgroundColor = backgroundColor,
-        maxBlurRadius = maxBlurRadius,
-        tintEdgeAlpha = tintEdgeAlpha,
-        bottomEdge = bottomEdge,
-        alpha = alpha,
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                this.alpha = alpha().coerceIn(0f, 1f)
+            }
+            .background(overlayBrush),
     )
 }
 
-@Composable
-private fun ProgressiveBlurNemoGlassEdgeLayer(
-    glassBackdrop: NemoGlassBackdrop?,
-    modifier: Modifier = Modifier,
-    backgroundColor: Color,
-    maxBlurRadius: Dp,
-    tintEdgeAlpha: Float,
-    bottomEdge: Boolean,
-    alpha: () -> Float,
-) {
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val usesBackdrop = isTransitionSettled && LocalGlassAppearance.current.usesBackdrop && glassBackdrop != null
-    val overlayBrush = remember(backgroundColor, usesBackdrop, tintEdgeAlpha, bottomEdge) {
-        val rawColors = if (usesBackdrop) {
-            val edgeAlpha = tintEdgeAlpha.coerceIn(0f, 1f)
-            listOf(
-                backgroundColor.copy(alpha = edgeAlpha),
-                backgroundColor.copy(alpha = edgeAlpha * 0.55f),
-                backgroundColor.copy(alpha = edgeAlpha * 0.15f),
-                backgroundColor.copy(alpha = 0f),
-            )
-        } else {
-            listOf(
-                backgroundColor.copy(alpha = 0.95f),
-                backgroundColor.copy(alpha = 0.75f),
-                backgroundColor.copy(alpha = 0.35f),
-                backgroundColor.copy(alpha = 0f),
-            )
-        }
-        Brush.verticalGradient(colors = if (bottomEdge) rawColors.asReversed() else rawColors)
-    }
-
-    if (usesBackdrop) {
-        Box(
-            modifier = modifier
-                .progressiveBlurBackdrop(
-                    backdrop = glassBackdrop,
-                    active = true,
-                    alpha = alpha,
-                    maxRadius = maxBlurRadius,
-                    bottomEdge = bottomEdge,
-                )
-                .graphicsLayer {
-                    this.alpha = alpha().coerceIn(0f, 1f)
-                }
-                .background(overlayBrush)
-        )
-    } else {
-        Box(
-            modifier = modifier
-                .graphicsLayer {
-                    this.alpha = alpha().coerceIn(0f, 1f)
-                }
-                .background(overlayBrush)
-        )
-    }
-}
-
 /**
- * 带顶部渐进模糊背景的悬浮顶栏容器。
+ * 带顶部纯实色渐隐背景的顶栏容器。
  */
 @Composable
 fun TopProgressiveBlurContainer(
-    backdrop: Backdrop?,
+    backdrop: Any? = null,
     modifier: Modifier = Modifier,
     backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
-    maxBlurRadius: Dp = 10.dp,
-    tintTopAlpha: Float = 0.42f,
-    bottomPadding: Dp = 16.dp,
+    maxBlurRadius: Dp = 0.dp,
+    tintTopAlpha: Float = 0.96f,
+    bottomPadding: Dp = 12.dp,
     alpha: () -> Float = { 1f },
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier = modifier.fillMaxWidth()) {
-        TopProgressiveBlurLayer(
-            backdrop = backdrop,
+        SolidFadeEdgeLayer(
             backgroundColor = backgroundColor,
-            maxBlurRadius = maxBlurRadius,
-            tintTopAlpha = tintTopAlpha,
+            peakAlpha = tintTopAlpha,
+            bottomEdge = false,
             alpha = alpha,
             modifier = Modifier.matchParentSize(),
         )
@@ -216,24 +118,23 @@ fun TopProgressiveBlurContainer(
 }
 
 /**
- * 带底部渐进模糊背景的悬浮底栏容器。
+ * 带底部纯实色渐隐背景的底栏容器。
  */
 @Composable
 fun BottomProgressiveBlurContainer(
-    backdrop: Backdrop?,
+    backdrop: Any? = null,
     modifier: Modifier = Modifier,
     backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
-    maxBlurRadius: Dp = 10.dp,
-    tintBottomAlpha: Float = 0.48f,
+    maxBlurRadius: Dp = 0.dp,
+    tintBottomAlpha: Float = 0.96f,
     alpha: () -> Float = { 1f },
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier = modifier.fillMaxWidth()) {
-        BottomProgressiveBlurLayer(
-            backdrop = backdrop,
+        SolidFadeEdgeLayer(
             backgroundColor = backgroundColor,
-            maxBlurRadius = maxBlurRadius,
-            tintBottomAlpha = tintBottomAlpha,
+            peakAlpha = tintBottomAlpha,
+            bottomEdge = true,
             alpha = alpha,
             modifier = Modifier.matchParentSize(),
         )

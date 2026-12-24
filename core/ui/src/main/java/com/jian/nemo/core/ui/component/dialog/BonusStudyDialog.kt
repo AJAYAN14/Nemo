@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.UiPalette
 import com.jian.nemo.core.ui.R
+import com.jian.nemo.core.ui.component.surface.NemoSegmentedControl
 
 /**
  * 今日加餐居中配置对话框 (BonusStudyDialog)
@@ -138,95 +139,21 @@ private fun BonusModeSegmentedControl(
     accentColor: Color,
     onSelectMode: (BonusMode) -> Unit
 ) {
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(44.dp)
-            .clip(CircleShape)
-            .background(if (isDark) UiPalette.BonusTrackBgDark else UiPalette.BonusTrackBgLight)
-            .padding(4.dp)
-    ) {
-        val segmentWidth = (maxWidth - 8.dp) / 2
-        val selectedIndex = if (selectedMode == BonusMode.ReviewBacklog) 0 else 1
-
-        val indicatorOffset by animateDpAsState(
-            targetValue = segmentWidth * selectedIndex,
-            animationSpec = spring(
-                dampingRatio = 0.75f,
-                stiffness = Spring.StiffnessMediumLow
-            ),
-            label = "bonusModeIndicator"
+    val backlogLabel = stringResource(R.string.core_ui_bonus_dialog_mode_backlog)
+    val newItemsLabel = stringResource(R.string.core_ui_bonus_dialog_mode_new)
+    val items = remember(backlogLabel, newItemsLabel) {
+        listOf(
+            BonusMode.ReviewBacklog to backlogLabel,
+            BonusMode.NewItems to newItemsLabel,
         )
-
-        Box(
-            modifier = Modifier
-                .offset(x = indicatorOffset)
-                .width(segmentWidth)
-                .fillMaxHeight()
-                .shadow(
-                    elevation = if (isDark) 4.dp else 2.dp,
-                    shape = CircleShape,
-                    clip = false,
-                    spotColor = Color.Black.copy(alpha = if (isDark) 0.35f else 0.08f),
-                    ambientColor = Color.Black.copy(alpha = if (isDark) 0.20f else 0.04f)
-                )
-                .clip(CircleShape)
-                .background(if (isDark) UiPalette.BonusAccentCardDark else UiPalette.PureWhite)
-        )
-
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BonusModeSegmentItem(
-                text = stringResource(R.string.core_ui_bonus_dialog_mode_backlog),
-                isSelected = selectedIndex == 0,
-                accentColor = accentColor,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelectMode(BonusMode.ReviewBacklog) }
-            )
-            BonusModeSegmentItem(
-                text = stringResource(R.string.core_ui_bonus_dialog_mode_new),
-                isSelected = selectedIndex == 1,
-                accentColor = accentColor,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelectMode(BonusMode.NewItems) }
-            )
-        }
     }
-}
-
-@Composable
-private fun BonusModeSegmentItem(
-    text: String,
-    isSelected: Boolean,
-    accentColor: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    val textColor by animateColorAsState(
-        targetValue = if (isSelected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(durationMillis = 200),
-        label = "bonusModeTextColor"
+    NemoSegmentedControl(
+        items = items,
+        selected = selectedMode,
+        onSelected = onSelectMode,
+        modifier = Modifier.fillMaxWidth(),
+        height = 44.dp,
     )
-
-    Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            fontSize = 14.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-            color = textColor
-        )
-    }
 }
 
 /**

@@ -63,6 +63,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.jian.nemo.core.ui.component.surface.NemoSegmentedControl
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,7 +113,9 @@ import com.jian.nemo.core.domain.model.LearningJapaneseFontStyle
 import com.jian.nemo.core.domain.model.LearningLetterSpacing
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.common.CommonHeader
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.ui.component.text.FuriganaText
 import com.jian.nemo.core.ui.theme.resolvedExampleFontWeight
 import com.jian.nemo.core.ui.theme.resolvedExampleGlossFontWeight
@@ -125,8 +128,6 @@ import com.jian.nemo.core.ui.theme.resolvedTitleFontWeight
 import com.jian.nemo.core.ui.theme.resolvedWordMeaningFontWeight
 import com.jian.nemo.feature.settings.components.LocalSettingIconStyle
 import com.jian.nemo.feature.settings.components.PremiumCard
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -165,7 +166,6 @@ private fun LearningDisplaySettingsContent(
     onNavigateBack: () -> Unit,
     isEmbedded: Boolean = false
 ) {
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val backgroundColor = MaterialTheme.colorScheme.background
@@ -189,7 +189,6 @@ private fun LearningDisplaySettingsContent(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(backgroundColor)
             ) {
                 val topBarReserved = statusBarTop + 60.dp + 12.dp
@@ -387,9 +386,7 @@ private fun LearningDisplaySettingsContent(
                 }
             }
 
-            // 悬浮顶栏
             TopProgressiveBlurContainer(
-                backdrop = backdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
             ) {
@@ -399,35 +396,40 @@ private fun LearningDisplaySettingsContent(
                     animationSpec = tween(180, easing = FastOutSlowInEasing),
                     label = "resetIconAlpha"
                 )
+                val resetDesc = stringResource(R.string.settings_learning_display_cd_reset)
                 CommonHeader(
                     title = stringResource(R.string.settings_learning_display_title_screen),
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
                     backButtonSize = 48.dp,
                     showBackButton = !isEmbedded,
-                    actions = {
-                        FrostedLiquidGlassButton(
-                            onClick = {
-                                if (isResetEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    onResetSettings()
+                    trailingGroups = listOf(
+                        SharedHeaderGroup(
+                            key = "settings_trailing",
+                            actions = listOf(
+                                SharedHeaderAction(
+                                    key = "reset",
+                                    visualKey = "reset",
+                                    contentDescription = resetDesc,
+                                    enabled = isResetEnabled,
+                                    onClick = {
+                                        if (isResetEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            onResetSettings()
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = DesignR.drawable.ic_replay_wght700),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = resetIconAlpha),
+                                        modifier = Modifier.size(30.dp)
+                                    )
                                 }
-                            },
-                            backdrop = backdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = isResetEnabled,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = DesignR.drawable.ic_replay_wght700),
-                                contentDescription = stringResource(R.string.settings_learning_display_cd_reset),
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = resetIconAlpha),
-                                modifier = Modifier.size(30.dp)
-                            )
-                        }
-                    }
+                            ),
+                            style = NemoToolbarActionStyle.Separated
+                        )
+                    )
                 )
             }
         }
@@ -670,79 +672,14 @@ private fun SegmentedTabBar(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val trackColor = if (isDark) NemoSurfaceSubcardDark else NemoSurfaceBackground
-    val selectedColor = if (isDark) NemoSurfaceCardDark else NemoSurfaceCard
-    val primaryText = if (isDark) Color.White else NemoText
-    val secondaryText = if (isDark) NemoNeutralGray else NemoTextLight
-    val tabSpacing = 4.dp
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(CircleShape)
-            .background(trackColor)
-            .padding(4.dp)
-            .height(34.dp)
-    ) {
-        val tabCount = tabs.size.coerceAtLeast(1)
-        val tabWidth = ((maxWidth - tabSpacing * (tabCount - 1)) / tabCount).coerceAtLeast(0.dp)
-        val safeSelectedIndex = selectedIndex.coerceIn(0, tabCount - 1)
-        val indicatorOffset by animateDpAsState(
-            targetValue = (tabWidth + tabSpacing) * safeSelectedIndex,
-            animationSpec = spring(
-                dampingRatio = 0.82f,
-                stiffness = 420f
-            ),
-            label = "segmentedIndicatorOffset"
-        )
-
-        Box(
-            modifier = Modifier
-                .offset(x = indicatorOffset)
-                .width(tabWidth)
-                .fillMaxHeight()
-                .shadow(
-                    elevation = if (isDark) 2.dp else 1.dp,
-                    shape = CircleShape,
-                    clip = false
-                )
-                .clip(CircleShape)
-                .background(selectedColor)
-        )
-
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(tabSpacing)
-        ) {
-            tabs.forEachIndexed { index, title ->
-                val selected = safeSelectedIndex == index
-                val txtColor by animateColorAsState(
-                    targetValue = if (selected) primaryText else secondaryText,
-                    animationSpec = tween(180, easing = FastOutSlowInEasing),
-                    label = "tabTxt"
-                )
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { onSelect(index) },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = title,
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = txtColor,
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
+    val items = remember(tabs) { tabs.mapIndexed { index, title -> index to title } }
+    NemoSegmentedControl(
+        items = items,
+        selected = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)),
+        onSelected = onSelect,
+        modifier = modifier.fillMaxWidth(),
+        height = 42.dp,
+    )
 }
 
 @Composable
@@ -1217,34 +1154,10 @@ private fun <T> CompactPillRow(
     isDark: Boolean,
     onSelect: (T) -> Unit
 ) {
-    val trackBg = if (isDark) NemoSurfaceSubcardDark else NemoSurfaceBackground
-    val selectedBg = if (isDark) NemoSurfaceCardDark else NemoSurfaceCard
-    val accent = MaterialTheme.colorScheme.primary
-    val density = LocalDensity.current
-
-    val selectedIndex = options.indexOfFirst { it.first == selectedOption }.coerceAtLeast(0)
-    val itemBounds = remember(options.size) { mutableStateMapOf<Int, Pair<Float, Float>>() }
-    var rowHeightPx by remember { mutableIntStateOf(0) }
-    val indicatorX = remember { Animatable(0f) }
-    val indicatorW = remember { Animatable(0f) }
-    var hasSnapped by remember { mutableStateOf(false) }
-
-    val targetBounds = itemBounds[selectedIndex]
-    LaunchedEffect(selectedIndex, targetBounds) {
-        if (targetBounds != null && targetBounds.second > 0f) {
-            if (!hasSnapped) {
-                indicatorX.snapTo(targetBounds.first)
-                indicatorW.snapTo(targetBounds.second)
-                hasSnapped = true
-            } else {
-                val spec = spring<Float>(
-                    dampingRatio = 0.82f,
-                    stiffness = 450f
-                )
-                launch { indicatorX.animateTo(targetBounds.first, spec) }
-                launch { indicatorW.animateTo(targetBounds.second, spec) }
-            }
-        }
+    val segmentWidth = remember(options) {
+        val maxLen = options.maxOfOrNull { it.second.length } ?: 2
+        val perItemDp = (maxLen * 13 + 24).coerceAtLeast(50)
+        (perItemDp * options.size + 4).coerceAtMost(216).dp
     }
 
     Row(
@@ -1263,66 +1176,13 @@ private fun <T> CompactPillRow(
 
         Spacer(modifier = Modifier.width(8.dp))
 
-        Box(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(trackBg)
-                .padding(3.dp)
-        ) {
-            if (hasSnapped && rowHeightPx > 0) {
-                val indicatorWidthDp = with(density) { indicatorW.value.toDp() }
-                val indicatorHeightDp = with(density) { rowHeightPx.toDp() }
-                Box(
-                    modifier = Modifier
-                        .offset { IntOffset(indicatorX.value.roundToInt(), 0) }
-                        .width(indicatorWidthDp)
-                        .height(indicatorHeightDp)
-                        .shadow(
-                            elevation = if (isDark) 2.dp else 1.dp,
-                            shape = CircleShape,
-                            clip = false
-                        )
-                        .clip(CircleShape)
-                        .background(selectedBg)
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                options.forEachIndexed { index, (option, label) ->
-                    val selected = index == selectedIndex
-                    val pillTxt by animateColorAsState(
-                        targetValue = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                        animationSpec = tween(160, easing = FastOutSlowInEasing),
-                        label = "pillTxt"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .onGloballyPositioned { coords ->
-                                itemBounds[index] = coords.positionInParent().x to coords.size.width.toFloat()
-                                if (coords.size.height > rowHeightPx) {
-                                    rowHeightPx = coords.size.height
-                                }
-                            }
-                            .clip(CircleShape)
-                            .background(if (!hasSnapped && selected) selectedBg else Color.Transparent)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { onSelect(option) }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = label,
-                            fontSize = 12.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = pillTxt,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-        }
+        NemoSegmentedControl(
+            items = options,
+            selected = selectedOption,
+            onSelected = onSelect,
+            modifier = Modifier.width(segmentWidth),
+            height = 34.dp,
+        )
     }
 }
 

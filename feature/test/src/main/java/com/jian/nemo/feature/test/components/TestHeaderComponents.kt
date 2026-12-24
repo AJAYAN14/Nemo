@@ -39,13 +39,9 @@ import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.domain.model.Grammar
 import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.ui.component.common.NemoLiquidMenuButton
-import com.jian.nemo.core.ui.component.common.NemoLiquidMenuDivider
-import com.jian.nemo.core.ui.component.common.NemoLiquidMenuItem
-import com.jian.nemo.core.ui.component.common.NemoLiquidMenuOverlay
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidMenuTrigger
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
-import com.kyant.backdrop.Backdrop
+import com.jian.nemo.core.ui.component.surface.NemoMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 
@@ -64,7 +60,7 @@ val LocalTestMenuData = androidx.compose.runtime.compositionLocalOf<androidx.com
 /**
  * 全局共享的活跃原生测试顶栏菜单项清单
  */
-internal val ActiveNativeTestMenuItems = mutableStateOf<List<GlassMenuItemRecord>>(emptyList())
+internal val ActiveNativeTestMenuItems = mutableStateOf<List<NemoMenuItemRecord>>(emptyList())
 
 /**
  * 全局共享的活跃原生测试顶栏菜单选项动作分发回调
@@ -87,11 +83,7 @@ fun TestMenuOverlay(
     itemId: Int,
     onToggleFavorite: (Int, Boolean) -> Unit,
     onPause: () -> Unit,
-    modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
-    blurRadius: Dp = 12.dp,
-    refractionHeightRatio: Float = 0.10f,
-    refractionAmountRatio: Float = 0.20f
+    modifier: Modifier = Modifier
 ) {
     val favoriteTitle = if (isFavorite) {
         stringResource(R.string.test_header_menu_unfavorite)
@@ -106,10 +98,10 @@ fun TestMenuOverlay(
     val pauseIconColor = (if (isDarkTheme) SystemColors.OrangeDark else SystemColors.Orange).toArgb()
 
     val nativeItems = remember(itemId, isFavorite, favoriteTitle, pauseTitle, favoriteIconColor, pauseIconColor) {
-        val list = mutableListOf<GlassMenuItemRecord>()
+        val list = mutableListOf<NemoMenuItemRecord>()
         if (itemId != 0) {
             list.add(
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = "favorite",
                     title = favoriteTitle,
                     icon = "heart",
@@ -117,10 +109,10 @@ fun TestMenuOverlay(
                     iconColor = favoriteIconColor
                 )
             )
-            list.add(GlassMenuItemRecord(separator = true))
+            list.add(NemoMenuItemRecord(separator = true))
         }
         list.add(
-            GlassMenuItemRecord(
+            NemoMenuItemRecord(
                 id = "pause",
                 title = pauseTitle,
                 icon = "pause",
@@ -151,15 +143,13 @@ fun TestMenuOverlay(
 @Composable
 fun TestHeaderCenterContent(
     timeLimitSeconds: Int,
-    timeRemainingSeconds: Int,
-    backdrop: Backdrop? = null
+    timeRemainingSeconds: Int
 ) {
     if (timeLimitSeconds <= 0) return
 
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5
-    val defaultBg = if (isDarkTheme) Color.White.copy(alpha = 0.15f) else Color.White.copy(alpha = 0.35f)
+    val defaultBg = if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface
     val defaultTextColor = MaterialTheme.colorScheme.onBackground
-    val borderColor = if (isDarkTheme) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.6f)
 
     // 计算剩余时间比例 (0.0f ~ 1.0f)
     val remainingRatio = (timeRemainingSeconds.toFloat() / timeLimitSeconds.toFloat()).coerceIn(0f, 1f)
@@ -172,8 +162,7 @@ fun TestHeaderCenterContent(
         0f
     }
 
-    // 同色系目标颜色 (Red Tonal Scale：浅红半透背景 + 深红文字，兼顾警报与宝石通透质感)
-    val targetBg = if (isDarkTheme) TestResultPalette.WrongCardBgDark.copy(alpha = 0.45f) else TestResultPalette.WrongCardBgLight.copy(alpha = 0.65f)
+    val targetBg = if (isDarkTheme) TestResultPalette.WrongCardBgDark else TestResultPalette.WrongCardBgLight
     val targetTextColor = if (isDarkTheme) NemoDangerDark else NemoDanger
 
     // 动态平滑插值
@@ -183,13 +172,10 @@ fun TestHeaderCenterContent(
     val minutes = timeRemainingSeconds / 60
     val seconds = timeRemainingSeconds % 60
 
-    FrostedLiquidGlassButton(
+    NemoTonalButton(
         onClick = { /* 倒计时按钮不触发操作 */ },
         modifier = Modifier.height(48.dp),
-        backdrop = backdrop,
-        surfaceColor = animatedBgColor,
-        border = BorderStroke(0.5.dp, borderColor),
-        isInteractive = true,
+        containerColor = animatedBgColor,
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 0.dp)
     ) {
         Text(
@@ -211,7 +197,6 @@ fun TestHeaderActions(
     grammar: Grammar? = null,
     onToggleFavorite: (Int, Boolean) -> Unit,
     onPause: () -> Unit,
-    backdrop: Backdrop? = null,
     buttonSize: Dp = 48.dp,
     content: (@Composable () -> Unit)? = null
 ) {
@@ -249,7 +234,6 @@ fun TestHeaderActions(
             items = items,
             buttonSize = buttonSize,
             colorScheme = if (isDarkTheme) "dark" else "light",
-            menuWidth = 260.dp,
             onSelect = { item, _ ->
                 ActiveNativeTestMenuActionHandler.value?.invoke(item.id)
             },
@@ -265,7 +249,6 @@ fun TestHeaderActions(
         NemoLiquidMenuButton(
             isExpanded = expanded,
             onClick = { setExpanded(!expanded) },
-            backdrop = null,
             buttonSize = buttonSize,
             content = content
         )

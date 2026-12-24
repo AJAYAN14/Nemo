@@ -27,10 +27,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "Nemo"
 include(":app")
-include(":nemo-glass-core")
-include(":nemo-glass-icons")
-include(":nemo-glass-engine")
-include(":nemo-glass-ui")
 include(":core:common")
 include(":core:domain")
 include(":core:data")

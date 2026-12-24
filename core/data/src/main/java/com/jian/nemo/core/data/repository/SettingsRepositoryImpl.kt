@@ -1368,6 +1368,34 @@ class SettingsRepositoryImpl @Inject constructor(
         }
     }
 
+    override val lastQuestionBankVersionFlow: Flow<Int> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.LAST_QUESTION_BANK_VERSION] ?: 0
+    }
+
+    override suspend fun getLastQuestionBankVersion(): Int {
+        return dataStore.data.map { it[PreferencesKeys.LAST_QUESTION_BANK_VERSION] ?: 0 }.first()
+    }
+
+    override suspend fun setLastQuestionBankVersion(version: Int) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.LAST_QUESTION_BANK_VERSION] = version
+        }
+    }
+
+    override val lastGrammarQuestionSyncTimestampFlow: Flow<Long> = dataStore.data.map { preferences ->
+        preferences[PreferencesKeys.LAST_GRAMMAR_QUESTION_SYNC_TIMESTAMP] ?: 0L
+    }
+
+    override suspend fun getLastGrammarQuestionSyncTimestamp(): Long {
+        return dataStore.data.map { it[PreferencesKeys.LAST_GRAMMAR_QUESTION_SYNC_TIMESTAMP] ?: 0L }.first()
+    }
+
+    override suspend fun setLastGrammarQuestionSyncTimestamp(timestamp: Long) {
+        dataStore.edit { preferences ->
+            preferences[PreferencesKeys.LAST_GRAMMAR_QUESTION_SYNC_TIMESTAMP] = timestamp
+        }
+    }
+
 
 
     // ========== 学习高级设置 ==========

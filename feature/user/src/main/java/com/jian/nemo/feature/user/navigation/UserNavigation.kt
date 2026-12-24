@@ -1,9 +1,11 @@
 package com.jian.nemo.feature.user.navigation
 
+import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavOptions
 import androidx.navigation.compose.composable
+import com.jian.nemo.core.ui.animation.SubScreenContainer
 import com.jian.nemo.feature.user.InitialSyncScreen
 import com.jian.nemo.feature.user.LoginScreen
 
@@ -38,42 +40,50 @@ fun NavGraphBuilder.userGraph(
     onNavigateToReLogin: () -> Unit = { navController.navigate(ROUTE_LOGIN) }
 ) {
     composable(ROUTE_LOGIN) {
-        LoginScreen(
-            onNavigateToRegister = { /* redundant in current UI */ },
-            onLoginSuccess = onLoginSuccess,
-            onNavigateBack = if (navController.previousBackStackEntry != null) {
-                { navController.popBackStack() }
-            } else {
-                null
-            }
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            LoginScreen(
+                onNavigateToRegister = { /* redundant in current UI */ },
+                onLoginSuccess = onLoginSuccess,
+                onNavigateBack = if (navController.previousBackStackEntry != null) {
+                    { navController.popBackStack() }
+                } else {
+                    null
+                }
+            )
+        }
     }
     composable(ROUTE_PROFILE_SETUP) {
-        com.jian.nemo.feature.user.ProfileSetupScreen(
-            onSetupComplete = {
-                // Clear setup from backstack and navigate to main
-                onSetupComplete()
-            }
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            com.jian.nemo.feature.user.ProfileSetupScreen(
+                onSetupComplete = {
+                    // Clear setup from backstack and navigate to main
+                    onSetupComplete()
+                }
+            )
+        }
     }
     composable(ROUTE_INITIAL_SYNC) {
-        InitialSyncScreen(
-            onSyncReady = onInitialSyncComplete,
-            onLogoutSuccess = onInitialSyncLogout
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            InitialSyncScreen(
+                onSyncReady = onInitialSyncComplete,
+                onLogoutSuccess = onInitialSyncLogout
+            )
+        }
     }
     composable(ROUTE_PROFILE) {
-        com.jian.nemo.feature.user.AccountManagementScreen(
-            onNavigateBack = {
-                navController.popBackStack()
-            },
-            onLogoutSuccess = {
-                // Navigate to Login and clear backstack
-                navController.navigate(ROUTE_LOGIN) {
-                    popUpTo(0)
-                }
-            },
-            onNavigateToReLogin = onNavigateToReLogin
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            com.jian.nemo.feature.user.AccountManagementScreen(
+                onNavigateBack = {
+                    navController.popBackStack()
+                },
+                onLogoutSuccess = {
+                    // Navigate to Login and clear backstack
+                    navController.navigate(ROUTE_LOGIN) {
+                        popUpTo(0)
+                    }
+                },
+                onNavigateToReLogin = onNavigateToReLogin
+            )
+        }
     }
 }

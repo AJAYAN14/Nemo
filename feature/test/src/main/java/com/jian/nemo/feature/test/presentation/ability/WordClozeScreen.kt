@@ -72,10 +72,10 @@ import com.jian.nemo.core.designsystem.theme.NemoSurfaceBorder
 import com.jian.nemo.core.designsystem.theme.NemoSurfaceBorderDark
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.NemoNeutrals
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.ui.graphics.StrokeCap
@@ -119,7 +119,6 @@ fun WordClozeScreen(
         return
     }
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -131,7 +130,6 @@ fun WordClozeScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(containerColor)
                 .padding(
                     top = statusBarTop + 60.dp + 16.dp,
@@ -203,11 +201,12 @@ fun WordClozeScreen(
         }
 
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = containerColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
+            val refreshDesc = stringResource(R.string.test_cloze_cd_refresh)
+            val guideDesc = stringResource(R.string.test_cloze_cd_guide)
             CommonHeader(
                 title = stringResource(R.string.test_cloze_header_title),
                 onBack = {
@@ -218,42 +217,47 @@ fun WordClozeScreen(
                     }
                 },
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
-                actions = {
-                    if (uiState is ClozeUiState.Ready) {
-                        FrostedLiquidGlassButton(
-                            onClick = { viewModel.forceRegenerate() },
-                            backdrop = backdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = stringResource(R.string.test_cloze_cd_refresh),
-                                tint = textMain,
-                                modifier = Modifier.size(24.dp)
+                trailingGroups = listOf(
+                    SharedHeaderGroup(
+                        key = "ability_trailing",
+                        actions = buildList {
+                            if (uiState is ClozeUiState.Ready) {
+                                add(
+                                    SharedHeaderAction(
+                                        key = "refresh",
+                                        visualKey = "refresh",
+                                        contentDescription = refreshDesc,
+                                        onClick = { viewModel.forceRegenerate() }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Refresh,
+                                            contentDescription = null,
+                                            tint = textMain,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                )
+                            }
+                            add(
+                                SharedHeaderAction(
+                                    key = "help",
+                                    visualKey = "help",
+                                    contentDescription = guideDesc,
+                                    onClick = { showHelpDialog = true }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Help,
+                                        contentDescription = null,
+                                        tint = textMain,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
                             )
-                        }
-                    }
-                    FrostedLiquidGlassButton(
-                        onClick = { showHelpDialog = true },
-                        backdrop = backdrop,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Help,
-                            contentDescription = stringResource(R.string.test_cloze_cd_guide),
-                            tint = textMain,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+                        },
+                        style = NemoToolbarActionStyle.Separated
+                    )
+                )
             )
         }
     }
@@ -1289,8 +1293,7 @@ private fun ClozeHistoryView(
 ) {
     val textColor = if (isDark) MaterialTheme.colorScheme.onSurface else NemoNeutrals.Gray800
     val containerColor = MaterialTheme.colorScheme.background
-    
-    val backdrop = rememberLayerBackdrop()
+
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -1302,7 +1305,6 @@ private fun ClozeHistoryView(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(containerColor)
         ) {
         if (historyRecords.isEmpty()) {
@@ -1410,7 +1412,6 @@ private fun ClozeHistoryView(
         }
 
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = containerColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -1419,7 +1420,6 @@ private fun ClozeHistoryView(
                 title = stringResource(R.string.test_cloze_history_title),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp
             )
         }

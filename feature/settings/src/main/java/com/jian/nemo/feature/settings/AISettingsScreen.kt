@@ -52,15 +52,14 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.jian.nemo.core.designsystem.theme.*
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import androidx.compose.ui.graphics.Brush
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import com.jian.nemo.core.designsystem.theme.SystemColors
@@ -69,12 +68,8 @@ import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.feature.settings.components.PremiumCard
 import com.jian.nemo.feature.settings.components.SettingsSectionTitle
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import com.jian.nemo.feature.settings.R
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
-import dev.chrisbanes.haze.hazeChild
 import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.domain.repository.AIConfig
 
@@ -88,7 +83,6 @@ fun AISettingsScreen(
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val hazeState = remember { HazeState() }
 
     val navigationBarHeight = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val statusBarHeight = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -100,7 +94,6 @@ fun AISettingsScreen(
         }
     }
 
-    val backdrop = rememberLayerBackdrop()
     val backgroundColor = MaterialTheme.colorScheme.background
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
@@ -109,11 +102,9 @@ fun AISettingsScreen(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // 1. 底层列表内容 (挂载 layerBackdrop，全屏向上贯穿至状态栏)
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -213,35 +204,37 @@ fun AISettingsScreen(
                 }
             }
 
-        // 2. 悬浮液态玻璃顶栏（顶部渐进模糊背景，读取 backdrop）
+        val newConfigDesc = stringResource(R.string.settings_ai_cd_new_config)
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
         ) {
             CommonHeader(
                 title = stringResource(R.string.settings_ai_title_screen),
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded,
-                actions = {
-                    FrostedLiquidGlassButton(
-                        onClick = { viewModel.onEvent(AISettingsEvent.OpenEditModal(null)) },
-                        backdrop = backdrop,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_add_wght700),
-                            contentDescription = stringResource(R.string.settings_ai_cd_new_config),
-                            tint = if (isDark) AIPalette.StudioInputContainerLight else UserPalette.TextSlate900,
-                            modifier = Modifier.size(30.dp)
-                        )
-                    }
-                }
+                trailingGroups = listOf(
+                    SharedHeaderGroup(
+                        key = "settings_trailing",
+                        actions = listOf(
+                            SharedHeaderAction(
+                                key = "add",
+                                visualKey = "add",
+                                contentDescription = newConfigDesc,
+                                onClick = { viewModel.onEvent(AISettingsEvent.OpenEditModal(null)) }
+                            ) {
+                                Icon(
+                                    painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_add_wght700),
+                                    contentDescription = null,
+                                    tint = if (isDark) AIPalette.StudioInputContainerLight else UserPalette.TextSlate900,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                        ),
+                        style = NemoToolbarActionStyle.Separated
+                    )
+                )
             )
         }
 

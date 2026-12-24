@@ -90,13 +90,10 @@ import com.jian.nemo.core.designsystem.theme.ExpressionCategoryPalette
 import com.jian.nemo.core.domain.model.Expression
 import com.jian.nemo.core.domain.model.ExpressionCategory
 import com.jian.nemo.core.domain.model.ExpressionExample
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.library.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 @Composable
 private fun getCategoryColor(key: String, isDark: Boolean): Color {
@@ -238,9 +235,6 @@ fun CategoryDashboard(
     onNavigateBack: (() -> Unit)? = null,
     isEmbedded: Boolean = false
 ) {
-    val backdrop = rememberLayerBackdrop()
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val layoutDirection = LocalLayoutDirection.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -259,7 +253,6 @@ fun CategoryDashboard(
             columns = GridCells.Fixed(2),
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
                 .background(backgroundColor),
             verticalArrangement = Arrangement.spacedBy(20.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -285,7 +278,6 @@ fun CategoryDashboard(
 
         if (onNavigateBack != null || isEmbedded) {
             TopProgressiveBlurContainer(
-                backdrop = activeBackdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -294,7 +286,6 @@ fun CategoryDashboard(
                     title = stringResource(R.string.lib_expression_title),
                     onBack = onNavigateBack ?: {},
                     backgroundColor = Color.Transparent,
-                    backdrop = activeBackdrop,
                     backButtonSize = 48.dp,
                     showBackButton = onNavigateBack != null && !isEmbedded
                 )
@@ -430,9 +421,6 @@ fun ExpressionBrowser(
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val themeColor = getCategoryColor(category.categoryKey, isDark)
-    val backdrop = rememberLayerBackdrop()
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val layoutDirection = LocalLayoutDirection.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottomInset = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
@@ -450,7 +438,6 @@ fun ExpressionBrowser(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
                 .background(backgroundColor)
                 .padding(
                     start = safeStart + 16.dp,
@@ -527,7 +514,6 @@ fun ExpressionBrowser(
         }
 
         TopProgressiveBlurContainer(
-            backdrop = activeBackdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -536,7 +522,6 @@ fun ExpressionBrowser(
                 title = category.levelName,
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = activeBackdrop,
                 backButtonSize = 48.dp
             )
         }

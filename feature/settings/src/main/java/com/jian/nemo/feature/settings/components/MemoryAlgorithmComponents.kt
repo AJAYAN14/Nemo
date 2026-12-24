@@ -23,14 +23,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.PlatformTextStyle
 import android.content.Context
 import com.jian.nemo.core.designsystem.shape.Capsule
+import com.jian.nemo.core.designsystem.theme.NemoElevationLevel
 import com.jian.nemo.core.designsystem.theme.SystemColors
-import com.jian.nemo.core.ui.component.liquid.ClearLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidSlider
+import com.jian.nemo.core.ui.component.surface.NemoSolidSurfaceCard
 import com.jian.nemo.feature.settings.R
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.emptyBackdrop
-import com.kyant.backdrop.drawBackdrop
-import com.kyant.backdrop.effects.blur
-import com.kyant.backdrop.effects.lens
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -110,8 +108,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidSlider
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -1123,12 +1119,11 @@ fun TemporalHorizonSection(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            LiquidSlider(
-                value = { limitMinutes },
+            NemoSolidSlider(
+                value = limitMinutes,
                 onValueChange = onLimitChange,
                 valueRange = 0f..60f,
-                visibilityThreshold = 0.5f,
-                accentColor = accentColor,
+                activeColor = accentColor,
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -1144,11 +1139,15 @@ fun TemporalHorizonSection(
 fun FloatingLiquidIsland(
     visible: Boolean,
     onApply: () -> Unit,
-    backdrop: Backdrop? = null,
     accentColor: Color = SystemColors.Purple,
     modifier: Modifier = Modifier
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val islandColor = if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surface
+    }
 
     AnimatedVisibility(
         visible = visible,
@@ -1162,28 +1161,13 @@ fun FloatingLiquidIsland(
         ) + fadeOut(),
         modifier = modifier
     ) {
-        val islandShape = RoundedRectangle(32.dp)
-        val effectiveBackdrop = backdrop ?: remember { emptyBackdrop() }
-
-        Box(
+        NemoSolidSurfaceCard(
             modifier = Modifier
                 .padding(horizontal = 20.dp, vertical = 12.dp)
-                .fillMaxWidth()
-                .drawBackdrop(
-                    backdrop = effectiveBackdrop,
-                    shape = { islandShape },
-                    effects = {
-                        blur(2f.dp.toPx())
-                        lens(12f.dp.toPx(), 24f.dp.toPx(), saturation = 1.5f)
-                    }
-                )
-                .border(
-                    BorderStroke(
-                        1.dp,
-                        if (isDark) Color.White.copy(alpha = 0.18f) else Color.Black.copy(alpha = 0.08f)
-                    ),
-                    islandShape
-                )
+                .fillMaxWidth(),
+            shape = RoundedRectangle(32.dp),
+            containerColor = islandColor,
+            elevationLevel = NemoElevationLevel.E2,
         ) {
             Row(
                 modifier = Modifier
@@ -1214,13 +1198,10 @@ fun FloatingLiquidIsland(
                     }
                 }
 
-                // 实验室同款: 彩色液态玻璃按钮 (ColoredLiquidGlassButton)
-                ColoredLiquidGlassButton(
+                NemoColoredSolidButton(
                     onClick = onApply,
-                    backdrop = backdrop,
-                    tint = accentColor,
+                    containerColor = accentColor,
                     shape = Capsule(),
-                    isInteractive = true,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 10.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

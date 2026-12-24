@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,11 +72,8 @@ import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import com.jian.nemo.core.designsystem.theme.LearningPalette
 import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.domain.model.LearningMode
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.feature.learning.R
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 
 /**
@@ -84,7 +82,6 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun WaitingBackground(
-    backdrop: LayerBackdrop,
     isDark: Boolean,
     modifier: Modifier = Modifier,
     isActive: Boolean = true,
@@ -101,7 +98,6 @@ fun WaitingBackground(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .layerBackdrop(backdrop)
             .background(backgroundColor)
     )
 }
@@ -115,13 +111,10 @@ fun WaitingContent(
     completedCount: Int = 0,
     queueCount: Int = 0,
     isDark: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
-    backdrop: LayerBackdrop? = null,
     onTriggerCenterBlast: (() -> Unit)? = null,
     showBackground: Boolean = true
 ) {
     val haptic = LocalHapticFeedback.current
-    val localBackdrop = rememberLayerBackdrop()
-    val chamberBackdrop = backdrop ?: localBackdrop
 
     val initialRemainingSeconds = remember(until) {
         val diff = (until - System.currentTimeMillis()) / 1000
@@ -335,7 +328,7 @@ fun WaitingContent(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            LiquidButton(
+            NemoSolidButton(
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     onContinue()
@@ -344,6 +337,7 @@ fun WaitingContent(
                 shape = RoundedRectangle(16.dp),
                 elevation = 0.dp,
                 useSoftShadow = false,
+                contentPadding = PaddingValues(0.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
@@ -369,7 +363,7 @@ fun WaitingContent(
             }
 
             if (onRest != null) {
-                LiquidButton(
+                NemoSolidButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onRest()
@@ -378,7 +372,7 @@ fun WaitingContent(
                     shape = RoundedRectangle(16.dp),
                     elevation = 0.dp,
                     useSoftShadow = false,
-                    highlight = false,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -412,7 +406,6 @@ fun WaitingContent(
     ) {
         if (showBackground) {
             WaitingBackground(
-                backdrop = chamberBackdrop,
                 isDark = isDark
             )
         }
@@ -790,11 +783,9 @@ private fun TeaBreakIllustration(
 @Composable
 private fun WaitingPreviewScaffold(isDark: Boolean) {
     NemoTheme(darkTheme = isDark) {
-        val backdrop = rememberLayerBackdrop()
         val until = remember { System.currentTimeMillis() + 1_182_000L }
         Box(modifier = Modifier.fillMaxSize()) {
             WaitingBackground(
-                backdrop = backdrop,
                 isDark = isDark
             )
             WaitingContent(
@@ -804,23 +795,14 @@ private fun WaitingPreviewScaffold(isDark: Boolean) {
                 completedCount = 14,
                 queueCount = 6,
                 isDark = isDark,
-                backdrop = backdrop,
                 showBackground = false,
                 modifier = Modifier.padding(top = 60.dp)
             )
-            LearnHeader(
-                learningMode = LearningMode.Word,
-                completedCount = 14,
-                dailyGoal = 20,
-                totalCount = 6,
-                onClose = {},
-                canUndo = true,
-                onUndo = {},
-                queueNewCount = 0,
-                queueLearningCount = 4,
-                queueReviewCount = 2,
-                queueRelearnCount = 0,
-                backdrop = backdrop
+            com.jian.nemo.core.ui.component.common.CommonHeader(
+                title = "单词学习",
+                onBack = {},
+                backgroundColor = Color.Transparent,
+                backButtonSize = 44.dp
             )
         }
     }

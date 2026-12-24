@@ -31,9 +31,8 @@ import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.BottomProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoMenuItemRecord
 import com.jian.nemo.feature.test.presentation.settings.components.CustomQuestionCountDialog
 import com.jian.nemo.feature.test.presentation.settings.components.CustomTimeLimitDialog
 import com.jian.nemo.feature.test.domain.model.TestConfig
@@ -41,7 +40,6 @@ import com.jian.nemo.feature.test.domain.model.QuestionSource
 import com.jian.nemo.feature.test.domain.model.TestContentType
 import kotlinx.coroutines.launch
 
-import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
 import com.jian.nemo.feature.test.presentation.settings.components.BasicSettingsSection
 import com.jian.nemo.feature.test.presentation.settings.components.QuizSettingsSection
 
@@ -123,9 +121,6 @@ fun TestSettingsScreen(
     var lastClickTime by remember { mutableLongStateOf(0L) }
 
     // UI Host
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val backdrop = rememberLayerBackdrop()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
@@ -268,21 +263,21 @@ fun TestSettingsScreen(
         )
     }
 
-    val buildMenuItems: (String) -> List<GlassMenuItemRecord> = { settingType ->
+    val buildMenuItems: (String) -> List<NemoMenuItemRecord> = { settingType ->
         when (settingType) {
             "questionCount" -> buildList {
                 questionCountOptions.forEach { count ->
                     add(
-                        GlassMenuItemRecord(
+                        NemoMenuItemRecord(
                             id = "preset_$count",
                             title = String.format(formatQuestionCount, count),
                             checked = config.questionCount == count
                         )
                     )
                 }
-                add(GlassMenuItemRecord(separator = true))
+                add(NemoMenuItemRecord(separator = true))
                 add(
-                    GlassMenuItemRecord(
+                    NemoMenuItemRecord(
                         id = "custom",
                         title = customText
                     )
@@ -297,16 +292,16 @@ fun TestSettingsScreen(
                         String.format(formatTimeLimitMinutes, minutes)
                     }
                     add(
-                        GlassMenuItemRecord(
+                        NemoMenuItemRecord(
                             id = "preset_$minutes",
                             title = label,
                             checked = config.timeLimitMinutes == minutes
                         )
                     )
                 }
-                add(GlassMenuItemRecord(separator = true))
+                add(NemoMenuItemRecord(separator = true))
                 add(
-                    GlassMenuItemRecord(
+                    NemoMenuItemRecord(
                         id = "custom",
                         title = customText
                     )
@@ -314,7 +309,7 @@ fun TestSettingsScreen(
             }
 
             "questionSource" -> questionSourceList.map { (source, label) ->
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = source.key,
                     title = label,
                     checked = config.questionSource == source
@@ -322,7 +317,7 @@ fun TestSettingsScreen(
             }
 
             "wrongAnswerRemoval" -> listOf(0, 3, 5, 7, 10).map { count ->
-                GlassMenuItemRecord(
+                NemoMenuItemRecord(
                     id = count.toString(),
                     title = wrongAnswerRemovalLabels[count] ?: "",
                     checked = config.wrongAnswerRemovalThreshold == count
@@ -341,7 +336,7 @@ fun TestSettingsScreen(
                         TestContentType.GRAMMAR -> labelGrammarContentType
                         TestContentType.MIXED -> labelMixedContentType
                     }
-                    GlassMenuItemRecord(
+                    NemoMenuItemRecord(
                         id = type.key,
                         title = label,
                         checked = config.testContentType == type
@@ -351,17 +346,17 @@ fun TestSettingsScreen(
 
             "wordLevel" -> buildList {
                 add(
-                    GlassMenuItemRecord(
+                    NemoMenuItemRecord(
                         id = "all",
                         title = allLevelsText,
                         checked = uiState.isAllWordLevelsSelected,
                         keepOpen = true
                     )
                 )
-                add(GlassMenuItemRecord(separator = true))
+                add(NemoMenuItemRecord(separator = true))
                 allLevels.forEach { level ->
                     add(
-                        GlassMenuItemRecord(
+                        NemoMenuItemRecord(
                             id = "level_$level",
                             title = level,
                             checked = level in config.selectedWordLevels,
@@ -373,17 +368,17 @@ fun TestSettingsScreen(
 
             "grammarLevel" -> buildList {
                 add(
-                    GlassMenuItemRecord(
+                    NemoMenuItemRecord(
                         id = "all",
                         title = allLevelsText,
                         checked = uiState.isAllGrammarLevelsSelected,
                         keepOpen = true
                     )
                 )
-                add(GlassMenuItemRecord(separator = true))
+                add(NemoMenuItemRecord(separator = true))
                 allLevels.forEach { level ->
                     add(
-                        GlassMenuItemRecord(
+                        NemoMenuItemRecord(
                             id = "level_$level",
                             title = level,
                             checked = level in config.selectedGrammarLevels,
@@ -397,7 +392,7 @@ fun TestSettingsScreen(
         }
     }
 
-    val handleMenuSelect: (String, GlassMenuItemRecord) -> Unit = { settingType, item ->
+    val handleMenuSelect: (String, NemoMenuItemRecord) -> Unit = { settingType, item ->
         when (settingType) {
             "questionCount" -> {
                 if (item.id == "custom") {
@@ -522,11 +517,9 @@ fun TestSettingsScreen(
                 }
             }
 
-            // 1. 底层滚动内容（被 backdrop 采样源录制）
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop, enabled = isTransitionSettled)
                     .background(backgroundColor)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp)
@@ -562,9 +555,7 @@ fun TestSettingsScreen(
                 Spacer(modifier = Modifier.height(navBarBottom + if (isEmbedded) 104.dp else 96.dp))
             }
 
-            // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
             TopProgressiveBlurContainer(
-                backdrop = activeBackdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -573,17 +564,14 @@ fun TestSettingsScreen(
                     title = pageTitle,
                     onBack = { if (isGenerating) starterViewModel.cancelGeneration() else onBack() },
                     backgroundColor = Color.Transparent,
-                    backdrop = activeBackdrop,
                     backButtonSize = 48.dp,
                     showBackButton = !isEmbedded,
                     actions = if (isEmbedded) {
                         {
-                            ColoredLiquidGlassButton(
+                            NemoColoredSolidButton(
                                 onClick = onStartTestClick,
-                                tint = MaterialTheme.colorScheme.primary,
-                                tintAlpha = 0.95f,
-                                backdrop = activeBackdrop,
-                                isInteractive = !isGenerating,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                enabled = !isGenerating,
                                 shape = RoundedRectangle(22.dp),
                                 contentPadding = PaddingValues(horizontal = 20.dp),
                                 modifier = Modifier.height(44.dp)
@@ -616,10 +604,8 @@ fun TestSettingsScreen(
                 )
             }
 
-            // 3. 非嵌入模式下保留底部悬浮开始测试按钮
             if (!isEmbedded) {
                 BottomProgressiveBlurContainer(
-                    backdrop = activeBackdrop,
                     backgroundColor = backgroundColor,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
@@ -634,12 +620,10 @@ fun TestSettingsScreen(
                                 bottom = 16.dp
                             )
                     ) {
-                        ColoredLiquidGlassButton(
+                        NemoColoredSolidButton(
                             onClick = onStartTestClick,
-                            tint = MaterialTheme.colorScheme.primary,
-                            tintAlpha = 0.95f,
-                            backdrop = activeBackdrop,
-                            isInteractive = !isGenerating,
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            enabled = !isGenerating,
                             shape = RoundedRectangle(28.dp),
                             modifier = Modifier
                                 .fillMaxWidth()

@@ -63,12 +63,10 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.ui.graphics.Brush
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.common.BottomProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
 import com.jian.nemo.core.ui.modifier.softCardShadow
 
 @Composable
@@ -87,7 +85,6 @@ fun RatingGuideScreen(
     val adviceText = if (isDark) colorScheme.onSurfaceVariant else RatingGuideAdviceText
     val buttonColor = if (isDark) colorScheme.primary else RatingGuidePrimaryButton
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -99,7 +96,6 @@ fun RatingGuideScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor)
                 .verticalScroll(rememberScrollState())
                 .padding(
@@ -185,7 +181,6 @@ fun RatingGuideScreen(
         }
 
         BottomProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
@@ -195,12 +190,10 @@ fun RatingGuideScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 16.dp, vertical = 16.dp)
             ) {
-                ColoredLiquidGlassButton(
+                NemoColoredSolidButton(
                     onClick = onDismiss,
-                    tint = buttonColor,
-                    backdrop = backdrop,
+                    containerColor = buttonColor,
                     shape = Capsule(),
-                    chromaticAberration = false,
                     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -218,7 +211,6 @@ fun RatingGuideScreen(
         }
 
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -227,8 +219,7 @@ fun RatingGuideScreen(
                 title = stringResource(R.string.rating_guide_title),
                 onBack = onDismiss,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
-                backButtonSize = 48.dp
+                backButtonSize = 44.dp
             )
         }
     }

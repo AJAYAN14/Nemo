@@ -22,9 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.ui.component.common.BottomProgressiveBlurLayer
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * 测试界面 Menu 展开状态全局 Provider
@@ -41,75 +38,8 @@ fun UnifiedTestScreen(
     backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
     contentMaxWidth: Dp = Dp.Unspecified
 ) {
-    UnifiedTestScreen(
-        headerContentWithBackdrop = { _ -> headerContent() },
-        progressContent = progressContent,
-        testContent = testContent,
-        footerContentWithBackdrop = { _ -> footerContent() },
-        modifier = modifier,
-        backgroundColor = backgroundColor,
-        contentMaxWidth = contentMaxWidth
-    )
-}
-
-@Composable
-fun UnifiedTestScreen(
-    headerContentWithBackdrop: @Composable (Backdrop) -> Unit,
-    progressContent: @Composable () -> Unit,
-    testContent: @Composable () -> Unit,
-    footerContent: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-    backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
-    contentMaxWidth: Dp = Dp.Unspecified
-) {
-    UnifiedTestScreen(
-        headerContentWithBackdrop = headerContentWithBackdrop,
-        progressContent = progressContent,
-        testContent = testContent,
-        footerContentWithBackdrop = { _ -> footerContent() },
-        modifier = modifier,
-        backgroundColor = backgroundColor,
-        contentMaxWidth = contentMaxWidth
-    )
-}
-
-@Composable
-fun UnifiedTestScreen(
-    headerContent: @Composable () -> Unit,
-    progressContent: @Composable () -> Unit,
-    testContent: @Composable () -> Unit,
-    footerContentWithBackdrop: @Composable (Backdrop) -> Unit,
-    modifier: Modifier = Modifier,
-    backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
-    contentMaxWidth: Dp = Dp.Unspecified
-) {
-    UnifiedTestScreen(
-        headerContentWithBackdrop = { _ -> headerContent() },
-        progressContent = progressContent,
-        testContent = testContent,
-        footerContentWithBackdrop = footerContentWithBackdrop,
-        modifier = modifier,
-        backgroundColor = backgroundColor,
-        contentMaxWidth = contentMaxWidth
-    )
-}
-
-@Composable
-fun UnifiedTestScreen(
-    headerContentWithBackdrop: @Composable (Backdrop) -> Unit,
-    progressContent: @Composable () -> Unit,
-    testContent: @Composable () -> Unit,
-    footerContentWithBackdrop: @Composable (Backdrop) -> Unit,
-    modifier: Modifier = Modifier,
-    backgroundColor: Color = MaterialTheme.colorScheme.screenBackground,
-    contentMaxWidth: Dp = Dp.Unspecified
-) {
-    val isDark = backgroundColor.luminance() < 0.5f
-
     val menuExpandedState = remember { mutableStateOf(false) }
     val menuDataState = remember { mutableStateOf<TestMenuData?>(null) }
-    val isInspection = LocalInspectionMode.current
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
     CompositionLocalProvider(
@@ -124,9 +54,7 @@ fun UnifiedTestScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isInspection) Modifier else Modifier.layerBackdrop(backdrop))
             ) {
-                // 底层实色背景（录入 backdrop，消除空白区域透明空洞）
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -162,9 +90,7 @@ fun UnifiedTestScreen(
                 }
             }
 
-            // 窗口级底部渐进模糊背景层（同级兄弟节点采样 backdrop）
             BottomProgressiveBlurLayer(
-                backdrop = if (isInspection) null else backdrop,
                 backgroundColor = backgroundColor,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -172,7 +98,6 @@ fun UnifiedTestScreen(
                     .height(80.dp)
             )
 
-            // 2. 底部悬浮控制栏 (同级兄弟节点采样 backdrop，彻底激活物理透镜折射)
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -180,20 +105,17 @@ fun UnifiedTestScreen(
                     .fillMaxWidth()
                     .padding(bottom = 24.dp)
             ) {
-                footerContentWithBackdrop(backdrop)
+                footerContent()
             }
 
-            // 3. 顶部悬浮顶栏（顶部渐进模糊背景 + 液态玻璃返回按钮，同级兄弟节点采样 backdrop）
             TopProgressiveBlurContainer(
-                backdrop = if (isInspection) null else backdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
                 modifier = Modifier.align(Alignment.TopCenter),
             ) {
-                headerContentWithBackdrop(backdrop)
+                headerContent()
             }
 
-            // 3. 页面同级液态悬浮菜单浮层 (同级兄弟采样 backdrop，彻底激活物理透镜折射，纯透明手势拦截)
             val currentMenuData = menuDataState.value
             TestMenuOverlay(
                 isVisible = menuExpandedState.value,
@@ -201,8 +123,7 @@ fun UnifiedTestScreen(
                 isFavorite = currentMenuData?.isFavorite == true,
                 itemId = currentMenuData?.itemId ?: 0,
                 onToggleFavorite = { itemId, fav -> currentMenuData?.onToggleFavorite?.invoke(itemId, fav) },
-                onPause = { currentMenuData?.onPause?.invoke() },
-                backdrop = backdrop
+                onPause = { currentMenuData?.onPause?.invoke() }
             )
         }
     }

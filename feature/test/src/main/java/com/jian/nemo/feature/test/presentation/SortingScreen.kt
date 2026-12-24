@@ -103,7 +103,7 @@ import com.jian.nemo.core.domain.model.SortableChar
 import com.jian.nemo.core.domain.model.TestQuestion
 import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.ui.component.common.CommonHeader
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.feature.test.R
 import com.jian.nemo.feature.test.TestViewModel
 import com.jian.nemo.feature.test.components.QuestionExplanationCard
@@ -112,7 +112,6 @@ import com.jian.nemo.feature.test.components.TestFooter
 import com.jian.nemo.feature.test.components.TestHeaderActions
 import com.jian.nemo.feature.test.components.TestHeaderCenterContent
 import com.jian.nemo.feature.test.components.UnifiedTestScreen
-import com.kyant.backdrop.Backdrop
 import kotlin.math.abs
 
 private fun getSystemAccentColor(charId: String, isDark: Boolean): Color {
@@ -213,27 +212,23 @@ fun SortingScreenContent(
         UnifiedTestScreen(
             backgroundColor = windowBackgroundColor,
             contentMaxWidth = contentMaxWidth,
-            headerContentWithBackdrop = { backdrop: Backdrop ->
-                val effectiveBackdrop = if (isInspection) null else backdrop
+            headerContent = {
                 CommonHeader(
                     title = "",
                     onBack = onBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = effectiveBackdrop,
                     backButtonSize = 48.dp,
                     centerContent = {
                         TestHeaderCenterContent(
                             timeLimitSeconds = timeLimitSeconds,
-                            timeRemainingSeconds = timeRemainingSeconds,
-                            backdrop = effectiveBackdrop
+                            timeRemainingSeconds = timeRemainingSeconds
                         )
                     },
                     actions = {
                         TestHeaderActions(
                             word = currentQuestion.word,
                             onToggleFavorite = onToggleFavorite,
-                            onPause = onPause,
-                            backdrop = effectiveBackdrop
+                            onPause = onPause
                         )
                     }
                 )
@@ -378,8 +373,7 @@ fun SortingScreenContent(
                     }
                 }
             },
-            footerContentWithBackdrop = { backdrop: Backdrop ->
-                val effectiveBackdrop = if (isInspection) null else backdrop
+            footerContent = {
                 TestFooter(
                     onPrev = onPrev,
                     onNext = onNext,
@@ -390,8 +384,7 @@ fun SortingScreenContent(
                     isAnswered = currentQuestion.isAnswered,
                     isLastQuestion = currentIndex == questions.size - 1,
                     submitText = stringResource(R.string.test_sorting_btn_check),
-                    isAutoAdvancing = isAutoAdvancing,
-                    backdrop = effectiveBackdrop
+                    isAutoAdvancing = isAutoAdvancing
                 )
             }
         )
@@ -644,7 +637,7 @@ private fun SortableChip(
             }
         }
     } else {
-        LiquidButton(
+        NemoSolidButton(
             onClick = {
                 if (enabled) {
                     hapticFeedback.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -654,11 +647,9 @@ private fun SortableChip(
             modifier = modifier,
             backgroundColor = chipColor,
             shape = chipShape,
-            border = null,
             elevation = 0.dp,
             useSoftShadow = false,
-            isInteractive = true,
-            contentAlignment = Alignment.Center
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
         ) {
             Box(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

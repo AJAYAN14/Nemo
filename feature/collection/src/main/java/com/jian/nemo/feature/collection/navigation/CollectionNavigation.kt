@@ -8,7 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import com.jian.nemo.core.ui.animation.LocalNavAnimatedVisibilityScope
+import com.jian.nemo.core.ui.animation.SubScreenContainer
 import com.jian.nemo.feature.collection.favorites.FavoritesScreen
 import com.jian.nemo.feature.collection.favorites.FavoriteWordsScreen
 import com.jian.nemo.feature.collection.favorites.FavoriteGrammarsScreen
@@ -106,10 +108,12 @@ fun NavGraphBuilder.favoriteWordsScreen(
     onNavigateBack: () -> Unit
 ) {
     composable(route = FAVORITE_WORDS_ROUTE) {
-        FavoriteWordsScreen(
-            onWordClick = onWordClick,
-            onNavigateBack = onNavigateBack
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            FavoriteWordsScreen(
+                onWordClick = onWordClick,
+                onNavigateBack = onNavigateBack
+            )
+        }
     }
 }
 
@@ -121,10 +125,12 @@ fun NavGraphBuilder.favoriteGrammarsScreen(
     onNavigateBack: () -> Unit
 ) {
     composable(route = FAVORITE_GRAMMARS_ROUTE) {
-        FavoriteGrammarsScreen(
-            onGrammarClick = onGrammarClick,
-            onNavigateBack = onNavigateBack
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            FavoriteGrammarsScreen(
+                onGrammarClick = onGrammarClick,
+                onNavigateBack = onNavigateBack
+            )
+        }
     }
 }
 
@@ -135,9 +141,11 @@ fun NavGraphBuilder.favoriteQuestionsScreen(
     onNavigateBack: () -> Unit
 ) {
     composable(route = FAVORITE_QUESTIONS_ROUTE) {
-        FavoriteQuestionsScreen(
-            onNavigateBack = onNavigateBack
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            FavoriteQuestionsScreen(
+                onNavigateBack = onNavigateBack
+            )
+        }
     }
 }
 
@@ -168,10 +176,12 @@ fun NavGraphBuilder.wrongWordsScreen(
     onNavigateBack: () -> Unit
 ) {
     composable(route = WRONG_WORDS_ROUTE) {
-        WrongWordsScreen(
-            onWordClick = onWordClick,
-            onNavigateBack = onNavigateBack
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            WrongWordsScreen(
+                onWordClick = onWordClick,
+                onNavigateBack = onNavigateBack
+            )
+        }
     }
 }
 
@@ -183,9 +193,11 @@ fun NavGraphBuilder.wrongGrammarsScreen(
     onNavigateBack: () -> Unit
 ) {
     composable(route = WRONG_GRAMMARS_ROUTE) {
-        WrongGrammarsScreen(
-            onGrammarClick = onGrammarClick,
-            onNavigateBack = onNavigateBack
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            WrongGrammarsScreen(
+                onGrammarClick = onGrammarClick,
+                onNavigateBack = onNavigateBack
+            )
+        }
     }
 }

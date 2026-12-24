@@ -44,7 +44,6 @@ import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.animation.animateListItem
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.feature.library.R
@@ -54,8 +53,6 @@ import com.jian.nemo.feature.library.presentation.components.LibraryScrollToTopB
 import com.jian.nemo.feature.library.presentation.components.WordListItemPremium
 import com.jian.nemo.feature.library.presentation.list.StudyFilter
 import com.jian.nemo.feature.library.presentation.list.WordListUiState
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 
 /**
@@ -114,9 +111,6 @@ internal fun CategoryWordsContent(
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
 
     CompositionLocalProvider(LocalSettingIconStyle provides iconStyle) {
-        val backdrop = rememberLayerBackdrop()
-        val isTransitionSettled = rememberIsTransitionSettled()
-        val activeBackdrop = if (isTransitionSettled) backdrop else null
         val lazyListState = rememberLazyListState()
         val coroutineScope = rememberCoroutineScope()
 
@@ -147,7 +141,6 @@ internal fun CategoryWordsContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
             ) {
                 Box(
                     modifier = Modifier
@@ -265,7 +258,6 @@ internal fun CategoryWordsContent(
                 },
                 isMenuExpanded = isMenuExpanded,
                 onMenuExpandedChange = { isMenuExpanded = it },
-                backdrop = activeBackdrop,
                 selectedFilter = uiState.filterState,
                 onFilterSelected = onFilterSelected,
                 searchQuery = searchQuery,
@@ -277,7 +269,6 @@ internal fun CategoryWordsContent(
 
             LibraryScrollToTopButton(
                 lazyListState = lazyListState,
-                backdrop = activeBackdrop,
                 isMenuExpanded = isMenuExpanded,
                 bottomPadding = bottomInset + 20.dp
             )

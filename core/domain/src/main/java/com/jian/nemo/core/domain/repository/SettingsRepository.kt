@@ -566,6 +566,16 @@ interface SettingsRepository {
     suspend fun getLastWordRelationSyncTimestamp(): Long
     suspend fun setLastWordRelationSyncTimestamp(timestamp: Long)
 
+    /** 题库云更新：上次已应用的通用题库版本号（0 = 未更新过） */
+    val lastQuestionBankVersionFlow: Flow<Int>
+    suspend fun getLastQuestionBankVersion(): Int
+    suspend fun setLastQuestionBankVersion(version: Int)
+
+    /** 题库云更新：语法测试题上次同步时间戳（0 = 未同步过） */
+    val lastGrammarQuestionSyncTimestampFlow: Flow<Long>
+    suspend fun getLastGrammarQuestionSyncTimestamp(): Long
+    suspend fun setLastGrammarQuestionSyncTimestamp(timestamp: Long)
+
 
 
     // ========== 学习高级设置 ==========

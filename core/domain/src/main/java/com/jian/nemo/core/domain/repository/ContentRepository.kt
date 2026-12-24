@@ -3,6 +3,7 @@ package com.jian.nemo.core.domain.repository
 import com.jian.nemo.core.domain.model.WordDto
 import com.jian.nemo.core.domain.model.GrammarDto
 import com.jian.nemo.core.domain.model.WordRelationDto
+import com.jian.nemo.core.domain.model.RemoteGrammarTestQuestionDto
 
 /**
  * 词库内容云更新
@@ -16,6 +17,12 @@ interface ContentRepository {
      * @return 版本号，拉取失败返回 null
      */
     suspend fun getRemoteContentVersion(): Int?
+
+    /**
+     * 获取云端当前通用题库版本号
+     * @return 版本号，拉取失败返回 null
+     */
+    suspend fun getRemoteQuestionBankVersion(): Int?
 
     /**
      * 下载指定等级的单词 JSON 字符串
@@ -61,4 +68,15 @@ interface ContentRepository {
      * @param timestamp ISO 8601 格式时间戳
      */
     suspend fun fetchWordRelationsModifiedSince(timestamp: String): List<WordRelationDto>
+
+    /**
+     * 从 Supabase 数据库拉取全量语法测试题
+     */
+    suspend fun fetchAllRemoteGrammarTestQuestions(): List<RemoteGrammarTestQuestionDto>
+
+    /**
+     * 增量拉取自指定时间以来修改过的语法测试题
+     * @param timestamp ISO 8601 格式时间戳
+     */
+    suspend fun fetchGrammarTestQuestionsModifiedSince(timestamp: String): List<RemoteGrammarTestQuestionDto>
 }

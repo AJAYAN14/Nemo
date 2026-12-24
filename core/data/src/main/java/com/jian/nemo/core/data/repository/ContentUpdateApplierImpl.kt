@@ -11,13 +11,17 @@ import com.jian.nemo.core.data.util.toGrammarEntity
 import com.jian.nemo.core.data.util.toUsageEntities
 import com.jian.nemo.core.data.util.toExampleEntities
 import com.jian.nemo.core.data.local.dao.GrammarDao
+import com.jian.nemo.core.data.local.dao.GrammarTestQuestionDao
+import com.jian.nemo.core.data.local.entity.GrammarTestQuestionEntity
 import com.jian.nemo.core.data.local.dto.WordDto as LocalWordDto
 import com.jian.nemo.core.data.local.dto.GrammarDto as LocalGrammarDto
 import com.jian.nemo.core.domain.model.WordDto as NetworkWordDto
 import com.jian.nemo.core.domain.model.GrammarDto as NetworkGrammarDto
+import com.jian.nemo.core.domain.model.RemoteGrammarTestQuestionDto
 import com.jian.nemo.core.domain.repository.ContentUpdateApplier
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,6 +40,7 @@ class ContentUpdateApplierImpl @Inject constructor(
     private val grammarUsageDao: GrammarUsageDao,
     private val grammarExampleDao: GrammarExampleDao,
     private val wordRelationDao: com.jian.nemo.core.data.local.dao.WordRelationDao,
+    private val grammarTestQuestionDao: GrammarTestQuestionDao,
     private val json: Json
 ) : ContentUpdateApplier {
 
@@ -211,6 +216,48 @@ class ContentUpdateApplierImpl @Inject constructor(
         }
     }
 
+    override suspend fun applyAllGrammarTestQuestions(questions: List<RemoteGrammarTestQuestionDto>, isFullSync: Boolean) {
+        withContext(Dispatchers.IO) {
+            try {
+                Log.i(TAG, "applyAllGrammarTestQuestions: processing ${questions.size} questions")
+                var delistedCount = 0
+                database.withTransaction {
+                    questions.chunked(BATCH_WRITE_SIZE).forEach { batch ->
+                        val entities = batch.map { dto ->
+                            GrammarTestQuestionEntity(
+                                id = dto.id,
+                                level = dto.level,
+                                targetGrammarId = dto.targetGrammarId,
+                                targetUsageIndex = dto.targetUsageIndex,
+                                type = dto.type,
+                                question = dto.question,
+                                optionsJson = json.encodeToString(dto.options),
+                                correctIndex = dto.correctIndex,
+                                explanation = dto.explanation,
+                                isDelisted = dto.isDelisted
+                            )
+                        }
+                        grammarTestQuestionDao.upsertAll(entities)
+                    }
+
+                    if (isFullSync) {
+                        val remoteIdSet = questions.mapTo(HashSet(questions.size)) { it.id }
+                        val missingIds = grammarTestQuestionDao.getActiveIds().filter { it !in remoteIdSet }
+                        delistedCount = delistGrammarQuestionsInChunks(missingIds)
+                    }
+                }
+                if (isFullSync) {
+                    Log.i(TAG, "applyAllGrammarTestQuestions (FullSync): $delistedCount items marked as delisted.")
+                } else {
+                    Log.i(TAG, "applyAllGrammarTestQuestions (Incremental): ${questions.size} items updated.")
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "applyAllGrammarTestQuestions failed", e)
+                throw e
+            }
+        }
+    }
+
     private suspend fun delistWordsInChunks(ids: List<Int>): Int {
         if (ids.isEmpty()) return 0
         var total = 0
@@ -225,6 +272,15 @@ class ContentUpdateApplierImpl @Inject constructor(
         var total = 0
         ids.chunked(SQLITE_IN_CHUNK_SIZE).forEach { chunk ->
             total += grammarDao.markAsDelisted(chunk)
+        }
+        return total
+    }
+
+    private suspend fun delistGrammarQuestionsInChunks(ids: List<String>): Int {
+        if (ids.isEmpty()) return 0
+        var total = 0
+        ids.chunked(SQLITE_IN_CHUNK_SIZE).forEach { chunk ->
+            total += grammarTestQuestionDao.markAsDelisted(chunk)
         }
         return total
     }

@@ -29,7 +29,7 @@ android {
 
     defaultConfig {
         applicationId = "com.jian.nemo"
-        minSdk = 26
+        minSdk = 31
         targetSdk = 35
         versionCode = 13
         versionName = "1.3.0"
@@ -164,7 +164,6 @@ dependencies {
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.material.icons.extended)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.haze)
 
 
     // Dependency Injection

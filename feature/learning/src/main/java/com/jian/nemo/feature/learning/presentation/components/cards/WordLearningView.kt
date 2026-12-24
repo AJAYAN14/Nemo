@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -61,9 +62,7 @@ import com.jian.nemo.core.domain.model.LearningDisplaySettings
 import com.jian.nemo.core.domain.model.LearningMode
 import com.jian.nemo.core.domain.model.Word
 import com.jian.nemo.core.ui.component.common.LocalLiquidMenuAnchorBounds
-import com.jian.nemo.core.ui.component.common.LocalLiquidMenuMotionState
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
-import com.jian.nemo.core.ui.component.liquid.menu.rememberLiquidMenuMotionState
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.core.ui.component.speaker.SpeakerButton
 import com.jian.nemo.core.ui.component.text.FuriganaText
 import com.jian.nemo.core.ui.theme.resolvedExampleFontWeight
@@ -75,7 +74,7 @@ import com.jian.nemo.core.ui.theme.resolvedTitleFontWeight
 import com.jian.nemo.core.ui.theme.resolvedWordMeaningFontWeight
 import com.jian.nemo.feature.learning.R
 import com.jian.nemo.feature.learning.presentation.CardBadge
-import com.jian.nemo.feature.learning.presentation.components.common.LearnHeader
+import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.feature.learning.presentation.components.common.LearnHeaderMoreMenuButton
 import com.jian.nemo.feature.learning.presentation.components.common.LearningStatusBar
 import com.jian.nemo.feature.learning.presentation.components.srs.SRSActionArea
@@ -401,11 +400,12 @@ fun WordLearningView(
 
                         if (onPracticeClick != null) {
                             val practiceColor = if (isDarkTheme) SystemColors.CyanDark else SystemColors.Cyan
-                            LiquidButton(
+                            NemoSolidButton(
                                 onClick = onPracticeClick,
                                 backgroundColor = practiceColor.copy(alpha = if (isDarkTheme) 0.18f else 0.10f),
                                 shape = CircleShape,
                                 elevation = 0.dp,
+                                contentPadding = PaddingValues(0.dp),
                                 modifier = Modifier.size(38.dp)
                             ) {
                                 Icon(
@@ -548,13 +548,11 @@ private fun WordLearningScreenPreviewShell(
         5 to stringResource(R.string.learning_preview_interval_easy)
     )
     val menuAnchorBounds = remember { mutableStateOf<Rect?>(null) }
-    val liquidMenuMotionState = rememberLiquidMenuMotionState()
 
     NemoTheme(darkTheme = isDarkTheme) {
         val backgroundColor = if (isDarkTheme) NemoSurfaceBackgroundDark else NemoSurfaceCard
         CompositionLocalProvider(
-            LocalLiquidMenuAnchorBounds provides menuAnchorBounds,
-            LocalLiquidMenuMotionState provides liquidMenuMotionState
+            LocalLiquidMenuAnchorBounds provides menuAnchorBounds
         ) {
             Box(
                 modifier = Modifier
@@ -563,24 +561,15 @@ private fun WordLearningScreenPreviewShell(
                     .padding(top = 12.dp)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    LearnHeader(
-                        learningMode = LearningMode.Word,
-                        completedCount = 12,
-                        dailyGoal = 20,
-                        totalCount = 4,
-                        onClose = {},
-                        canUndo = true,
-                        onUndo = {},
-                        queueNewCount = 0,
-                        queueLearningCount = 3,
-                        queueReviewCount = 0,
-                        queueRelearnCount = 1,
-                        backdrop = null,
-                        menu = {
+                    CommonHeader(
+                        title = "单词学习",
+                        onBack = {},
+                        backgroundColor = Color.Transparent,
+                        backButtonSize = 44.dp,
+                        actions = {
                             LearnHeaderMoreMenuButton(
                                 isExpanded = false,
-                                onClick = {},
-                                backdrop = null
+                                onClick = {}
                             )
                         }
                     )

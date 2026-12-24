@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -21,7 +22,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 
 /**
  * SRS 评分按钮组件
@@ -42,13 +43,12 @@ fun SRSRatingButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
-    LiquidButton(
+    NemoSolidButton(
         onClick = onClick,
         backgroundColor = containerColor,
         shape = RoundedRectangle(16.dp),
-        border = null,
         elevation = 0.dp,
-        enableStylusEnhancement = true,
+        contentPadding = PaddingValues(0.dp),
         enabled = enabled,
         modifier = modifier.height(56.dp)
     ) {

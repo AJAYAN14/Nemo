@@ -46,6 +46,8 @@ val NemoOnErrorContainerDark = Color(0xFFFFD4D4)
 val NemoSurfaceContainerLowDark = Color(0xFF141416)
 val NemoBottomBarContainerDark = Color(0xFF121212)
 val NemoBottomBarContainerLight = Color(0xFFFAFAFA)
+val NemoBottomBarInactiveLight = Color(0xFF49454F)
+val NemoBottomBarInactiveDark = Color(0xFFC4C7C5)
 
 // 学习稳定性与热力图分桶配色 (统一收纳)
 const val StabilityEarlyHex = "#EF4444"

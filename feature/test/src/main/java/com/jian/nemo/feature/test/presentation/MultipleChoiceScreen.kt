@@ -20,7 +20,6 @@ import com.jian.nemo.feature.test.components.TestHeaderCenterContent
 import com.jian.nemo.feature.test.components.TestHeaderActions
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.kyant.backdrop.Backdrop
 import androidx.compose.ui.res.stringResource
 import com.jian.nemo.feature.test.R
 
@@ -39,18 +38,16 @@ fun MultipleChoiceQuestionPage(viewModel: TestViewModel) {
 
     // 使用 AnimatedContent 为选择题切换添加动画效果
     UnifiedTestScreen(
-        headerContentWithBackdrop = { backdrop: Backdrop ->
+        headerContent = {
             CommonHeader(
                 title = "",
                 onBack = { viewModel.confirmExitTest() },
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 centerContent = {
                     TestHeaderCenterContent(
                         timeLimitSeconds = uiState.timeLimitSeconds,
-                        timeRemainingSeconds = uiState.timeRemainingSeconds,
-                        backdrop = backdrop
+                        timeRemainingSeconds = uiState.timeRemainingSeconds
                     )
                 },
                 actions = {
@@ -58,8 +55,7 @@ fun MultipleChoiceQuestionPage(viewModel: TestViewModel) {
                         word = currentQuestion.word,
                         grammar = currentQuestion.grammar,
                         onToggleFavorite = { itemId, isFavorite -> viewModel.toggleFavorite(itemId, isFavorite) },
-                        onPause = { viewModel.pauseTest() },
-                        backdrop = backdrop
+                        onPause = { viewModel.pauseTest() }
                     )
                 }
             )
@@ -95,7 +91,7 @@ fun MultipleChoiceQuestionPage(viewModel: TestViewModel) {
                 )
             }
         },
-        footerContentWithBackdrop = { backdrop: Backdrop ->
+        footerContent = {
             TestFooter(
                 onPrev = { viewModel.previousQuestion() },
                 onNext = { viewModel.nextQuestion() },
@@ -111,8 +107,7 @@ fun MultipleChoiceQuestionPage(viewModel: TestViewModel) {
                 isAnswered = currentQuestion.isAnswered,
                 isLastQuestion = uiState.currentIndex == uiState.questions.size - 1,
                 submitText = stringResource(R.string.test_footer_btn_submit),
-                isAutoAdvancing = uiState.isAutoAdvancing,
-                backdrop = backdrop
+                isAutoAdvancing = uiState.isAutoAdvancing
             )
         }
     )

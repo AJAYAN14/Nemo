@@ -52,7 +52,6 @@ import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.animation.animateListItem
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
@@ -62,8 +61,6 @@ import com.jian.nemo.feature.library.presentation.components.LibraryEmptyState
 import com.jian.nemo.feature.library.presentation.components.LibraryItemSkeletonCard
 import com.jian.nemo.feature.library.presentation.components.LibraryScrollToTopButton
 import com.jian.nemo.feature.library.presentation.components.WordListItemPremium
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 
 /**
@@ -142,9 +139,6 @@ internal fun WordListContent(
             }
         }
 
-        val backdrop = rememberLayerBackdrop()
-        val isTransitionSettled = rememberIsTransitionSettled()
-        val activeBackdrop = if (isTransitionSettled) backdrop else null
         val layoutDirection = LocalLayoutDirection.current
         val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
         val bottomInset = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
@@ -160,7 +154,6 @@ internal fun WordListContent(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop = backdrop, enabled = isTransitionSettled)
             ) {
                 Box(
                     modifier = Modifier
@@ -292,7 +285,6 @@ internal fun WordListContent(
                 },
                 isMenuExpanded = isMenuExpanded,
                 onMenuExpandedChange = { isMenuExpanded = it },
-                backdrop = activeBackdrop,
                 selectedFilter = uiState.filterState,
                 onFilterSelected = onFilterSelected,
                 searchQuery = searchQuery,
@@ -305,7 +297,6 @@ internal fun WordListContent(
 
             LibraryScrollToTopButton(
                 lazyListState = lazyListState,
-                backdrop = activeBackdrop,
                 isMenuExpanded = isMenuExpanded,
                 bottomPadding = bottomInset + if (isEmbedded) 104.dp else 20.dp
             )

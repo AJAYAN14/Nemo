@@ -19,105 +19,76 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import com.jian.nemo.core.designsystem.shape.RoundedRectangle
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.BlurOn
-import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.Gradient
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Lens
-import androidx.compose.material.icons.rounded.Opacity
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.jian.nemo.core.designsystem.shape.Capsule
+import com.jian.nemo.core.designsystem.theme.NemoElevationLevel
 import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.SettingsPalette
+import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.screenBackground
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.feature.settings.components.PremiumCard
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoSegmentedControl
+import com.jian.nemo.core.ui.component.surface.NemoSolidSlider
+import com.jian.nemo.core.ui.component.surface.NemoSolidSurfaceCard
+import com.jian.nemo.core.ui.component.surface.NemoSolidToggle
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.feature.settings.components.SettingsSectionTitle
-import com.jian.nemo.feature.settings.components.SquircleSettingItem
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.jian.nemo.glass.engine.GlassEmphasis
-import com.jian.nemo.glass.ui.NemoGlassButton
-import com.jian.nemo.glass.ui.NemoGlassButtonSize
-import com.jian.nemo.glass.ui.NemoGlassIconButton
-
-private const val LAB_GROUP_COUNT = 6
-private const val LAB_ITEMS_PER_GROUP = 4
-
-private val LabSampleIcons = listOf(
-    Icons.Rounded.AutoAwesome,
-    Icons.Rounded.Palette,
-    Icons.Rounded.Layers,
-    Icons.Rounded.BlurOn,
-    Icons.Rounded.Tune,
-    Icons.Rounded.Lens,
-    Icons.Rounded.Contrast,
-    Icons.Rounded.Opacity,
-    Icons.Rounded.Gradient,
-    Icons.Rounded.Science,
-    Icons.Rounded.Visibility,
-    Icons.Rounded.TouchApp
-)
-
-private val LabSampleColors = listOf(
-    SettingsPalette.LiquidBlueGradEnd,
-    SettingsPalette.LiquidOrange,
-    SettingsPalette.LiquidGreen,
-    SettingsPalette.LiquidPinkGradStart,
-    SettingsPalette.LiquidPurpleGradEnd,
-    SettingsPalette.LiquidCyanGradStart,
-    SettingsPalette.LiquidAmberGradStart,
-    SettingsPalette.BackupGlassTint
-)
+import kotlin.math.roundToInt
 
 /**
- * 液态玻璃实验室 (Liquid Glass Lab Screen)
- *
- * 底层使用统一规范的分组长列表作为 backdrop 采样源，
- * 上层固定悬浮各款标准液态玻璃按钮，上下滑动即可直观对比折射、模糊与外缘线效果。
+ * 实色组件画廊，集中预览 Nemo 实色分层表面、按钮、分段器、开关与滑块。
  */
 @Composable
 fun LiquidGlassLabScreen(
     onNavigateBack: () -> Unit,
     isEmbedded: Boolean = false
 ) {
-    val backdrop = rememberLayerBackdrop()
-    val glassBackdrop = backdrop.glassBackdrop
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+    var selectedSegment by remember { mutableIntStateOf(0) }
+    var primaryToggle by remember { mutableStateOf(true) }
+    var accentToggle by remember { mutableStateOf(false) }
+    var sliderProgress by remember { mutableFloatStateOf(0.65f) }
+    var steppedSliderValue by remember { mutableFloatStateOf(2f) }
+    var tapCount by remember { mutableIntStateOf(0) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // 1. 底层统一规范长列表（被 backdrop 采样源录制）
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor),
             horizontalAlignment = Alignment.CenterHorizontally,
             contentPadding = PaddingValues(
@@ -128,121 +99,306 @@ fun LiquidGlassLabScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            items(LAB_GROUP_COUNT) { groupIndex ->
+            item {
                 Column(
                     modifier = Modifier
                         .widthIn(max = 700.dp)
                         .fillMaxWidth()
                 ) {
                     SettingsSectionTitle(
-                        text = stringResource(
-                            R.string.settings_liquid_lab_format_section_title,
-                            groupIndex + 1
-                        ),
+                        text = "实色分层卡片",
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     )
-                    PremiumCard {
-                        for (itemIndex in 0 until LAB_ITEMS_PER_GROUP) {
-                            val globalIndex = groupIndex * LAB_ITEMS_PER_GROUP + itemIndex
-                            SquircleSettingItem(
-                                icon = LabSampleIcons[globalIndex % LabSampleIcons.size],
-                                iconColor = LabSampleColors[globalIndex % LabSampleColors.size],
-                                title = stringResource(
-                                    R.string.settings_liquid_lab_format_item_title,
-                                    globalIndex + 1
-                                ),
-                                subtitle = stringResource(
-                                    R.string.settings_liquid_lab_format_item_subtitle,
-                                    groupIndex + 1
-                                ),
-                                clickable = false,
-                                showDivider = itemIndex < LAB_ITEMS_PER_GROUP - 1
+                    NemoSolidSurfaceCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevationLevel = NemoElevationLevel.E1,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Layers,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Text(
+                                    text = "NemoSolidSurfaceCard · E1",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Text(
+                                text = "采用 G2 连续曲率圆角、纯实色容器与分层柔和投影，提供清晰的前后景层次。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(12.dp))
+                    NemoSolidSurfaceCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        elevationLevel = NemoElevationLevel.E2,
+                        onClick = { tapCount++ },
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = SystemColors.Orange,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column {
+                                    Text(
+                                        text = "可交互实色卡片 · E2",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        text = "点击体验弹性按压反馈",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "$tapCount",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 700.dp)
+                        .fillMaxWidth()
+                ) {
+                    SettingsSectionTitle(
+                        text = "实色按钮与动作控件",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    NemoSolidSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                NemoTonalButton(
+                                    onClick = { tapCount++ },
+                                    shape = Capsule(),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.settings_liquid_lab_btn_frosted),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                NemoTonalButton(
+                                    onClick = onNavigateBack,
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(0.dp),
+                                    modifier = Modifier.size(48.dp)
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_rounded_wght700),
+                                        contentDescription = stringResource(R.string.settings_liquid_lab_btn_back),
+                                        tint = LocalContentColor.current,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+
+                            NemoColoredSolidButton(
+                                onClick = { tapCount++ },
+                                containerColor = SettingsPalette.BackupGlassTint,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_liquid_lab_btn_colored_blue),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+
+                            NemoColoredSolidButton(
+                                onClick = { tapCount++ },
+                                containerColor = SettingsPalette.LiquidOrange,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Palette,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.settings_liquid_lab_btn_colored_orange),
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 700.dp)
+                        .fillMaxWidth()
+                ) {
+                    SettingsSectionTitle(
+                        text = "分段控制、开关与滑块",
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                    NemoSolidSurfaceCard(modifier = Modifier.fillMaxWidth()) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            NemoSegmentedControl(
+                                items = listOf("基础", "标准", "高对比"),
+                                selectedIndex = selectedSegment,
+                                onSelectedIndexChange = { selectedSegment = it },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = null,
+                                        tint = SystemColors.Blue,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "品牌主色开关",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                }
+                                NemoSolidToggle(
+                                    checked = primaryToggle,
+                                    onCheckedChange = { primaryToggle = it },
+                                    accentColor = SystemColors.Blue
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "暖橙强调开关",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                NemoSolidToggle(
+                                    checked = accentToggle,
+                                    onCheckedChange = { accentToggle = it },
+                                    accentColor = SystemColors.Orange
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "连续实色滑块",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "${(sliderProgress * 100).roundToInt()}%",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                                NemoSolidSlider(
+                                    value = sliderProgress,
+                                    onValueChange = { sliderProgress = it },
+                                    activeColor = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "步进吸附滑块",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Text(
+                                        text = "档位 ${steppedSliderValue.roundToInt()}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = SystemColors.Green
+                                    )
+                                }
+                                NemoSolidSlider(
+                                    value = steppedSliderValue,
+                                    onValueChange = { steppedSliderValue = it },
+                                    valueRange = 0f..4f,
+                                    steps = 3,
+                                    activeColor = SystemColors.Green
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // 2. 固定悬浮对照按钮阵列（空白处不拦截手势，可自由滑动底层列表）
-        Column(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .padding(
-                    top = statusBarTop + 60.dp + 8.dp,
-                    bottom = navBarBottom + if (isEmbedded) 88.dp else 16.dp
-                ),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f),
-                shape = RoundedRectangle(20.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.TouchApp,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.settings_liquid_lab_label_drag_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            NemoGlassButton(
-                onClick = {},
-                backdrop = glassBackdrop,
-                size = NemoGlassButtonSize.Large
-            ) {
-                Text(stringResource(R.string.settings_liquid_lab_btn_frosted))
-            }
-
-            NemoGlassButton(
-                onClick = {},
-                backdrop = glassBackdrop,
-                emphasis = GlassEmphasis.Prominent,
-                navigationSurfaceColor = SettingsPalette.BackupGlassTint,
-                size = NemoGlassButtonSize.Large
-            ) {
-                Text(stringResource(R.string.settings_liquid_lab_btn_colored_blue))
-            }
-
-            NemoGlassButton(
-                onClick = {},
-                backdrop = glassBackdrop,
-                emphasis = GlassEmphasis.Prominent,
-                navigationSurfaceColor = SettingsPalette.LiquidOrange,
-                size = NemoGlassButtonSize.Large
-            ) {
-                Text(stringResource(R.string.settings_liquid_lab_btn_colored_orange))
-            }
-
-            NemoGlassIconButton(
-                onClick = {},
-                backdrop = glassBackdrop,
-                size = 48.dp
-            ) {
-                Icon(
-                    painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_arrow_back_rounded_wght700),
-                    contentDescription = stringResource(R.string.settings_liquid_lab_btn_back),
-                    tint = LocalContentColor.current,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-        }
-
-        // 3. 悬浮顶栏（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -250,7 +406,6 @@ fun LiquidGlassLabScreen(
                 title = stringResource(R.string.settings_liquid_lab_title),
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded
             )
@@ -259,7 +414,7 @@ fun LiquidGlassLabScreen(
 }
 
 @Preview(
-    name = "液态玻璃实验室 · 浅色",
+    name = "实色组件画廊 · 浅色",
     showBackground = true,
     widthDp = 412,
     heightDp = 915
@@ -272,7 +427,7 @@ private fun LiquidGlassLabScreenLightPreview() {
 }
 
 @Preview(
-    name = "液态玻璃实验室 · 深色",
+    name = "实色组件画廊 · 深色",
     showBackground = true,
     widthDp = 412,
     heightDp = 915

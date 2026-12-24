@@ -46,7 +46,7 @@ import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.designsystem.theme.Rubik
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.ui.component.dialog.NemoWindowBlurBehind
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.feature.statistics.LevelPredictionInfo
 import com.jian.nemo.feature.statistics.OverallPredictionSummary
 import com.jian.nemo.feature.statistics.R
@@ -224,7 +224,7 @@ internal fun LevelBreakdownDialogCard(
                     )
                 }
 
-                LiquidButton(
+                NemoSolidButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onDismiss()
@@ -232,8 +232,7 @@ internal fun LevelBreakdownDialogCard(
                     backgroundColor = MaterialTheme.colorScheme.primary,
                     shape = CircleShape,
                     elevation = 0.dp,
-                    highlight = true,
-                    isInteractive = true,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.size(48.dp)
                 ) {
                     Icon(

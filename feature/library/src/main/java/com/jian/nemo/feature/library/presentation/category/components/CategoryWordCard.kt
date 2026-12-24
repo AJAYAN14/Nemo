@@ -23,7 +23,7 @@ import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.ui.component.speaker.SoundWaveAnimation
 import com.jian.nemo.core.designsystem.theme.NemoCategoryTheme
 import androidx.compose.material3.HorizontalDivider
@@ -183,11 +183,10 @@ private fun WordCardFront(word: Word, onFlip: () -> Unit, onSpeak: () -> Unit, t
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            FrostedLiquidGlassButton(
+            NemoTonalButton(
                 onClick = onSpeak,
                 shape = CircleShape,
                 contentPadding = PaddingValues(0.dp),
-                isInteractive = true,
                 modifier = Modifier.size(48.dp)
             ) {
                 if (isPlaying) {

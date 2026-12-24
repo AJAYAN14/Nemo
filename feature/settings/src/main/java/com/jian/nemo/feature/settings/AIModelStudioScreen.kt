@@ -55,7 +55,6 @@ import com.jian.nemo.core.domain.model.AIPlatformConfig
 import com.jian.nemo.core.domain.repository.AIConfig
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
 import com.jian.nemo.feature.settings.components.AIPlatformRegistry
 import com.jian.nemo.feature.settings.components.CryptKeySocket
 import com.jian.nemo.feature.settings.components.FloatingLiquidIsland
@@ -64,8 +63,6 @@ import com.jian.nemo.feature.settings.components.PlatformItem
 import com.jian.nemo.feature.settings.components.SlotModelPicker
 import com.jian.nemo.feature.settings.components.SloshGaugeProbe
 import com.jian.nemo.feature.settings.components.UnsavedChangesDialog
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * 全新 AI 模型配置界面 (AI Model Studio)
@@ -73,7 +70,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
  * 全新重构架构：
  * 1. 深度融合 Nemo 标志性的「底层贯穿录制 + 悬浮液态玻璃顶栏 + 柔和多阶垂直渐变遮罩 (Backdrop Lens + Gradient Mask)」；
  * 2. 采用 Bento 模块化卡片（平台坞 + 老虎机滚轮 + API 密钥加密插槽 + 流体网络测速沙盘）；
- * 3. 悬浮操作岛使用全透明无底色液态玻璃外壳与彩色液态应用按钮（ColoredLiquidGlassButton）；
+ * 3. 悬浮操作岛采用纯实色胶囊容器与实色强调应用按钮；
  * 4. 具备 BackHandler 拦截退出保护与未保存确认弹窗。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -90,7 +87,6 @@ fun AIModelStudioScreen(
     modifier: Modifier = Modifier,
     remotePlatformConfigs: Map<String, AIPlatformConfig> = emptyMap()
 ) {
-    val backdrop = rememberLayerBackdrop()
     val backgroundColor = MaterialTheme.colorScheme.background
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -131,11 +127,9 @@ fun AIModelStudioScreen(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // 1. 底层页面滚动内容（被 backdrop 采样源录制，全屏贯穿至状态栏）
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor)
                 .imePadding()
                 .verticalScroll(rememberScrollState())
@@ -200,9 +194,7 @@ fun AIModelStudioScreen(
             Spacer(modifier = Modifier.height(navBarBottom + 96.dp))
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
         ) {
             CommonHeader(
@@ -215,16 +207,13 @@ fun AIModelStudioScreen(
                     }
                 },
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp
             )
         }
 
-        // 3. 底部流体悬浮操作岛 (当参数就绪或存在未保存修改时以果冻弹簧滑出)
         FloatingLiquidIsland(
             visible = (hasUnsavedChanges || isNew) && isReadyToDeploy,
             onApply = onSave,
-            backdrop = backdrop,
             accentColor = currentPlatform.brandColor,
             modifier = Modifier
                 .align(Alignment.BottomCenter)

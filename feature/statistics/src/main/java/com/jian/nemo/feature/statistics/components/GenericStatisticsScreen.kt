@@ -20,10 +20,6 @@ import com.jian.nemo.feature.statistics.model.StatisticDisplayItem
 import com.jian.nemo.core.ui.component.list.LevelHeader
 import com.jian.nemo.core.ui.component.card.CommonGrammarCard
 import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.Brush
-import com.kyant.backdrop.backdrops.LayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import kotlinx.coroutines.launch
@@ -53,7 +49,6 @@ fun GenericStatisticsScreen(
     val scope = rememberCoroutineScope()
 
     val backgroundColor = MaterialTheme.colorScheme.background
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -65,7 +60,6 @@ fun GenericStatisticsScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor)
                 .padding(top = statusBarTop + 60.dp + 8.dp)
         ) {
@@ -96,7 +90,6 @@ fun GenericStatisticsScreen(
                         items = wordItems,
                         onItemClick = onItemClick,
                         emptyMessage = emptyWordMessage,
-                        backdrop = backdrop,
                         bottomPadding = navBarBottom + 24.dp
                     )
                     1 -> StatisticsContent(
@@ -104,7 +97,6 @@ fun GenericStatisticsScreen(
                         items = grammarItems,
                         onItemClick = onItemClick,
                         emptyMessage = emptyGrammarMessage,
-                        backdrop = backdrop,
                         bottomPadding = navBarBottom + 24.dp
                     )
                 }
@@ -112,7 +104,6 @@ fun GenericStatisticsScreen(
         }
 
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -121,7 +112,6 @@ fun GenericStatisticsScreen(
                 title = title,
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp
             )
         }
@@ -134,7 +124,6 @@ private fun StatisticsContent(
     items: List<StatisticDisplayItem>,
     onItemClick: (type: String, item: StatisticDisplayItem) -> Unit,
     emptyMessage: String,
-    backdrop: LayerBackdrop,
     bottomPadding: androidx.compose.ui.unit.Dp
 ) {
     val groupedItems = items.groupBy { it.level }

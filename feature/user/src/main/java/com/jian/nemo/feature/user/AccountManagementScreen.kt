@@ -46,15 +46,13 @@ import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.NemoSnackbar
 import com.jian.nemo.core.ui.component.common.NemoSnackbarType
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.core.ui.util.toUserMessage
 import com.jian.nemo.feature.user.component.*
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 private const val ANIMATION_DURATION = 200
 private const val PRESS_SCALE = 0.97f
@@ -92,7 +90,6 @@ fun AccountManagementScreen(
 
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val cardBg = MaterialTheme.colorScheme.surface
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -105,7 +102,6 @@ fun AccountManagementScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(backgroundColor)
                     .verticalScroll(scrollState)
                     .padding(
@@ -161,7 +157,6 @@ fun AccountManagementScreen(
             }
 
             TopProgressiveBlurContainer(
-                backdrop = backdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -170,7 +165,6 @@ fun AccountManagementScreen(
                     title = stringResource(R.string.user_account_title_screen),
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
                     backButtonSize = 48.dp,
                     showBackButton = !isEmbedded
                 )
@@ -278,15 +272,13 @@ fun AccountManagementModalDialog(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.align(Alignment.Center)
                         )
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onDismiss()
                             },
                             shape = CircleShape,
-                            hasLens = true,
                             contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
                             modifier = Modifier
                                 .size(48.dp)
                                 .align(Alignment.CenterEnd)
@@ -554,7 +546,7 @@ private fun AccountManagementSettingsGroups(
 
         Spacer(modifier = Modifier.height(28.dp))
 
-        LiquidButton(
+        NemoSolidButton(
             onClick = { viewModel.showDialog(UserDialogType.LOGOUT_CONFIRM) },
             modifier = Modifier
                 .fillMaxWidth()
@@ -963,13 +955,12 @@ private fun SessionExpiredBannerCard(
                 }
             }
 
-            ColoredLiquidGlassButton(
+            NemoColoredSolidButton(
                 onClick = onReLogin,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(46.dp),
-                tint = actionColor,
-                backdrop = null,
+                containerColor = actionColor,
                 shape = Capsule()
             ) {
                 Text(

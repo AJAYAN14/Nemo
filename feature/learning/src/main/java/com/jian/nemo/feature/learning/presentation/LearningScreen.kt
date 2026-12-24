@@ -41,8 +41,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.text.style.TextAlign
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import androidx.compose.material3.Text
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -78,14 +80,18 @@ import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.domain.model.LearningMode
 import androidx.compose.animation.*
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.jian.nemo.feature.learning.presentation.components.common.ActiveNativeLearnMenuActionHandler
+import com.jian.nemo.feature.learning.presentation.components.common.ActiveNativeLearnMenuAnchorCenter
+import com.jian.nemo.feature.learning.presentation.components.common.ActiveNativeLearnMenuItems
+import com.jian.nemo.feature.learning.presentation.components.common.ActiveNativeLearnMenuOpenState
+import com.jian.nemo.feature.learning.presentation.components.common.AnimatedMenuCloseIcon
 import com.jian.nemo.feature.learning.presentation.components.common.LearningFinishedContent
-import com.jian.nemo.feature.learning.presentation.components.common.LearnHeader
 import com.jian.nemo.feature.learning.presentation.components.common.LearnHeaderMoreMenu
 import com.jian.nemo.feature.learning.presentation.components.common.LearnHeaderMoreMenuButton
 import com.jian.nemo.feature.learning.presentation.components.common.LearnHeaderMoreMenuOverlay
+import com.jian.nemo.feature.learning.presentation.components.dialogs.LearningOverviewDialog
+import com.jian.nemo.core.ui.component.common.SharedHeaderMenuSpec
 import com.jian.nemo.core.ui.component.common.LocalLiquidMenuAnchorBounds
-import com.jian.nemo.core.ui.component.common.LocalLiquidMenuMotionState
-import com.jian.nemo.core.ui.component.liquid.menu.rememberLiquidMenuMotionState
 import androidx.compose.ui.geometry.Rect
 import com.jian.nemo.feature.learning.presentation.components.common.WaitingBackground
 import com.jian.nemo.feature.learning.presentation.components.common.WaitingContent
@@ -100,9 +106,6 @@ import com.jian.nemo.feature.learning.presentation.components.common.LearningSta
 import com.jian.nemo.feature.learning.presentation.components.common.NemoWhiteboard
 import com.jian.nemo.feature.learning.presentation.components.guide.RatingGuideScreen
 import com.jian.nemo.feature.learning.presentation.components.srs.SRSActionArea
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
 
@@ -174,10 +177,6 @@ fun LearningScreen(
     var isMenuExpanded by remember { mutableStateOf(false) }
     var showSharePosterDialog by remember { mutableStateOf(false) }
     var shareSavedMessage by remember { mutableStateOf<String?>(null) }
-    val waitingBackdrop = rememberLayerBackdrop()
-    val learningBackdrop = rememberLayerBackdrop()
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val activeBackdrop = if (isTransitionSettled) learningBackdrop else null
     var triggerWaitingBlast by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     val remainingTaskCount = if (uiState.learningMode == LearningMode.Word)
@@ -195,30 +194,26 @@ fun LearningScreen(
     val screenWidthPx = with(density) { configuration.screenWidthDp.dp.toPx() }
     val statusBarTopPx = with(density) { statusBarTop.toPx() }
     val defaultAnchor = remember(screenWidthPx, statusBarTopPx) {
-        val buttonSizePx = with(density) { 48.dp.toPx() }
-        val rightMarginPx = with(density) { 16.dp.toPx() }
+        val buttonSizePx = with(density) { 44.dp.toPx() }
+        val rightMarginPx = with(density) { 20.dp.toPx() }
         val topOffsetPx = statusBarTopPx + with(density) { 6.dp.toPx() }
         val left = screenWidthPx - rightMarginPx - buttonSizePx
         Rect(left = left, top = topOffsetPx, right = left + buttonSizePx, bottom = topOffsetPx + buttonSizePx)
     }
     val menuAnchorBounds = remember { mutableStateOf<Rect?>(defaultAnchor) }
-    val liquidMenuMotionState = rememberLiquidMenuMotionState()
 
     CompositionLocalProvider(
         LocalSettingIconStyle provides uiState.settingIconStyle,
-        LocalLiquidMenuAnchorBounds provides menuAnchorBounds,
-        LocalLiquidMenuMotionState provides liquidMenuMotionState
+        LocalLiquidMenuAnchorBounds provides menuAnchorBounds
     ) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-            // 1. 底层录制画布（包含底色、渐变与主体卡片内容，整体录入 learningBackdrop，消除透明空洞）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isTransitionSettled) Modifier.layerBackdrop(learningBackdrop) else Modifier)
                     .background(backgroundColor)
             ) {
                 if (isWaiting) {
@@ -257,7 +252,6 @@ fun LearningScreen(
                 // 仅在冷却等待态或其淡出过渡期间按需挂载 WebGL 流光背景
                 if (isWaiting || waitingAlpha > 0.001f) {
                     WaitingBackground(
-                        backdrop = waitingBackdrop,
                         isDark = isDarkTheme,
                         isActive = isWaiting,
                         onControllerReady = { trigger ->
@@ -365,7 +359,6 @@ fun LearningScreen(
                                 completedCount = uiState.completedThisSession,
                                 queueCount = activeQueueCount,
                                 isDark = isDarkTheme,
-                                backdrop = waitingBackdrop,
                                 onTriggerCenterBlast = triggerWaitingBlast,
                                 showBackground = false,
                                 modifier = Modifier.padding(top = statusBarTop + 60.dp)
@@ -392,74 +385,214 @@ fun LearningScreen(
                 }
             }
 
-            // 2. 悬浮固定顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 learningBackdrop）
             TopProgressiveBlurContainer(
-                backdrop = activeBackdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
                 modifier = Modifier.align(Alignment.TopCenter),
             ) {
                 if (isFinished) {
-                    // 结算状态下：极简轻量化顶部导航（仅保留返回与分享按钮）
+                    val shareDesc = stringResource(R.string.learn_screen_desc_share)
                     CommonHeader(
                         title = "",
                         onBack = onNavigateBack,
                         backgroundColor = Color.Transparent,
-                        backdrop = activeBackdrop,
-                        backButtonSize = 48.dp,
+                        backButtonSize = 44.dp,
                         chromaticAberration = false,
-                        actions = {
-                            FrostedLiquidGlassButton(
-                                onClick = { showSharePosterDialog = true },
-                                backdrop = activeBackdrop,
-                                shape = CircleShape,
-                                hasLens = true,
-                                chromaticAberration = false,
-                                contentPadding = PaddingValues(0.dp),
-                                isInteractive = true,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_share_glass),
-                                    contentDescription = stringResource(R.string.learn_screen_desc_share),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                        }
+                        trailingGroups = listOf(
+                            SharedHeaderGroup(
+                                key = "learning_trailing",
+                                actions = listOf(
+                                    SharedHeaderAction(
+                                        key = "share",
+                                        visualKey = "share",
+                                        contentDescription = shareDesc,
+                                        onClick = { showSharePosterDialog = true }
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(id = R.drawable.ic_share_glass),
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                ),
+                                style = NemoToolbarActionStyle.Separated
+                            )
+                        )
                     )
                 } else {
-                    // Header
-                    LearnHeader(
-                        learningMode = uiState.learningMode,
-                        completedCount = uiState.completedToday,
-                        dailyGoal = uiState.dailyGoal,
-                        totalCount = remainingTaskCount,
-                        onClose = onNavigateBack,
-                        canUndo = uiState.canUndo,
-                        onUndo = { viewModel.onEvent(LearningEvent.Undo) },
-                        queueNewCount = uiState.queueNewCount,
-                        queueLearningCount = uiState.queueLearningCount,
-                        queueReviewCount = uiState.queueReviewCount,
-                        queueRelearnCount = uiState.queueRelearnCount,
-                        backdrop = activeBackdrop,
-                        menu = {
-                            if (!showRatingGuide) {
-                                LearnHeaderMoreMenuButton(
-                                    isExpanded = isMenuExpanded,
-                                    onClick = { isMenuExpanded = !isMenuExpanded },
-                                    backdrop = activeBackdrop
+                    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                    var showTodayOverviewDialog by remember { mutableStateOf(false) }
+                    val contentColor = MaterialTheme.colorScheme.onSurface
+                    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                    val headerTitle = if (uiState.learningMode == LearningMode.Word) {
+                        stringResource(R.string.learn_common_title_word_learning)
+                    } else {
+                        stringResource(R.string.learn_common_title_grammar_learning)
+                    }
+                    val undoDesc = stringResource(R.string.learn_common_desc_undo)
+                    val remainingPrefix = stringResource(R.string.learn_common_label_remaining_prefix).trim()
+                    val undoAlpha by animateFloatAsState(
+                        targetValue = if (uiState.canUndo) 1f else 0.35f,
+                        label = "UndoAlpha"
+                    )
+                    val nativeMenuItems = ActiveNativeLearnMenuItems.value
+                    val showMoreMenu = !showRatingGuide
+
+                    CommonHeader(
+                        title = headerTitle,
+                        onBack = onNavigateBack,
+                        backgroundColor = Color.Transparent,
+                        backButtonSize = 44.dp,
+                        chromaticAberration = false,
+                        trailingGroups = buildList {
+                            val primaryActions = buildList {
+                                add(
+                                    SharedHeaderAction(
+                                        key = "undo",
+                                        visualKey = "undo",
+                                        contentDescription = undoDesc,
+                                        enabled = uiState.canUndo,
+                                        onClick = {
+                                            if (uiState.canUndo) {
+                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                                viewModel.onEvent(LearningEvent.Undo)
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_undo_wght700),
+                                            contentDescription = null,
+                                            tint = contentColor.copy(alpha = undoAlpha),
+                                            modifier = Modifier.size(24.dp)
+                                        )
+                                    }
+                                )
+                                if (remainingTaskCount > 0) {
+                                    add(
+                                        SharedHeaderAction(
+                                            key = "remaining",
+                                            visualKey = "remaining",
+                                            contentDescription = "$remainingPrefix $remainingTaskCount",
+                                            onClick = {
+                                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                                showTodayOverviewDialog = true
+                                            }
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.Center
+                                            ) {
+                                                Text(
+                                                    text = remainingPrefix,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = contentColor.copy(alpha = 0.65f),
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                                Spacer(modifier = Modifier.width(4.dp))
+                                                Text(
+                                                    text = "$remainingTaskCount",
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.Black,
+                                                    color = contentColor.copy(alpha = 0.95f),
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+                            if (primaryActions.isNotEmpty()) {
+                                add(
+                                    SharedHeaderGroup(
+                                        key = "learning_trailing",
+                                        actions = primaryActions,
+                                        style = NemoToolbarActionStyle.Separated
+                                    )
+                                )
+                            }
+                            if (showMoreMenu) {
+                                add(
+                                    SharedHeaderGroup(
+                                        key = "learning_more",
+                                        actions = listOf(
+                                            SharedHeaderAction(
+                                                key = "more",
+                                                visualKey = "more",
+                                                contentDescription = "",
+                                                onClick = {
+                                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                                    isMenuExpanded = !isMenuExpanded
+                                                },
+                                                menu = if (nativeMenuItems.isNotEmpty()) {
+                                                    SharedHeaderMenuSpec(
+                                                        items = nativeMenuItems,
+                                                        onSelect = { item, _ ->
+                                                            ActiveNativeLearnMenuActionHandler.value?.invoke(item.id)
+                                                        },
+                                                        onOpenChange = { open ->
+                                                            ActiveNativeLearnMenuOpenState.value = open
+                                                            if (open != isMenuExpanded) {
+                                                                isMenuExpanded = open
+                                                            }
+                                                        },
+                                                        onAnchorCenterChanged = { center ->
+                                                            ActiveNativeLearnMenuAnchorCenter.value = center
+                                                        },
+                                                    )
+                                                } else {
+                                                    null
+                                                }
+                                            ) {
+                                                if (nativeMenuItems.isNotEmpty()) {
+                                                    androidx.compose.foundation.Canvas(modifier = Modifier.size(24.dp)) {
+                                                        val cx = size.width / 2f
+                                                        val cy = size.height / 2f
+                                                        val dotRadius = 2.4.dp.toPx()
+                                                        val spacing = 6.5.dp.toPx()
+                                                        drawCircle(color = contentColor, radius = dotRadius, center = androidx.compose.ui.geometry.Offset(cx - spacing, cy))
+                                                        drawCircle(color = contentColor, radius = dotRadius, center = androidx.compose.ui.geometry.Offset(cx, cy))
+                                                        drawCircle(color = contentColor, radius = dotRadius, center = androidx.compose.ui.geometry.Offset(cx + spacing, cy))
+                                                    }
+                                                } else {
+                                                    AnimatedMenuCloseIcon(
+                                                        isExpanded = isMenuExpanded,
+                                                        color = contentColor,
+                                                        size = 22.dp
+                                                    )
+                                                }
+                                            }
+                                        ),
+                                        style = NemoToolbarActionStyle.Separated
+                                    )
                                 )
                             }
                         }
                     )
+
+                    if (showTodayOverviewDialog) {
+                        LearningOverviewDialog(
+                            onDismissRequest = { showTodayOverviewDialog = false },
+                            learningMode = uiState.learningMode,
+                            completedCount = uiState.completedToday,
+                            dailyGoal = uiState.dailyGoal,
+                            remainingCount = remainingTaskCount,
+                            queueNewCount = uiState.queueNewCount,
+                            queueLearningCount = uiState.queueLearningCount,
+                            queueReviewCount = uiState.queueReviewCount,
+                            queueRelearnCount = uiState.queueRelearnCount,
+                            isDarkTheme = isDarkTheme
+                        )
+                    }
                 }
             }
 
-            // 2. 页面全屏手势遮罩与液态玻璃悬浮操作菜单 (同级兄弟节点采样 learningBackdrop，背景保持完全透明清晰)
             LearnHeaderMoreMenuOverlay(
                 isVisible = isMenuExpanded,
-                backdrop = activeBackdrop,
                 anchorBounds = menuAnchorBounds.value,
                 onDismiss = { isMenuExpanded = false },
                 remainingCount = remainingTaskCount,

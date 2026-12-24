@@ -49,6 +49,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import com.jian.nemo.core.ui.component.surface.NemoSegmentedControl
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -94,8 +95,6 @@ import com.jian.nemo.core.domain.model.GrammarUsage
 import com.jian.nemo.core.domain.model.LearningDisplaySettings
 import com.jian.nemo.core.domain.model.LearningMode
 import com.jian.nemo.core.ui.component.common.LocalLiquidMenuAnchorBounds
-import com.jian.nemo.core.ui.component.common.LocalLiquidMenuMotionState
-import com.jian.nemo.core.ui.component.liquid.menu.rememberLiquidMenuMotionState
 import com.jian.nemo.core.ui.component.speaker.SpeakerButton
 import com.jian.nemo.core.ui.component.text.FuriganaText
 import com.jian.nemo.core.ui.theme.resolvedExampleFontWeight
@@ -109,7 +108,7 @@ import com.jian.nemo.core.ui.theme.resolvedLetterSpacing
 import com.jian.nemo.core.ui.theme.resolvedTitleFontWeight
 import com.jian.nemo.feature.learning.R
 import com.jian.nemo.feature.learning.presentation.CardBadge
-import com.jian.nemo.feature.learning.presentation.components.common.LearnHeader
+import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.feature.learning.presentation.components.common.LearnHeaderMoreMenuButton
 import com.jian.nemo.feature.learning.presentation.components.common.LearningStatusBar
 import com.jian.nemo.feature.learning.presentation.components.srs.SRSActionArea
@@ -471,20 +470,37 @@ private fun GrammarUsageSegmentedControl(
     selectedColor: Color,
     onSelect: (Int) -> Unit
 ) {
-    val density = LocalDensity.current
     val isScrollableTabs = usageCount > 3
+    val maxBarWidth = when (usageCount) {
+        2 -> 260.dp
+        3 -> 360.dp
+        else -> 420.dp
+    }
+
+    if (!isScrollableTabs) {
+        val items = (0 until usageCount).map { index ->
+            val labelNum = chineseNumbers.getOrNull(index) ?: (index + 1).toString()
+            index to stringResource(R.string.learn_grammar_card_label_usage_prefix, labelNum)
+        }
+        NemoSegmentedControl(
+            items = items,
+            selected = selectedIndex,
+            onSelected = onSelect,
+            modifier = Modifier
+                .widthIn(max = maxBarWidth)
+                .fillMaxWidth(),
+            height = (38f * labelScale.coerceIn(0.9f, 1.25f)).dp,
+        )
+        return
+    }
+
+    val density = LocalDensity.current
     val scrollState = rememberScrollState()
     val itemBounds = remember(grammarId, usageCount) { mutableStateMapOf<Int, Pair<Float, Float>>() }
     var rowHeightPx by remember(grammarId, usageCount) { mutableIntStateOf(0) }
     val indicatorX = remember(grammarId, usageCount) { Animatable(0f) }
     val indicatorW = remember(grammarId, usageCount) { Animatable(0f) }
     var hasSnapped by remember(grammarId, usageCount) { mutableStateOf(false) }
-
-    val maxBarWidth = when (usageCount) {
-        2 -> 260.dp
-        3 -> 360.dp
-        else -> 420.dp
-    }
 
     BoxWithConstraints(
         modifier = Modifier
@@ -855,13 +871,11 @@ private fun GrammarLearningScreenPreviewShell(
         5 to stringResource(R.string.learning_preview_interval_easy)
     )
     val menuAnchorBounds = remember { mutableStateOf<Rect?>(null) }
-    val liquidMenuMotionState = rememberLiquidMenuMotionState()
 
     NemoTheme(darkTheme = isDarkTheme) {
         val backgroundColor = if (isDarkTheme) NemoSurfaceBackgroundDark else NemoSurfaceCard
         CompositionLocalProvider(
-            LocalLiquidMenuAnchorBounds provides menuAnchorBounds,
-            LocalLiquidMenuMotionState provides liquidMenuMotionState
+            LocalLiquidMenuAnchorBounds provides menuAnchorBounds
         ) {
             Box(
                 modifier = Modifier
@@ -870,24 +884,15 @@ private fun GrammarLearningScreenPreviewShell(
                     .padding(top = 12.dp)
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
-                    LearnHeader(
-                        learningMode = LearningMode.Grammar,
-                        completedCount = 8,
-                        dailyGoal = 15,
-                        totalCount = 5,
-                        onClose = {},
-                        canUndo = true,
-                        onUndo = {},
-                        queueNewCount = 1,
-                        queueLearningCount = 2,
-                        queueReviewCount = 1,
-                        queueRelearnCount = 1,
-                        backdrop = null,
-                        menu = {
+                    CommonHeader(
+                        title = "语法学习",
+                        onBack = {},
+                        backgroundColor = Color.Transparent,
+                        backButtonSize = 44.dp,
+                        actions = {
                             LearnHeaderMoreMenuButton(
                                 isExpanded = false,
-                                onClick = {},
-                                backdrop = null
+                                onClick = {}
                             )
                         }
                     )

@@ -10,6 +10,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import com.jian.nemo.core.domain.model.WordDto
 import com.jian.nemo.core.domain.model.GrammarDto
 import com.jian.nemo.core.domain.model.WordRelationDto
+import com.jian.nemo.core.domain.model.RemoteGrammarTestQuestionDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
@@ -37,6 +38,18 @@ class ContentRepositoryImpl @Inject constructor(
             meta?.contentVersion
         } catch (e: Exception) {
             Log.w(TAG, "getRemoteContentVersion failed: ${e.message}")
+            null
+        }
+    }
+
+    override suspend fun getRemoteQuestionBankVersion(): Int? = withContext(Dispatchers.IO) {
+        try {
+            val meta = supabase.postgrest["sync_meta"]
+                .select()
+                .decodeSingleOrNull<ContentMetaDto>()
+            meta?.questionBankVersion
+        } catch (e: Exception) {
+            Log.w(TAG, "getRemoteQuestionBankVersion failed: ${e.message}")
             null
         }
     }
@@ -215,6 +228,58 @@ class ContentRepositoryImpl @Inject constructor(
             throw e
         }
     }
+
+    override suspend fun fetchAllRemoteGrammarTestQuestions(): List<RemoteGrammarTestQuestionDto> = withContext(Dispatchers.IO) {
+        val allQuestions = mutableListOf<RemoteGrammarTestQuestionDto>()
+        var offset = 0L
+        val pageSize = 1000L
+        try {
+            while (true) {
+                val batch = supabase.postgrest["grammar_test_questions"]
+                    .select(columns = Columns.ALL) {
+                        order("id", Order.ASCENDING)
+                        range(offset, offset + pageSize - 1)
+                    }.decodeList<RemoteGrammarTestQuestionDto>()
+
+                if (batch.isEmpty()) break
+                allQuestions.addAll(batch)
+                Log.d(TAG, "已拉取语法测试题批次: ${batch.size} 条 (总计: ${allQuestions.size})")
+                if (batch.size < pageSize) break
+                offset += pageSize
+            }
+            allQuestions
+        } catch (e: Exception) {
+            Log.e(TAG, "fetchAllRemoteGrammarTestQuestions failed: ${e.message}", e)
+            throw e
+        }
+    }
+
+    override suspend fun fetchGrammarTestQuestionsModifiedSince(timestamp: String): List<RemoteGrammarTestQuestionDto> = withContext(Dispatchers.IO) {
+        val allQuestions = mutableListOf<RemoteGrammarTestQuestionDto>()
+        var offset = 0L
+        val pageSize = 1000L
+        try {
+            while (true) {
+                val batch = supabase.postgrest["grammar_test_questions"]
+                    .select(columns = Columns.ALL) {
+                        filter {
+                            gt("updated_at", timestamp)
+                        }
+                        order("updated_at", Order.ASCENDING)
+                        range(offset, offset + pageSize - 1)
+                    }.decodeList<RemoteGrammarTestQuestionDto>()
+
+                if (batch.isEmpty()) break
+                allQuestions.addAll(batch)
+                if (batch.size < pageSize) break
+                offset += pageSize
+            }
+            allQuestions
+        } catch (e: Exception) {
+            Log.e(TAG, "fetchGrammarTestQuestionsModifiedSince failed: ${e.message}", e)
+            throw e
+        }
+    }
     
 
     companion object {
@@ -226,5 +291,6 @@ class ContentRepositoryImpl @Inject constructor(
 
 @Serializable
 private data class ContentMetaDto(
-    @SerialName("content_version") val contentVersion: Int
+    @SerialName("content_version") val contentVersion: Int,
+    @SerialName("question_bank_version") val questionBankVersion: Int = 1
 )

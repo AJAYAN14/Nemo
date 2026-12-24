@@ -25,14 +25,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.sp
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.designsystem.shape.Capsule
 import com.jian.nemo.core.designsystem.theme.SettingsPalette
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -105,7 +105,6 @@ fun CloudBackupHistoryScreen(
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val isDictionaryPreparing = !uiState.isDictionaryReady || uiState.isDictionarySyncing
-    val backdrop = rememberLayerBackdrop()
     val backgroundColor = MaterialTheme.colorScheme.background
 
     Box(
@@ -113,11 +112,9 @@ fun CloudBackupHistoryScreen(
             .fillMaxSize()
             .background(backgroundColor)
     ) {
-        // 1. 底层滚动内容（被 backdrop 采样源录制）
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(backgroundColor),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -287,9 +284,7 @@ fun CloudBackupHistoryScreen(
             }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -369,16 +364,14 @@ fun CloudBackupHistoryScreen(
 
                         Spacer(modifier = Modifier.width(12.dp))
 
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = {
                                 if (!isRefreshing) {
                                     viewModel.onEvent(SettingsEvent.ShowCloudBackupList(showRefreshToast = true))
                                 }
                             },
-                            backdrop = backdrop,
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
@@ -394,36 +387,40 @@ fun CloudBackupHistoryScreen(
                 }
             } else {
                 // 从设置页进入的二级管理模式：保留左侧返回键
+                val refreshDesc = stringResource(R.string.settings_backup_btn_refresh_list)
                 CommonHeader(
                     title = stringResource(R.string.settings_backup_history_title),
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
                     backButtonSize = 48.dp,
                     showBackButton = !isEmbedded,
-                    actions = {
-                        FrostedLiquidGlassButton(
-                            onClick = {
-                                if (!isRefreshing) {
-                                    viewModel.onEvent(SettingsEvent.ShowCloudBackupList(showRefreshToast = true))
+                    trailingGroups = listOf(
+                        SharedHeaderGroup(
+                            key = "settings_trailing",
+                            actions = listOf(
+                                SharedHeaderAction(
+                                    key = "refresh",
+                                    visualKey = "refresh",
+                                    contentDescription = refreshDesc,
+                                    onClick = {
+                                        if (!isRefreshing) {
+                                            viewModel.onEvent(SettingsEvent.ShowCloudBackupList(showRefreshToast = true))
+                                        }
+                                    }
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_refresh_wght700),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier
+                                            .size(30.dp)
+                                            .graphicsLayer { rotationZ = rotation }
+                                    )
                                 }
-                            },
-                            backdrop = backdrop,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Icon(
-                                painter = painterResource(id = com.jian.nemo.core.designsystem.R.drawable.ic_refresh_wght700),
-                                contentDescription = stringResource(R.string.settings_backup_btn_refresh_list),
-                                tint = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .graphicsLayer { rotationZ = rotation }
-                            )
-                        }
-                    }
+                            ),
+                            style = NemoToolbarActionStyle.Separated
+                        )
+                    )
                 )
             }
         }
@@ -438,12 +435,10 @@ fun CloudBackupHistoryScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = 24.dp, vertical = 16.dp)
             ) {
-                ColoredLiquidGlassButton(
+                NemoColoredSolidButton(
                     onClick = { onSkipRestore?.invoke() ?: onNavigateBack() },
-                    backdrop = backdrop,
-                    tint = SettingsPalette.BackupGlassTint,
+                    containerColor = SettingsPalette.BackupGlassTint,
                     shape = Capsule(),
-                    isInteractive = true,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp)

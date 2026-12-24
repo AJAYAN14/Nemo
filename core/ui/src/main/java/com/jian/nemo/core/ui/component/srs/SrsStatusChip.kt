@@ -13,9 +13,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.res.stringResource
 import com.jian.nemo.core.ui.R
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.ui.util.SrsDateUtils
-import com.kyant.backdrop.Backdrop
 
 /**
  * SRS 记忆状态 Chip (磨砂液态玻璃紧凑型，适用于 AppBar)
@@ -26,7 +25,7 @@ fun SrsStatusChip(
     repetitionCount: Int,
     modifier: Modifier = Modifier,
     resetHour: Int = 4,
-    backdrop: Backdrop? = null,
+    backdrop: Any? = null,
     onClick: (() -> Unit)? = null
 ) {
     val isNew = repetitionCount == 0
@@ -52,12 +51,11 @@ fun SrsStatusChip(
 
     val icon = if (isNew) Icons.Rounded.RadioButtonUnchecked else Icons.Rounded.Schedule
 
-    FrostedLiquidGlassButton(
+    NemoTonalButton(
         onClick = { onClick?.invoke() },
-        backdrop = backdrop,
-        surfaceColor = containerColor,
+        containerColor = containerColor,
+        contentColor = contentColor,
         shape = Capsule(),
-        isInteractive = true,
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
         modifier = modifier.height(30.dp)
     ) {

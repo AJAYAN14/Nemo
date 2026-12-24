@@ -47,12 +47,12 @@ import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.designsystem.theme.*
 import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.feature.statistics.presentation.components.HeatmapShareBottomSheet
 import com.jian.nemo.feature.statistics.presentation.components.LearningHeatmapCard
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -110,9 +110,6 @@ private fun ActivityHeatmapContent(
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val cardColor = if (isDarkTheme) MaterialTheme.colorScheme.surfaceContainer else Color.White
-    val backdrop = rememberLayerBackdrop()
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -133,11 +130,9 @@ private fun ActivityHeatmapContent(
                 Modifier.fillMaxWidth()
             }
 
-            // 1. 底层滚动内容（被 backdrop 采样源录制）
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isTransitionSettled) Modifier.layerBackdrop(backdrop) else Modifier)
                     .background(backgroundColor),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 contentPadding = PaddingValues(
@@ -255,36 +250,37 @@ private fun ActivityHeatmapContent(
                 }
             }
 
-            // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
+            val shareContentDescription = stringResource(R.string.stats_heatmap_cd_share)
             TopProgressiveBlurContainer(
-                backdrop = activeBackdrop,
                 backgroundColor = backgroundColor,
             ) {
                 CommonHeader(
                     title = stringResource(R.string.stats_heatmap_title_screen),
                     onBack = onBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = activeBackdrop,
                     backButtonSize = 48.dp,
-                    actions = {
-                        if (!uiState.isLoading) {
-                            FrostedLiquidGlassButton(
-                                onClick = onShareClick,
-                                backdrop = activeBackdrop,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(0.dp),
-                                isInteractive = true,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(id = R.drawable.ic_share_glass),
-                                    contentDescription = stringResource(R.string.stats_heatmap_cd_share),
-                                    tint = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                        }
-                    }
+                    trailingGroups = listOf(
+                        SharedHeaderGroup(
+                            key = "heatmap_actions",
+                            actions = listOf(
+                                SharedHeaderAction(
+                                    key = "share",
+                                    visualKey = "share",
+                                    contentDescription = shareContentDescription,
+                                    enabled = !uiState.isLoading,
+                                    onClick = onShareClick
+                                ) {
+                                    Icon(
+                                        painter = painterResource(id = R.drawable.ic_share_glass),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(30.dp)
+                                    )
+                                }
+                            ),
+                            style = NemoToolbarActionStyle.Separated
+                        )
+                    )
                 )
             }
         }

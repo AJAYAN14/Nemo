@@ -40,11 +40,10 @@ import com.jian.nemo.core.designsystem.theme.NemoWarningDark
 import com.jian.nemo.core.designsystem.theme.TestResultPalette
 import com.jian.nemo.core.designsystem.theme.SystemColors
 import com.jian.nemo.core.designsystem.theme.NemoNeutrals
-import androidx.compose.ui.graphics.Brush
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.sheet.NemoModalBottomSheet
 import com.jian.nemo.core.ui.component.text.FuriganaText
@@ -86,7 +85,6 @@ fun VerbConjugationScreen(
         return
     }
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -98,7 +96,6 @@ fun VerbConjugationScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(containerColor)
                 .padding(
                     top = statusBarTop + 60.dp + 16.dp,
@@ -156,34 +153,37 @@ fun VerbConjugationScreen(
         }
 
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = containerColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
+            val historyDesc = stringResource(R.string.test_verb_cd_history)
             CommonHeader(
                 title = stringResource(R.string.test_verb_header_title),
                 onBack = onNavigateBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
-                actions = {
-                    FrostedLiquidGlassButton(
-                        onClick = { showHistoryView = true },
-                        backdrop = backdrop,
-                        shape = CircleShape,
-                        contentPadding = PaddingValues(0.dp),
-                        isInteractive = true,
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.History,
-                            contentDescription = stringResource(R.string.test_verb_cd_history),
-                            tint = textMain,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
-                }
+                trailingGroups = listOf(
+                    SharedHeaderGroup(
+                        key = "ability_trailing",
+                        actions = listOf(
+                            SharedHeaderAction(
+                                key = "history",
+                                visualKey = "history",
+                                contentDescription = historyDesc,
+                                onClick = { showHistoryView = true }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.History,
+                                    contentDescription = null,
+                                    tint = textMain,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        ),
+                        style = NemoToolbarActionStyle.Separated
+                    )
+                )
             )
         }
     }
@@ -198,7 +198,6 @@ fun HistoryView(
     val textColor = if (isDark) MaterialTheme.colorScheme.onSurface else NemoNeutrals.Gray800
     val containerColor = MaterialTheme.colorScheme.background
     
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -210,7 +209,6 @@ fun HistoryView(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .layerBackdrop(backdrop)
                 .background(containerColor)
         ) {
         if (historyRecords.isEmpty()) {
@@ -256,7 +254,6 @@ fun HistoryView(
         }
 
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = containerColor,
             bottomPadding = 8.dp,
             modifier = Modifier.align(Alignment.TopCenter),
@@ -265,7 +262,6 @@ fun HistoryView(
                 title = stringResource(R.string.test_verb_title_history),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp
             )
         }

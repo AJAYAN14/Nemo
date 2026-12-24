@@ -47,10 +47,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 
 /**
  * 错误单词列表界面
@@ -71,7 +69,6 @@ fun WrongWordsScreen(
     // Premium Aesthetics
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -112,11 +109,9 @@ fun WrongWordsScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-            // 1. 底层滚动内容（被 backdrop 采样源录制）
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(backgroundColor)
             ) {
             when {
@@ -228,9 +223,7 @@ fun WrongWordsScreen(
             }
             }
 
-            // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
             TopProgressiveBlurContainer(
-                backdrop = backdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
             ) {
@@ -242,12 +235,10 @@ fun WrongWordsScreen(
                             .padding(horizontal = 20.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = { selectedWordIds = emptySet() },
-                            backdrop = backdrop,
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
@@ -283,12 +274,10 @@ fun WrongWordsScreen(
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = { showDeleteDialog = true },
-                            backdrop = backdrop,
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
@@ -304,7 +293,6 @@ fun WrongWordsScreen(
                         title = stringResource(R.string.collection_mistakes_words_title),
                         onBack = onNavigateBack,
                         backgroundColor = Color.Transparent,
-                        backdrop = backdrop,
                         backButtonSize = 48.dp
                     )
                 }

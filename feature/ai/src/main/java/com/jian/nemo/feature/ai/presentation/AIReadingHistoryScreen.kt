@@ -39,14 +39,14 @@ import com.jian.nemo.core.domain.model.AIReadingHistory
 import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.ui.component.common.CommonHeader
+import com.jian.nemo.core.ui.component.common.SharedHeaderAction
+import com.jian.nemo.core.ui.component.common.SharedHeaderGroup
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoToolbarActionStyle
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.ai.R
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -63,7 +63,6 @@ fun AIReadingHistoryScreen(
     var showDeleteAllDialog by remember { mutableStateOf(false) }
     var selectedHistoryId by remember { mutableStateOf<Int?>(null) }
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -84,7 +83,6 @@ fun AIReadingHistoryScreen(
                     onBack = onNavigateBack,
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(backdrop)
                         .background(colorScheme.background)
                         .padding(top = statusBarTop + 60.dp, bottom = navBarBottom)
                 )
@@ -95,7 +93,6 @@ fun AIReadingHistoryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(backdrop)
                         .background(colorScheme.background),
                     contentAlignment = Alignment.TopCenter
                 ) {
@@ -148,7 +145,6 @@ fun AIReadingHistoryScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .layerBackdrop(backdrop)
                         .background(colorScheme.background),
                     contentAlignment = Alignment.TopCenter
                 ) {
@@ -181,8 +177,8 @@ fun AIReadingHistoryScreen(
                 }
             }
 
+            val clearAllDesc = stringResource(R.string.ai_reading_clear_all)
             TopProgressiveBlurContainer(
-                backdrop = backdrop,
                 backgroundColor = colorScheme.background,
                 bottomPadding = 8.dp,
             ) {
@@ -190,26 +186,31 @@ fun AIReadingHistoryScreen(
                     title = stringResource(R.string.ai_reading_history_title),
                     onBack = onNavigateBack,
                     backgroundColor = Color.Transparent,
-                    backdrop = backdrop,
                     backButtonSize = 48.dp,
-                    actions = {
-                        if (uiState.readingHistory.isNotEmpty()) {
-                            FrostedLiquidGlassButton(
-                                onClick = { showDeleteAllDialog = true },
-                                backdrop = backdrop,
-                                shape = CircleShape,
-                                contentPadding = PaddingValues(0.dp),
-                                isInteractive = true,
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_delete_wght700),
-                                    contentDescription = stringResource(R.string.ai_reading_clear_all),
-                                    tint = colorScheme.onSurface,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
+                    trailingGroups = if (uiState.readingHistory.isNotEmpty()) {
+                        listOf(
+                            SharedHeaderGroup(
+                                key = "ai_trailing",
+                                actions = listOf(
+                                    SharedHeaderAction(
+                                        key = "clear",
+                                        visualKey = "clear",
+                                        contentDescription = clearAllDesc,
+                                        onClick = { showDeleteAllDialog = true }
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(com.jian.nemo.core.designsystem.R.drawable.ic_delete_wght700),
+                                            contentDescription = null,
+                                            tint = colorScheme.onSurface,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                ),
+                                style = NemoToolbarActionStyle.Separated
+                            )
+                        )
+                    } else {
+                        emptyList()
                     }
                 )
             }
@@ -392,12 +393,13 @@ private fun HistoryDetailPreviewCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onDelete,
                     backgroundColor = surfaceColor,
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, borderColor),
+                    showBorder = true,
                     elevation = 2.dp,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.height(46.dp)
                 ) {
                     Text(
@@ -408,10 +410,11 @@ private fun HistoryDetailPreviewCard(
                     )
                 }
 
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onOpenArticle,
                     backgroundColor = colorScheme.primary,
                     shape = CircleShape,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.height(48.dp)
                 ) {
                     Row(
@@ -657,10 +660,11 @@ private fun EmptyState(
 
             Spacer(modifier = Modifier.height(28.dp))
 
-            LiquidButton(
+            NemoSolidButton(
                 onClick = onBack,
                 backgroundColor = colorScheme.primary,
                 shape = CircleShape,
+                contentPadding = PaddingValues(0.dp),
                 modifier = if (isTablet) {
                     Modifier.height(50.dp)
                 } else {

@@ -27,7 +27,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jian.nemo.core.ui.component.liquid.LiquidToggle
+import com.jian.nemo.core.ui.component.surface.NemoSolidToggle
 import com.jian.nemo.core.ui.modifier.softCardShadow
 
 @Composable
@@ -182,7 +182,7 @@ fun PremiumSwitchRow(
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface
         )
-        LiquidToggle(
+        NemoSolidToggle(
             checked = checked,
             onCheckedChange = onCheckedChange,
             accentColor = MaterialTheme.colorScheme.primary

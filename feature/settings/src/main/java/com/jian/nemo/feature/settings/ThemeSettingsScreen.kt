@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.foundation.shape.CircleShape
-import com.jian.nemo.core.ui.animation.rememberIsTransitionSettled
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.material.icons.Icons
@@ -47,7 +46,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
 import com.jian.nemo.core.ui.component.common.NemoRoundCheckbox
-import com.jian.nemo.core.ui.component.liquid.LiquidToggle
+import com.jian.nemo.core.ui.component.surface.NemoSolidToggle
 import com.jian.nemo.core.ui.component.NemoDialog
 import com.jian.nemo.core.designsystem.theme.*
 import com.jian.nemo.feature.settings.R
@@ -72,9 +71,6 @@ import com.jian.nemo.feature.settings.components.SettingsSectionTitle
 import com.jian.nemo.feature.settings.components.SquircleSettingItem
 import com.jian.nemo.feature.settings.components.ThemeTimePickerDialog
 
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThemeSettingsScreen(
@@ -84,9 +80,6 @@ fun ThemeSettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    val backdrop = rememberLayerBackdrop()
-    val isTransitionSettled = rememberIsTransitionSettled()
-    val activeBackdrop = if (isTransitionSettled) backdrop else null
     val revealController = LocalThemeRevealController.current
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -126,11 +119,9 @@ fun ThemeSettingsScreen(
                 .fillMaxSize()
                 .background(backgroundColor)
         ) {
-            // 1. 底层滚动内容（转场稳定后挂载 backdrop 采样源，按需懒加载各分组卡片）
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(if (isTransitionSettled) Modifier.layerBackdrop(backdrop) else Modifier)
                     .background(backgroundColor),
                 contentPadding = PaddingValues(
                     start = 16.dp,
@@ -245,7 +236,7 @@ fun ThemeSettingsScreen(
                                     )
                                 }
                             ) {
-                                LiquidToggle(
+                                NemoSolidToggle(
                                     checked = isAuto,
                                     onCheckedChange = { checked ->
                                         if (checked) {
@@ -434,9 +425,7 @@ fun ThemeSettingsScreen(
                 }
             }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，转场稳定后读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = activeBackdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -444,7 +433,6 @@ fun ThemeSettingsScreen(
                 title = stringResource(R.string.settings_theme_title_screen),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = activeBackdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded
             )
@@ -1136,7 +1124,7 @@ private fun ThemeSelectionCardLightPreview() {
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
-                        LiquidToggle(
+                        NemoSolidToggle(
                             checked = true,
                             onCheckedChange = {},
                             accentColor = MaterialTheme.colorScheme.primary

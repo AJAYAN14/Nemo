@@ -30,7 +30,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import androidx.compose.foundation.layout.PaddingValues
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 
 /**
  * 朗读按钮组件，支持播放时的声纹动画与液态交互效果
@@ -53,11 +54,12 @@ fun SpeakerButton(
     backgroundColor: Color = Color.Transparent
 ) {
     val actualIconSize = iconSize ?: (size * 0.55f)
-    LiquidButton(
+    NemoSolidButton(
         onClick = onClick,
         backgroundColor = backgroundColor,
         shape = CircleShape,
         elevation = 0.dp,
+        contentPadding = PaddingValues(0.dp),
         modifier = modifier.requiredSize(size)
     ) {
         if (isPlaying) {

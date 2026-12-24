@@ -13,9 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.Brush
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.designsystem.shape.RoundedRectangle
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -88,7 +86,6 @@ fun WrongGrammarsScreen(
         )
     }
 
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -101,7 +98,6 @@ fun WrongGrammarsScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(backgroundColor)
             ) {
             when {
@@ -186,9 +182,7 @@ fun WrongGrammarsScreen(
             }
             }
 
-            // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
             TopProgressiveBlurContainer(
-                backdrop = backdrop,
                 backgroundColor = backgroundColor,
                 bottomPadding = 8.dp,
                 modifier = Modifier.align(Alignment.TopCenter),
@@ -201,12 +195,10 @@ fun WrongGrammarsScreen(
                             .padding(horizontal = 20.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = { selectedGrammarIds = emptySet() },
-                            backdrop = backdrop,
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
@@ -242,12 +234,10 @@ fun WrongGrammarsScreen(
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        FrostedLiquidGlassButton(
+                        NemoTonalButton(
                             onClick = { showDeleteDialog = true },
-                            backdrop = backdrop,
                             shape = CircleShape,
                             contentPadding = PaddingValues(0.dp),
-                            isInteractive = true,
                             modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
@@ -263,7 +253,6 @@ fun WrongGrammarsScreen(
                         title = stringResource(R.string.collection_mistakes_grammars_title),
                         onBack = onNavigateBack,
                         backgroundColor = Color.Transparent,
-                        backdrop = backdrop,
                         backButtonSize = 48.dp
                     )
                 }

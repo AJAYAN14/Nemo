@@ -42,8 +42,6 @@ import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.component.sheet.NemoModalBottomSheet
 import com.jian.nemo.core.ui.component.sheet.NemoPageBottomSheet
 import com.jian.nemo.core.ui.component.sheet.NemoSheetTopBar
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.TextStyle
@@ -630,12 +628,10 @@ fun VoiceSelectionBottomSheet(
     NemoPageBottomSheet(
         onDismissed = onDismiss
     ) { slideOut ->
-        val sheetBackdrop = rememberLayerBackdrop()
         Box(modifier = Modifier.fillMaxSize()) {
             androidx.compose.foundation.lazy.LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(sheetBackdrop)
                     .background(MaterialTheme.colorScheme.background),
                 contentPadding = PaddingValues(
                     top = 72.dp,
@@ -721,7 +717,6 @@ fun VoiceSelectionBottomSheet(
             NemoSheetTopBar(
                 title = selectVoiceTitle,
                 onBack = slideOut,
-                backdrop = sheetBackdrop,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)

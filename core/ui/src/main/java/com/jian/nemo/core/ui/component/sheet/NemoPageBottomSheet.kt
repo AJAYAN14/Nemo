@@ -52,8 +52,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.jian.nemo.core.designsystem.shape.deviceCornerShape
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.kyant.backdrop.Backdrop
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 import com.jian.nemo.core.designsystem.R as DesignR
 import kotlinx.coroutines.launch
 
@@ -217,7 +216,7 @@ fun NemoSheetTopBar(
     title: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    backdrop: Backdrop? = null,
+    backdrop: Any? = null,
     backContentDescription: String? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
@@ -232,17 +231,14 @@ fun NemoSheetTopBar(
                 modifier = Modifier.layoutId("leading"),
                 contentAlignment = Alignment.Center
             ) {
-                FrostedLiquidGlassButton(
+                NemoTonalButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onBack()
                     },
-                    backdrop = backdrop,
                     shape = CircleShape,
-                    hasLens = true,
                     contentPadding = PaddingValues(0.dp),
-                    isInteractive = true,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(44.dp)
                 ) {
                     Icon(
                         painter = painterResource(id = DesignR.drawable.ic_google_close_rounded_bold),

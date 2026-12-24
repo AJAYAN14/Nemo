@@ -53,7 +53,8 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.jian.nemo.core.designsystem.R as DesignR
 import com.jian.nemo.core.designsystem.component.NemoFractionalPicker
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import androidx.compose.foundation.layout.PaddingValues
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
 
 /**
  * 刻度尺时长调节对话框 (DurationPickerDialog)
@@ -136,16 +137,15 @@ fun DurationPickerDialog(
                     .padding(24.dp)
             ) {
                 // 1. 右上角 ✕ 关闭按钮
-                LiquidButton(
+                NemoColoredSolidButton(
                     onClick = {
                         performHapticClick()
                         onDismissRequest()
                     },
-                    backgroundColor = MaterialTheme.colorScheme.primary,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     shape = CircleShape,
-                    elevation = 0.dp,
-                    highlight = true,
-                    isInteractive = true,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier
                         .size(48.dp)
                         .align(Alignment.TopEnd)

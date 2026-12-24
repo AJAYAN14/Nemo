@@ -13,9 +13,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jian.nemo.core.ui.component.liquid.ColoredLiquidGlassButton
-import com.jian.nemo.core.ui.component.liquid.FrostedLiquidGlassButton
-import com.kyant.backdrop.Backdrop
+import com.jian.nemo.core.ui.component.surface.NemoColoredSolidButton
+import com.jian.nemo.core.ui.component.surface.NemoTonalButton
 
 /**
  * 通用测试底部按钮组件 (液态玻璃质感版)
@@ -31,12 +30,10 @@ fun TestFooter(
     isAnswered: Boolean = false,
     isLastQuestion: Boolean = false,
     submitText: String = stringResource(R.string.test_footer_btn_submit),
-    isAutoAdvancing: Boolean = false,
-    backdrop: Backdrop? = null
+    isAutoAdvancing: Boolean = false
 ) {
     val shape = Capsule()
     val onSurfaceColor = MaterialTheme.colorScheme.onSurface
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
     Row(
         modifier = Modifier
@@ -45,16 +42,13 @@ fun TestFooter(
             .padding(horizontal = 20.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // "上一题" 液态玻璃按钮 - 带底色磨砂轻透质感 (Frosted Liquid Glass)
-        FrostedLiquidGlassButton(
+        NemoTonalButton(
             onClick = { if (canGoPrev) onPrev() },
             modifier = Modifier
                 .weight(0.38f)
                 .height(52.dp),
-            backdrop = backdrop,
-            surfaceColor = Color.White.copy(alpha = if (isDark) 0.15f else 0.35f),
             shape = shape,
-            isInteractive = canGoPrev,
+            enabled = canGoPrev,
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)
         ) {
             Text(
@@ -73,8 +67,7 @@ fun TestFooter(
         
         val isMainEnabled = (canSubmit || isAnswered) && !isAutoAdvancing
 
-        // "检查 / 下一题 / 完成测试" 液态玻璃主按钮 - 彩色通透宝石质感 (Colored Liquid Glass)
-        ColoredLiquidGlassButton(
+        NemoColoredSolidButton(
             onClick = {
                 if (isMainEnabled) {
                     when {
@@ -87,11 +80,9 @@ fun TestFooter(
             modifier = Modifier
                 .weight(0.62f)
                 .height(52.dp),
-            backdrop = backdrop,
-            tint = if (isMainEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            tintAlpha = if (isMainEnabled) 0.85f else 0.4f,
+            containerColor = if (isMainEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
             shape = shape,
-            isInteractive = isMainEnabled,
+            enabled = isMainEnabled,
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 0.dp)
         ) {
             Text(

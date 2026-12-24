@@ -17,7 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.luminance
 import com.jian.nemo.core.ui.component.common.NemoNativeLiquidCapsuleMenuTrigger
-import com.jian.nemo.core.ui.component.liquid.menu.records.GlassMenuItemRecord
+import com.jian.nemo.core.ui.component.surface.NemoMenuItemRecord
 import com.jian.nemo.feature.test.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -34,8 +34,8 @@ fun BasicSettingsSection(
     questionSourceOptions: List<SingleSelectOptionItem<String>>,
     wrongAnswerRemovalLabels: Map<Int, String>,
     currentContentTypeLabel: String,
-    menuItemsFor: (setting: String) -> List<GlassMenuItemRecord>,
-    onMenuSelect: (setting: String, item: GlassMenuItemRecord) -> Unit,
+    menuItemsFor: (setting: String) -> List<NemoMenuItemRecord>,
+    onMenuSelect: (setting: String, item: NemoMenuItemRecord) -> Unit,
     onMenuOpenChange: (setting: String, open: Boolean) -> Unit
 ) {
     SectionTitle(stringResource(R.string.test_settings_section_basic))
@@ -184,8 +184,8 @@ private fun TestCapsuleMenuSettingRow(
     label: String,
     value: String,
     settingKey: String,
-    menuItemsFor: (setting: String) -> List<GlassMenuItemRecord>,
-    onMenuSelect: (setting: String, item: GlassMenuItemRecord) -> Unit,
+    menuItemsFor: (setting: String) -> List<NemoMenuItemRecord>,
+    onMenuSelect: (setting: String, item: NemoMenuItemRecord) -> Unit,
     onMenuOpenChange: (setting: String, open: Boolean) -> Unit
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f

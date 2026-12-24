@@ -43,6 +43,7 @@ import com.jian.nemo.core.designsystem.theme.NemoTheme
 import com.jian.nemo.core.ui.component.animation.NemoChasingDotsLoader
 import com.jian.nemo.core.ui.component.common.CommonHeader
 import com.jian.nemo.core.ui.component.common.TopProgressiveBlurContainer
+import com.jian.nemo.core.ui.component.surface.NemoSegmentedControl
 import com.jian.nemo.core.ui.component.discoverybar.TapPulseWrapper
 import com.jian.nemo.core.ui.modifier.softCardShadow
 import com.jian.nemo.feature.statistics.presentation.curve.components.ForgettingCurveChart
@@ -50,10 +51,6 @@ import com.jian.nemo.core.domain.repository.SettingIconStyle
 import com.jian.nemo.core.ui.compositionlocal.LocalSettingIconStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
-
-import androidx.compose.ui.graphics.Brush
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 /**
  * 遗忘曲线独立子界面
@@ -77,7 +74,6 @@ fun ForgettingCurveScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val backgroundColor = MaterialTheme.colorScheme.screenBackground
-    val backdrop = rememberLayerBackdrop()
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val contentBottomPadding = navBarBottom + if (isEmbedded) 104.dp else 24.dp
@@ -91,7 +87,6 @@ fun ForgettingCurveScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
                     .background(backgroundColor)
             ) {
             if (uiState.isLoading || uiState.curveData == null) {
@@ -165,9 +160,7 @@ fun ForgettingCurveScreen(
         }
         }
 
-        // 2. 悬浮顶栏与液态玻璃按钮（顶部渐进模糊背景，读取 backdrop）
         TopProgressiveBlurContainer(
-            backdrop = backdrop,
             backgroundColor = backgroundColor,
             bottomPadding = 8.dp,
         ) {
@@ -175,7 +168,6 @@ fun ForgettingCurveScreen(
                 title = stringResource(R.string.stats_curve_title_screen),
                 onBack = onBack,
                 backgroundColor = Color.Transparent,
-                backdrop = backdrop,
                 backButtonSize = 48.dp,
                 showBackButton = !isEmbedded
             )
@@ -558,115 +550,24 @@ private fun TimeRangeSelector(
     onRangeSelected: (CurveTimeRange) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val containerBgColor = if (isDark) MaterialTheme.colorScheme.surfaceContainer else Color.White
     val view = LocalView.current
     val ranges = remember { CurveTimeRange.entries }
-    val selectedIndex = ranges.indexOf(selectedRange).coerceAtLeast(0)
-
-    // 4 档时间跨度色彩映射（严格对齐系统动态色彩：蓝/绿/橙/紫）
-    val rangeColors = remember {
-        mapOf(
-            CurveTimeRange.SHORT to StatisticsPalette.DevelopingBlue,   // 7天: 系统蓝 (#007AFF)
-            CurveTimeRange.MEDIUM to StatisticsPalette.MatureGreen,     // 30天: 系统绿 (#34C759)
-            CurveTimeRange.LONG to StatisticsPalette.CompositeOrange,   // 90天: 系统橙 (#FF9500)
-            CurveTimeRange.EXTENDED to StatisticsPalette.ExpertPurple   // 365天: 系统紫 (#AF52DE)
-        )
+    val items = ranges.map { range ->
+        range to stringResource(R.string.stats_curve_range_days_format, range.days)
     }
 
-    val currentActiveColor = rangeColors[selectedRange] ?: StatisticsPalette.MatureGreen
-    val inactiveTextColor = if (isDark) NemoNeutrals.Gray400 else NemoNeutrals.Gray500
-
-    val barHeight = 56.dp
-    val cornerRadius = 28.dp
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(barHeight)
-            .softCardShadow(borderRadius = cornerRadius, isDark = isDark)
-            .clip(RoundedRectangle(cornerRadius))
-            .background(containerBgColor)
-    ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val containerWidth = maxWidth
-            val optionWidth = containerWidth / ranges.size
-            val indicatorPadding = 4.dp
-
-            // 滑动指示器偏移量 (弹簧动效)
-            val indicatorOffset by animateDpAsState(
-                targetValue = optionWidth * selectedIndex + indicatorPadding,
-                animationSpec = spring(
-                    dampingRatio = 0.75f,
-                    stiffness = 350f,
-                ),
-                label = "timeRangeIndicatorOffset",
-            )
-
-            // 指示器背景色动画
-            val indicatorBgColor by animateColorAsState(
-                targetValue = currentActiveColor.copy(alpha = 0.12f),
-                animationSpec = tween(durationMillis = 300),
-                label = "timeRangeIndicatorBgColor",
-            )
-
-            // 滑块背景
-            Box(
-                modifier = Modifier
-                    .offset(x = indicatorOffset)
-                    .width(optionWidth - indicatorPadding * 2)
-                    .fillMaxHeight()
-                    .padding(vertical = indicatorPadding)
-                    .clip(RoundedRectangle(cornerRadius - indicatorPadding))
-                    .background(indicatorBgColor)
-            )
-
-            // 选项行
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ranges.forEachIndexed { index, range ->
-                    val isSelected = range == selectedRange
-                    val itemColor = rangeColors[range] ?: StatisticsPalette.MatureGreen
-
-                    val textColor by animateColorAsState(
-                        targetValue = if (isSelected) itemColor else inactiveTextColor,
-                        animationSpec = tween(durationMillis = 300),
-                        label = "textColor_${range.name}",
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        TapPulseWrapper(
-                            onTap = {
-                                if (range != selectedRange) {
-                                    onRangeSelected(range)
-                                    view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                                }
-                            },
-                            fullArea = true
-                        ) {
-                            Text(
-                                text = stringResource(R.string.stats_curve_range_days_format, range.days),
-                                style = MaterialTheme.typography.bodyMedium.copy(
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 14.sp
-                                ),
-                                color = textColor
-                            )
-                        }
-                    }
-                }
+    NemoSegmentedControl(
+        items = items,
+        selected = selectedRange,
+        onSelected = { range ->
+            if (range != selectedRange) {
+                onRangeSelected(range)
+                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
             }
-        }
-    }
+        },
+        modifier = modifier.fillMaxWidth(),
+        height = 48.dp,
+    )
 }
 
 // ========== Preview ==========

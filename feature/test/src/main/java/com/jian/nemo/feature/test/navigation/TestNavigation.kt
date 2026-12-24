@@ -9,7 +9,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.Color
 import com.jian.nemo.core.ui.animation.LocalNavAnimatedVisibilityScope
+import com.jian.nemo.core.ui.animation.SubScreenContainer
 import com.jian.nemo.core.domain.model.QuestionType
 import com.jian.nemo.core.domain.model.TestMode
 import com.jian.nemo.feature.test.TestScreen
@@ -98,14 +100,16 @@ fun NavGraphBuilder.testScreen(navController: NavHostController) {
             QuestionType.MULTIPLE_CHOICE
         }
 
-        TestScreen(
-            level = level,
-            mode = mode,
-            questionType = questionType,
-            contentType = contentType,
-            source = source,
-            onNavigateBack = { navController.popBackStack() }
-        )
+        SubScreenContainer(backgroundColor = Color.Transparent) {
+            TestScreen(
+                level = level,
+                mode = mode,
+                questionType = questionType,
+                contentType = contentType,
+                source = source,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
     }
 }
 

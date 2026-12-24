@@ -18,7 +18,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Alignment
 import com.jian.nemo.core.designsystem.R as DesignR
-import com.jian.nemo.core.ui.component.liquid.LiquidButton
+import com.jian.nemo.core.ui.component.surface.NemoSolidButton
 import com.jian.nemo.feature.test.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -237,13 +237,12 @@ private fun SelectorHeader(title: String, onClose: (() -> Unit)? = null) {
             )
 
             if (onClose != null) {
-                LiquidButton(
+                NemoSolidButton(
                     onClick = onClose,
                     backgroundColor = MaterialTheme.colorScheme.primary,
                     shape = CircleShape,
                     elevation = 0.dp,
-                    highlight = true,
-                    isInteractive = true,
+                    contentPadding = PaddingValues(0.dp),
                     modifier = Modifier.size(42.dp)
                 ) {
                     Icon(

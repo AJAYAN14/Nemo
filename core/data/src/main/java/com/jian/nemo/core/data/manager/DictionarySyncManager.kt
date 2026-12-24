@@ -8,6 +8,7 @@ import com.jian.nemo.core.data.local.NemoDatabase
 import com.jian.nemo.core.domain.model.WordDto
 import com.jian.nemo.core.domain.model.DictionarySyncResult
 import com.jian.nemo.core.domain.model.GrammarDto
+import com.jian.nemo.core.domain.model.RemoteGrammarTestQuestionDto
 import com.jian.nemo.core.domain.repository.DictionarySyncManager
 import com.jian.nemo.core.domain.repository.DictionarySyncStatus
 import com.jian.nemo.core.domain.repository.SettingsRepository
@@ -54,6 +55,7 @@ class DictionarySyncManagerImpl @Inject constructor(
     private val supabaseClient: SupabaseClient,
     private val wordDao: WordDao,
     private val grammarDao: GrammarDao,
+    private val grammarTestQuestionDao: GrammarTestQuestionDao,
     private val wordStudyStateDao: WordStudyStateDao,
     private val grammarStudyStateDao: GrammarStudyStateDao,
     private val studyRecordDao: StudyRecordDao,
@@ -128,9 +130,14 @@ class DictionarySyncManagerImpl @Inject constructor(
                 _syncStatus.value = DictionarySyncStatus.Syncing
             }
             try {
-                Log.d(TAG, "开始检查字典同步...")
-                val remoteVersion = contentRepository.getRemoteContentVersion()
+                Log.d(TAG, "开始检查字典与题库同步...")
+                val (remoteVersion, remoteQuestionBankVersion) = coroutineScope {
+                    val v1 = async { contentRepository.getRemoteContentVersion() }
+                    val v2 = async { contentRepository.getRemoteQuestionBankVersion() }
+                    v1.await() to v2.await()
+                }
                 val lastVersion = settingsRepository.getLastContentVersion()
+                val lastQuestionBankVersion = settingsRepository.getLastQuestionBankVersion()
 
                 val hasAppliedV23Fix = settingsRepository.getHasAppliedV23Fix()
                 var forceFullSync = force
@@ -144,6 +151,7 @@ class DictionarySyncManagerImpl @Inject constructor(
                 var lastWordSyncTimestamp = if (forceFullSync) 0L else settingsRepository.getLastWordSyncTimestamp()
                 var lastGrammarSyncTimestamp = if (forceFullSync) 0L else settingsRepository.getLastGrammarSyncTimestamp()
                 var lastWordRelationSyncTimestamp = if (forceFullSync) 0L else settingsRepository.getLastWordRelationSyncTimestamp()
+                val lastGrammarQuestionSyncTimestamp = if (forceFullSync) 0L else settingsRepository.getLastGrammarQuestionSyncTimestamp()
 
                 if (!forceFullSync && lastWordSyncTimestamp == 0L && oldGlobalSyncTimestamp > 0L) {
                     lastWordSyncTimestamp = oldGlobalSyncTimestamp
@@ -157,99 +165,167 @@ class DictionarySyncManagerImpl @Inject constructor(
 
                 val wordCount = wordDao.getWordCount()
                 val grammarCount = grammarDao.getGrammarCount()
+                val grammarQuestionCount = grammarTestQuestionDao.getActiveCount()
                 val isFullSynced = settingsRepository.getIsFullDictionarySynced()
                 val isDatabaseIncomplete = wordCount < MIN_WORD_COUNT || grammarCount < MIN_GRAMMAR_COUNT || (!isFullSynced && lastVersion == 0)
                 val isAnySyncRequired = lastWordSyncTimestamp == 0L || lastGrammarSyncTimestamp == 0L || lastWordRelationSyncTimestamp == 0L
+                val isQuestionBankIncomplete = grammarQuestionCount < MIN_GRAMMAR_QUESTION_COUNT || lastQuestionBankVersion == 0
 
-                Log.i(TAG, "词库同步状态检查: RemoteV=$remoteVersion, LocalV=$lastVersion, WordTS=$lastWordSyncTimestamp, GrammarTS=$lastGrammarSyncTimestamp, WordRelTS=$lastWordRelationSyncTimestamp, WordCount=$wordCount, GrammarCount=$grammarCount, incomplete=$isDatabaseIncomplete, force=$forceFullSync, forceIncremental=$forceIncremental")
+                val needDictionarySync = forceFullSync || forceIncremental || (remoteVersion != null && (remoteVersion > lastVersion || isDatabaseIncomplete || isAnySyncRequired))
+                val needQuestionBankSync = forceFullSync || forceIncremental || (remoteQuestionBankVersion != null && (remoteQuestionBankVersion > lastQuestionBankVersion || isQuestionBankIncomplete || lastGrammarQuestionSyncTimestamp == 0L))
 
-                if (forceFullSync || forceIncremental || (remoteVersion != null && (remoteVersion > lastVersion || isDatabaseIncomplete || isAnySyncRequired))) {
+                Log.i(TAG, "同步状态检查: DictV=$lastVersion->$remoteVersion, QBankV=$lastQuestionBankVersion->$remoteQuestionBankVersion, WordCount=$wordCount, GrammarCount=$grammarCount, GrammarQCount=$grammarQuestionCount, needDict=$needDictionarySync, needQBank=$needQuestionBankSync, force=$forceFullSync, forceIncremental=$forceIncremental")
+
+                if (needDictionarySync || needQuestionBankSync) {
                     val isFullSync = forceFullSync || isDatabaseIncomplete || (lastWordSyncTimestamp == 0L && lastGrammarSyncTimestamp == 0L && lastWordRelationSyncTimestamp == 0L)
-                    Log.i(TAG, "开始同步词库 (${if (isFullSync) "全量模式" else "增量模式"}): force=$forceFullSync, forceIncremental=$forceIncremental, V$lastVersion -> V$remoteVersion")
+                    val isQuestionBankFullSync = forceFullSync || isQuestionBankIncomplete || lastGrammarQuestionSyncTimestamp == 0L
+                    Log.i(TAG, "开始同步 (词库=${if (!needDictionarySync) "跳过" else if (isFullSync) "全量" else "增量"}, 题库=${if (!needQuestionBankSync) "跳过" else if (isQuestionBankFullSync) "全量" else "增量"})")
 
-                    val (allWords: List<WordDto>, allGrammars: List<GrammarDto>, allWordRelations: List<com.jian.nemo.core.domain.model.WordRelationDto>) = coroutineScope {
+                    var allWords: List<WordDto> = emptyList()
+                    var allGrammars: List<GrammarDto> = emptyList()
+                    var allWordRelations: List<com.jian.nemo.core.domain.model.WordRelationDto> = emptyList()
+                    var allGrammarQuestions: List<RemoteGrammarTestQuestionDto> = emptyList()
+
+                    coroutineScope {
+                        val wordsDeferred = if (needDictionarySync) {
+                            async {
+                                if (isFullSync) {
+                                    contentRepository.fetchAllRemoteWords()
+                                } else {
+                                    val ts = DateTimeUtils.formatIso8601(java.util.Date(lastWordSyncTimestamp))
+                                    contentRepository.fetchWordsModifiedSince(ts)
+                                }
+                            }
+                        } else null
+
+                        val grammarsDeferred = if (needDictionarySync) {
+                            async {
+                                if (isFullSync) {
+                                    contentRepository.fetchAllRemoteGrammars()
+                                } else {
+                                    val ts = DateTimeUtils.formatIso8601(java.util.Date(lastGrammarSyncTimestamp))
+                                    contentRepository.fetchGrammarsModifiedSince(ts)
+                                }
+                            }
+                        } else null
+
+                        val relationsDeferred = if (needDictionarySync) {
+                            async {
+                                if (isFullSync) {
+                                    contentRepository.fetchAllRemoteWordRelations()
+                                } else {
+                                    val ts = DateTimeUtils.formatIso8601(java.util.Date(lastWordRelationSyncTimestamp))
+                                    contentRepository.fetchWordRelationsModifiedSince(ts)
+                                }
+                            }
+                        } else null
+
+                        val grammarQuestionsDeferred = if (needQuestionBankSync) {
+                            async {
+                                if (isQuestionBankFullSync) {
+                                    contentRepository.fetchAllRemoteGrammarTestQuestions()
+                                } else {
+                                    val ts = DateTimeUtils.formatIso8601(java.util.Date(lastGrammarQuestionSyncTimestamp))
+                                    contentRepository.fetchGrammarTestQuestionsModifiedSince(ts)
+                                }
+                            }
+                        } else null
+
+                        allWords = wordsDeferred?.await() ?: emptyList()
+                        allGrammars = grammarsDeferred?.await() ?: emptyList()
+                        allWordRelations = relationsDeferred?.await() ?: emptyList()
+                        allGrammarQuestions = grammarQuestionsDeferred?.await() ?: emptyList()
+                    }
+
+                    if (needDictionarySync && isFullSync && (allWords.size < MIN_WORD_COUNT || allGrammars.size < MIN_GRAMMAR_COUNT)) {
+                        throw IllegalStateException("词库全量拉取数据不完整: words=${allWords.size}, grammars=${allGrammars.size}")
+                    }
+                    if (needQuestionBankSync && isQuestionBankFullSync && allGrammarQuestions.size < MIN_GRAMMAR_QUESTION_COUNT) {
+                        throw IllegalStateException("语法题库全量拉取数据不完整: grammarQuestions=${allGrammarQuestions.size}")
+                    }
+
+                    Log.i(TAG, "下载完成: ${allWords.size} 单词, ${allGrammars.size} 语法, ${allWordRelations.size} 相关词, ${allGrammarQuestions.size} 语法测试题")
+
+                    if (needDictionarySync) {
+                        if (allWords.isNotEmpty()) {
+                            contentUpdateApplier.applyAllWords(allWords, isFullSync)
+                        }
+                        if (allGrammars.isNotEmpty()) {
+                            contentUpdateApplier.applyAllGrammars(allGrammars, isFullSync)
+                        }
+                        if (allWordRelations.isNotEmpty() || isFullSync) {
+                            contentUpdateApplier.applyAllWordRelations(allWordRelations, isFullSync)
+                        }
+
+                        // Supabase 的 updated_at 是微秒级，转为毫秒会丢失精度，加 1 毫秒跳过已拉取记录
+                        val maxWordTimestamp = allWords.mapNotNull { DateTimeUtils.parseIso8601(it.updatedAt)?.time }.maxOrNull()?.plus(1L) ?: 0L
+                        val maxGrammarTimestamp = allGrammars.mapNotNull { DateTimeUtils.parseIso8601(it.updatedAt)?.time }.maxOrNull()?.plus(1L) ?: 0L
+                        val maxWordRelationTimestamp = allWordRelations.mapNotNull { DateTimeUtils.parseIso8601(it.createdAt ?: "")?.time }.maxOrNull()?.plus(1L) ?: 0L
+
+                        var newWordSyncTimestamp = maxOf(lastWordSyncTimestamp, maxWordTimestamp)
+                        if (isFullSync && newWordSyncTimestamp == 0L) newWordSyncTimestamp = System.currentTimeMillis()
+                        if (newWordSyncTimestamp > lastWordSyncTimestamp) {
+                            settingsRepository.setLastWordSyncTimestamp(newWordSyncTimestamp)
+                        }
+
+                        var newGrammarSyncTimestamp = maxOf(lastGrammarSyncTimestamp, maxGrammarTimestamp)
+                        if (isFullSync && newGrammarSyncTimestamp == 0L) newGrammarSyncTimestamp = System.currentTimeMillis()
+                        if (newGrammarSyncTimestamp > lastGrammarSyncTimestamp) {
+                            settingsRepository.setLastGrammarSyncTimestamp(newGrammarSyncTimestamp)
+                        }
+
+                        var newWordRelationSyncTimestamp = maxOf(lastWordRelationSyncTimestamp, maxWordRelationTimestamp)
+                        if (isFullSync && newWordRelationSyncTimestamp == 0L) newWordRelationSyncTimestamp = System.currentTimeMillis()
+                        if (newWordRelationSyncTimestamp > lastWordRelationSyncTimestamp) {
+                            settingsRepository.setLastWordRelationSyncTimestamp(newWordRelationSyncTimestamp)
+                        }
+
+                        val finalGlobalTS = maxOf(newWordSyncTimestamp, newGrammarSyncTimestamp, newWordRelationSyncTimestamp)
+                        settingsRepository.setLastDictionarySyncTimestamp(finalGlobalTS)
+
+                        remoteVersion?.let {
+                            settingsRepository.setLastContentVersion(it)
+                        }
                         if (isFullSync) {
-                            val w = async { contentRepository.fetchAllRemoteWords() }
-                            val g = async { contentRepository.fetchAllRemoteGrammars() }
-                            val r = async { contentRepository.fetchAllRemoteWordRelations() }
-                            Triple(w.await(), g.await(), r.await())
-                        } else {
-                            val wordTimestampStr = DateTimeUtils.formatIso8601(java.util.Date(lastWordSyncTimestamp))
-                            val grammarTimestampStr = DateTimeUtils.formatIso8601(java.util.Date(lastGrammarSyncTimestamp))
-                            val wordRelationTimestampStr = DateTimeUtils.formatIso8601(java.util.Date(lastWordRelationSyncTimestamp))
-
-                            Log.d(TAG, "增量拉取时间戳: Word=$wordTimestampStr, Grammar=$grammarTimestampStr, WordRelation=$wordRelationTimestampStr")
-
-                            val w = async { contentRepository.fetchWordsModifiedSince(wordTimestampStr) }
-                            val g = async { contentRepository.fetchGrammarsModifiedSince(grammarTimestampStr) }
-                            val r = async { contentRepository.fetchWordRelationsModifiedSince(wordRelationTimestampStr) }
-                            Triple(w.await(), g.await(), r.await())
+                            settingsRepository.setIsFullDictionarySynced(true)
+                        }
+                        if (!hasAppliedV23Fix) {
+                            settingsRepository.setHasAppliedV23Fix(true)
                         }
                     }
 
-                    if (isFullSync && (allWords.size < MIN_WORD_COUNT || allGrammars.size < MIN_GRAMMAR_COUNT)) {
-                        throw IllegalStateException("词库全量拉取数据不完整: words=${allWords.size}, grammars=${allGrammars.size}")
-                    }
+                    if (needQuestionBankSync) {
+                        if (allGrammarQuestions.isNotEmpty() || isQuestionBankFullSync) {
+                            contentUpdateApplier.applyAllGrammarTestQuestions(allGrammarQuestions, isQuestionBankFullSync)
+                        }
 
-                    Log.i(TAG, "下载完成: ${allWords.size} 单词, ${allGrammars.size} 语法, ${allWordRelations.size} 相关词")
-
-                    if (allWords.isNotEmpty()) {
-                        contentUpdateApplier.applyAllWords(allWords, isFullSync)
-                    }
-                    if (allGrammars.isNotEmpty()) {
-                        contentUpdateApplier.applyAllGrammars(allGrammars, isFullSync)
-                    }
-                    if (allWordRelations.isNotEmpty() || isFullSync) {
-                        contentUpdateApplier.applyAllWordRelations(allWordRelations, isFullSync)
-                    }
-
-                    // Supabase 的 updated_at 是微秒级，转为毫秒会丢失精度，加 1 毫秒跳过已拉取记录
-                    val maxWordTimestamp = allWords.mapNotNull { DateTimeUtils.parseIso8601(it.updatedAt)?.time }.maxOrNull()?.plus(1L) ?: 0L
-                    val maxGrammarTimestamp = allGrammars.mapNotNull { DateTimeUtils.parseIso8601(it.updatedAt)?.time }.maxOrNull()?.plus(1L) ?: 0L
-                    val maxWordRelationTimestamp = allWordRelations.mapNotNull { DateTimeUtils.parseIso8601(it.createdAt ?: "")?.time }.maxOrNull()?.plus(1L) ?: 0L
-
-                    var newWordSyncTimestamp = maxOf(lastWordSyncTimestamp, maxWordTimestamp)
-                    if (isFullSync && newWordSyncTimestamp == 0L) newWordSyncTimestamp = System.currentTimeMillis()
-                    if (newWordSyncTimestamp > lastWordSyncTimestamp) {
-                        settingsRepository.setLastWordSyncTimestamp(newWordSyncTimestamp)
-                    }
-
-                    var newGrammarSyncTimestamp = maxOf(lastGrammarSyncTimestamp, maxGrammarTimestamp)
-                    if (isFullSync && newGrammarSyncTimestamp == 0L) newGrammarSyncTimestamp = System.currentTimeMillis()
-                    if (newGrammarSyncTimestamp > lastGrammarSyncTimestamp) {
-                        settingsRepository.setLastGrammarSyncTimestamp(newGrammarSyncTimestamp)
-                    }
-
-                    var newWordRelationSyncTimestamp = maxOf(lastWordRelationSyncTimestamp, maxWordRelationTimestamp)
-                    if (isFullSync && newWordRelationSyncTimestamp == 0L) newWordRelationSyncTimestamp = System.currentTimeMillis()
-                    if (newWordRelationSyncTimestamp > lastWordRelationSyncTimestamp) {
-                        settingsRepository.setLastWordRelationSyncTimestamp(newWordRelationSyncTimestamp)
-                    }
-
-                    val finalGlobalTS = maxOf(newWordSyncTimestamp, newGrammarSyncTimestamp, newWordRelationSyncTimestamp)
-                    settingsRepository.setLastDictionarySyncTimestamp(finalGlobalTS)
-
-                    remoteVersion?.let {
-                        settingsRepository.setLastContentVersion(it)
-                    }
-                    if (isFullSync) {
-                        settingsRepository.setIsFullDictionarySynced(true)
-                    }
-                    if (!hasAppliedV23Fix) {
-                        settingsRepository.setHasAppliedV23Fix(true)
+                        val maxGrammarQuestionTimestamp = allGrammarQuestions
+                            .mapNotNull { DateTimeUtils.parseIso8601(it.updatedAt ?: "")?.time }
+                            .maxOrNull()?.plus(1L) ?: 0L
+                        var newGrammarQuestionSyncTimestamp = maxOf(lastGrammarQuestionSyncTimestamp, maxGrammarQuestionTimestamp)
+                        if (isQuestionBankFullSync && newGrammarQuestionSyncTimestamp == 0L) {
+                            newGrammarQuestionSyncTimestamp = System.currentTimeMillis()
+                        }
+                        if (newGrammarQuestionSyncTimestamp > lastGrammarQuestionSyncTimestamp) {
+                            settingsRepository.setLastGrammarQuestionSyncTimestamp(newGrammarQuestionSyncTimestamp)
+                        }
+                        remoteQuestionBankVersion?.let {
+                            settingsRepository.setLastQuestionBankVersion(it)
+                        }
                     }
 
                     if (checkCountsAndAnchorReady()) {
                         _syncStatus.value = DictionarySyncStatus.Ready
                     }
 
-                    Log.i(TAG, "Dictionary sync task finished")
+                    Log.i(TAG, "Dictionary & question bank sync task finished")
 
                     return@withContext DictionarySyncResult(
                         updatedWords = allWords.size,
                         updatedGrammars = allGrammars.size,
                         updatedWordRelations = allWordRelations.size,
-                        isFullSync = isFullSync,
+                        updatedGrammarQuestions = allGrammarQuestions.size,
+                        isFullSync = isFullSync || isQuestionBankFullSync,
                         localVersion = lastVersion,
                         remoteVersion = remoteVersion ?: lastVersion
                     )
@@ -257,7 +333,7 @@ class DictionarySyncManagerImpl @Inject constructor(
                     if (checkCountsAndAnchorReady()) {
                         _syncStatus.value = DictionarySyncStatus.Ready
                     }
-                    Log.i(TAG, "词库检查结果: 无需更新 (本地 V$lastVersion, 远程 V$remoteVersion)")
+                    Log.i(TAG, "词库与题库检查结果: 无需更新 (词库 V$lastVersion/$remoteVersion, 题库 V$lastQuestionBankVersion/$remoteQuestionBankVersion)")
                     return@withContext DictionarySyncResult(
                         localVersion = lastVersion,
                         remoteVersion = remoteVersion ?: lastVersion
@@ -285,6 +361,7 @@ class DictionarySyncManagerImpl @Inject constructor(
         private const val TAG = "SupabaseSyncManager"
         private const val MIN_WORD_COUNT = 1000
         private const val MIN_GRAMMAR_COUNT = 200
+        private const val MIN_GRAMMAR_QUESTION_COUNT = 500
         private const val TABLE_WORD_STATES = "user_word_states"
         private const val TABLE_GRAMMAR_STATES = "user_grammar_states"
         private const val TABLE_STUDY_RECORDS = "user_study_records"
